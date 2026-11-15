@@ -1,0 +1,76 @@
+name: CI
+
+# The firmware build job is added back once the app and its target chip exist.
+
+on:
+  push:
+    branches: [main]
+    # Merging a Release PR only bumps these files, so skip CI when they are the
+    # only changes. (The workflow still runs if any other file changed. Push
+    # only: path filters on pull_request would leave required checks pending.)
+    paths-ignore:
+      - CHANGELOG.md
+      - version.txt
+      - .release-please-manifest.json
+  pull_request:
+
+# A newer push to the same branch or PR supersedes runs still in progress.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  changes:
+    name: Detect code changes
+    runs-on: ubuntu-26.04
+    permissions:
+      pull-requests: read  # list the PR's changed files
+    outputs:
+      code: ${{ steps.filter.outputs.code }}
+    steps:
+      # Docs-only PRs skip the tests. Skipped jobs still count as passing for
+      # required checks, so nothing waits on them. Pushes to main always build.
+      - id: filter
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          if [ -z "$PR" ]; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          code=false
+          while IFS= read -r f; do
+            case "$f" in
+              *.md|docs/*|LICENSE|NOTICE|.github/ISSUE_TEMPLATE/*) ;;
+              *) code=true ;;
+            esac
+          done < <(gh api "repos/$REPO/pulls/$PR/files" --paginate --jq '.[].filename')
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+
+  host-tests:
+    name: Unit tests + coverage
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Pinned for reproducible coverage results; bump by hand (Dependabot
+      # doesn't track pipx installs).
+      - name: Install gcovr
+        run: pipx install gcovr==8.8
+      - name: Run tests (fails below 95 % line coverage)
+        run: tools/test.sh
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-report
+          path: build-host/coverage/

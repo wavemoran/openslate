@@ -1,0 +1,118 @@
+#include "slate_player.h"
+
+#include <string.h>
+
+#include "slate_color.h"
+#include "slate_game.h"
+
+static const char *const ICON_NAMES[SLATE_ICON_COUNT] = {
+    "Vigilance", "Command", "Aggression", "Cunning", "Villainy", "Heroism",
+};
+
+// Default icons by seat: Vigilance, Aggression, Command, Cunning.
+static const uint8_t DEFAULT_ICONS[SLATE_MAX_PLAYERS] = {
+    SLATE_ICON_VIGILANCE, SLATE_ICON_AGGRESSION, SLATE_ICON_COMMAND, SLATE_ICON_CUNNING,
+};
+
+const char *slate_icon_name(slate_icon_t icon)
+{
+    if ((unsigned)icon >= SLATE_ICON_COUNT) {
+        return "";
+    }
+    return ICON_NAMES[icon];
+}
+
+void slate_player_default(slate_player_t *player, uint8_t index)
+{
+    if (index >= SLATE_MAX_PLAYERS) {
+        index = 0;
+    }
+    memset(player, 0, sizeof(*player));
+    player->icon = DEFAULT_ICONS[index];
+    // Presets 1..4 are the Blue, Green, Red and Yellow base colors.
+    player->color = SLATE_COLOR_PRESETS[1 + index].background;
+}
+
+bool slate_player_char_valid(char c)
+{
+    return c >= 0x20 && c <= 0x7E;
+}
+
+bool slate_player_name_append(slate_player_t *player, char c)
+{
+    const size_t len = strlen(player->name);
+    if (!slate_player_char_valid(c) || len >= SLATE_NAME_MAX || (c == ' ' && len == 0)) {
+        return false;
+    }
+    player->name[len] = c;
+    player->name[len + 1] = '\0';
+    return true;
+}
+
+bool slate_player_name_backspace(slate_player_t *player)
+{
+    const size_t len = strlen(player->name);
+    if (len == 0) {
+        return false;
+    }
+    player->name[len - 1] = '\0';
+    return true;
+}
+
+void slate_player_name_clear(slate_player_t *player)
+{
+    memset(player->name, 0, sizeof(player->name));
+}
+
+void slate_player_name_trim(slate_player_t *player)
+{
+    size_t len = strlen(player->name);
+    while (len > 0 && player->name[len - 1] == ' ') {
+        len--;
+    }
+    size_t lead = 0;
+    while (lead < len && player->name[lead] == ' ') {
+        lead++;
+    }
+    memmove(player->name, player->name + lead, len - lead);
+    memset(player->name + (len - lead), 0, sizeof(player->name) - (len - lead));
+}
+
+size_t slate_player_display_name(const slate_player_t *player, uint8_t index, char *buf, size_t cap)
+{
+    if (player->name[0] != '\0') {
+        const size_t len = strnlen(player->name, SLATE_NAME_MAX);
+        if (cap < len + 1) {
+            return 0;
+        }
+        memcpy(buf, player->name, len);
+        buf[len] = '\0';
+        return len;
+    }
+    if (cap < 3) {
+        return 0;
+    }
+    buf[0] = 'P';
+    buf[1] = (char)('1' + (index < 9 ? index : 8));
+    buf[2] = '\0';
+    return 2;
+}
+
+bool slate_player_is_valid(const slate_player_t *player)
+{
+    size_t len = 0;
+    while (len <= SLATE_NAME_MAX && player->name[len] != '\0') {
+        if (!slate_player_char_valid(player->name[len])) {
+            return false;
+        }
+        len++;
+    }
+    if (len > SLATE_NAME_MAX) {
+        return false;
+    }
+    if (len > 0 && (player->name[0] == ' ' || player->name[len - 1] == ' ')) {
+        return false;
+    }
+    return (player->icon < SLATE_ICON_COUNT || player->icon == SLATE_ICON_NONE)
+        && player->color <= 0xFFFFFFu;
+}

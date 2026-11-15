@@ -1,0 +1,53 @@
+name: Release
+
+# release-please keeps a "Release PR" open on main (version bump in version.txt
+# plus CHANGELOG.md). Merging it creates the vX.Y.Z tag and the GitHub Release.
+# There is no firmware to build or attach yet. When there is, the build must live
+# in THIS workflow rather than a separate one that triggers on `release:
+# published`, because releases created with GITHUB_TOKEN do not trigger other
+# workflows.
+#
+# release-please uses a GitHub App token when the RELEASE_APP_CLIENT_ID
+# variable and RELEASE_APP_PRIVATE_KEY secret are set in the "release"
+# environment, because PRs opened with the built-in token don't get CI runs.
+# Without them it falls back to the built-in token.
+
+on:
+  push:
+    branches: [main]
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  release-please:
+    name: Release PR / tag
+    runs-on: ubuntu-26.04
+    # The App's client ID and key live in the "release" environment, which only
+    # the main branch can use.
+    environment: release
+    permissions:
+      contents: write       # create the release tag and update version.txt/CHANGELOG.md
+      pull-requests: write  # open and update the Release PR
+    outputs:
+      release_created: ${{ steps.rp.outputs.release_created }}
+      tag_name: ${{ steps.rp.outputs.tag_name }}
+      version: ${{ steps.rp.outputs.version }}
+    steps:
+      - id: app
+        if: ${{ vars.RELEASE_APP_CLIENT_ID != '' }}
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+      - id: rp
+        uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+        with:
+          token: ${{ steps.app.outputs.token || github.token }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json

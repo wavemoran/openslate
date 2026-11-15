@@ -1,0 +1,55 @@
+name: Bug report
+description: Something does not work the way it should.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping. To report a security problem, use "Report a vulnerability" on the Security tab instead.
+  - type: input
+    id: version
+    attributes:
+      label: OpenSlate version
+      description: >-
+        The version shown at the bottom of Settings, or the release you installed
+        (for example v0.1.0). If you cannot find it, say how you installed it.
+    validations:
+      required: true
+  - type: dropdown
+    id: players
+    attributes:
+      label: Players
+      options:
+        - 1 player
+        - 2 players
+        - 3 players
+        - 4 players
+        - Not related to the counter
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to repeat it
+      placeholder: |
+        1. Start a 4 player game
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: photos
+    attributes:
+      label: Photos or screenshots (optional)
+      description: Drag and drop images here.

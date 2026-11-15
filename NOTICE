@@ -1,0 +1,31 @@
+OpenSlate
+Copyright 2026 David Moran and contributors
+
+OpenSlate is licensed under the Apache License, Version 2.0 (see LICENSE),
+except for the aspect icons described below.
+
+Trademarks
+----------
+
+OpenSlate is an independent fan project. It is in no way affiliated with or
+endorsed by MetalFab Tokens; "Life Board" and "Life Puck" are used only to
+describe compatible hardware. OpenSlate is in no way affiliated with Disney
+or Fantasy Flight Games. Star Wars characters, cards, logos, and art are
+property of Disney and/or Fantasy Flight Games. The aspect icons in
+assets/icons/aspects/ are not covered by the Apache-2.0 license of this
+project.
+
+Fonts
+-----
+
+Atkinson Hyperlegible Next, Bold (https://github.com/googlefonts/atkinson-hyperlegible-next)
+  Copyright 2020-2024 The Atkinson Hyperlegible Next Project Authors.
+  SIL Open Font License 1.1 (see fonts/OFL.txt). The OpenSlate wordmark in
+  docs/brand/ is generated from this font.
+
+Used only for development and testing (not part of the firmware)
+-----------------------------------------------------------------
+
+Unity test framework (https://github.com/ThrowTheSwitch/Unity)
+  Copyright (c) ThrowTheSwitch.org. MIT License.
+  Fetched when the host unit tests are built.
