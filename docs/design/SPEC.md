@@ -155,10 +155,13 @@ Reset keeps everything above and clears damage, history and the timer state.
 
 Life totals, poison, commander damage and damage mode were all removed. There's also no low-battery screen, no identity stripes, and nothing from MetalFab's Life Board (code, art, screens or names).
 
-## 10. Open questions (don't block on these; leave a hook)
+## 10. Decisions on the former open questions (owner, 2026-11-21)
 
-1. Players sector: a seat picker that mirrors the board, or straight to the opener's own card?
-2. Base HP so a defeated base can be shown?
-3. Star Wars: Unlimited extras: an initiative marker and a round counter.
-4. Reset: keep the confirm card, or hold-to-confirm on the sector?
-5. How first-time users discover the two hold gestures (hub, name).
+1. **Players sector** opens the opener's own card directly. Other seats' cards open by holding their name. A seat picker can come later behind the same hook.
+2. **Base HP:** not tracked. No defeated state.
+3. **Star Wars: Unlimited extras:** no initiative marker, and no round counter for now.
+4. **Reset** keeps the confirm card (`08`).
+5. **Discovering the holds:** both of these, not yet drawn:
+   - A tap on the hub or on a name shows a short hint facing that player ("Hold for menu" / "Hold to edit"), which fades after about 1.5 s.
+   - While the hub is pressed, its outline fills with VIOLET over the hold time, like the power-off ring.
+   - The text style and placement still need a quick design pass.
