@@ -9,9 +9,17 @@ static const char *const ICON_NAMES[SLATE_ICON_COUNT] = {
     "Vigilance", "Command", "Aggression", "Cunning", "Villainy", "Heroism",
 };
 
-// Default icons by seat: Vigilance, Aggression, Command, Cunning.
-static const uint8_t DEFAULT_ICONS[SLATE_MAX_PLAYERS] = {
-    SLATE_ICON_VIGILANCE, SLATE_ICON_AGGRESSION, SLATE_ICON_COMMAND, SLATE_ICON_CUNNING,
+static const char *const DEFAULT_NAMES[SLATE_MAX_PLAYERS] = { "Dedra", "Syril", "Cassian", "Bix" };
+
+static const uint8_t DEFAULT_ICONS[SLATE_MAX_PLAYERS][SLATE_ICON_PICKS] = {
+    { SLATE_ICON_COMMAND, SLATE_ICON_VILLAINY, SLATE_ICON_NONE },
+    { SLATE_ICON_VIGILANCE, SLATE_ICON_VILLAINY, SLATE_ICON_NONE },
+    { SLATE_ICON_HEROISM, SLATE_ICON_CUNNING, SLATE_ICON_AGGRESSION },
+    { SLATE_ICON_HEROISM, SLATE_ICON_NONE, SLATE_ICON_NONE },
+};
+
+static const uint8_t DEFAULT_PRESET[SLATE_MAX_PLAYERS] = {
+    SLATE_PRESET_DEFAULT, SLATE_PRESET_BLUE_BG, SLATE_PRESET_RED_BG, SLATE_PRESET_YELLOW_TEXT,
 };
 
 const char *slate_icon_name(slate_icon_t icon)
@@ -22,15 +30,20 @@ const char *slate_icon_name(slate_icon_t icon)
     return ICON_NAMES[icon];
 }
 
+const char *slate_player_default_name(uint8_t index)
+{
+    return DEFAULT_NAMES[index < SLATE_MAX_PLAYERS ? index : 0];
+}
+
 void slate_player_default(slate_player_t *player, uint8_t index)
 {
     if (index >= SLATE_MAX_PLAYERS) {
         index = 0;
     }
     memset(player, 0, sizeof(*player));
-    player->icon = DEFAULT_ICONS[index];
-    // Presets 1..4 are the Blue, Green, Red and Yellow base colors.
-    player->color = SLATE_COLOR_PRESETS[1 + index].background;
+    memcpy(player->icons, DEFAULT_ICONS[index], sizeof(player->icons));
+    player->bg = SLATE_COLOR_PRESETS[DEFAULT_PRESET[index]].background;
+    player->text = SLATE_COLOR_PRESETS[DEFAULT_PRESET[index]].text;
 }
 
 bool slate_player_char_valid(char c)
@@ -89,13 +102,54 @@ size_t slate_player_display_name(const slate_player_t *player, uint8_t index, ch
         buf[len] = '\0';
         return len;
     }
-    if (cap < 3) {
+    const char *name = slate_player_default_name(index);
+    const size_t len = strlen(name);
+    if (cap < len + 1) {
         return 0;
     }
-    buf[0] = 'P';
-    buf[1] = (char)('1' + (index < 9 ? index : 8));
-    buf[2] = '\0';
-    return 2;
+    memcpy(buf, name, len + 1);
+    return len;
+}
+
+uint8_t slate_player_icon_count(const slate_player_t *player)
+{
+    uint8_t n = 0;
+    while (n < SLATE_ICON_PICKS && player->icons[n] != SLATE_ICON_NONE) {
+        n++;
+    }
+    return n;
+}
+
+uint8_t slate_player_icon_rank(const slate_player_t *player, uint8_t icon)
+{
+    const uint8_t n = slate_player_icon_count(player);
+    for (uint8_t i = 0; i < n; i++) {
+        if (player->icons[i] == icon) {
+            return (uint8_t)(i + 1);
+        }
+    }
+    return 0;
+}
+
+bool slate_player_icon_toggle(slate_player_t *player, uint8_t icon)
+{
+    if (icon >= SLATE_ICON_COUNT) {
+        return false;
+    }
+    const uint8_t n = slate_player_icon_count(player);
+    const uint8_t rank = slate_player_icon_rank(player, icon);
+    if (rank > 0) {
+        for (uint8_t i = (uint8_t)(rank - 1); i + 1 < SLATE_ICON_PICKS; i++) {
+            player->icons[i] = player->icons[i + 1];
+        }
+        player->icons[SLATE_ICON_PICKS - 1] = SLATE_ICON_NONE;
+        return true;
+    }
+    if (n >= SLATE_ICON_PICKS) {
+        return false;
+    }
+    player->icons[n] = icon;
+    return true;
 }
 
 bool slate_player_is_valid(const slate_player_t *player)
@@ -113,6 +167,20 @@ bool slate_player_is_valid(const slate_player_t *player)
     if (len > 0 && (player->name[0] == ' ' || player->name[len - 1] == ' ')) {
         return false;
     }
-    return (player->icon < SLATE_ICON_COUNT || player->icon == SLATE_ICON_NONE)
-        && player->color <= 0xFFFFFFu;
+    // Icons: valid ids, packed at the front, no repeats.
+    bool ended = false;
+    for (uint8_t i = 0; i < SLATE_ICON_PICKS; i++) {
+        const uint8_t icon = player->icons[i];
+        if (icon == SLATE_ICON_NONE) {
+            ended = true;
+        } else if (ended || icon >= SLATE_ICON_COUNT) {
+            return false;
+        }
+        for (uint8_t j = 0; j < i; j++) {
+            if (icon != SLATE_ICON_NONE && player->icons[j] == icon) {
+                return false;
+            }
+        }
+    }
+    return player->bg <= 0xFFFFFFu && player->text <= 0xFFFFFFu;
 }

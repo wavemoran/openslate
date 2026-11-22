@@ -51,10 +51,12 @@ bool slate_timer_overtime(const slate_timer_t *timer, uint32_t now_ms);
 
 // Format remaining time for display into buf (NUL-terminated); returns length,
 // or 0 if cap is too small (needs at most SLATE_TIMER_TEXT_MAX bytes).
-//   counting down: "M:SS", minutes not zero-padded, seconds rounded UP so the
-//                  display reads 0:00 exactly when time runs out
-//                  (e.g. 3300000 ms -> "55:00", 1 ms -> "0:01", 0 -> "0:00")
-//   overtime:      "+M:SS", seconds rounded DOWN (e.g. -42999 ms -> "+0:42")
+//   counting down: "MM:SS", zero-padded, seconds rounded UP so the display
+//                  reads 00:00 exactly when time runs out
+//                  (e.g. 3300000 ms -> "55:00", 1 ms -> "00:01", 0 -> "00:00")
+//   overtime:      "+MM:SS", seconds rounded DOWN (e.g. -42999 ms -> "+00:42")
+// The longest timer is 95 minutes, so minutes are always two digits in
+// practice (a longer overtime just grows to three).
 #define SLATE_TIMER_TEXT_MAX 12
 size_t slate_timer_format(int32_t remaining_ms, char *buf, size_t cap);
 

@@ -1,17 +1,19 @@
-// Screen layout for 1-4 players. The board lies flat between the players, so
-// each panel's content is rotated to face the seat it belongs to.
+// Screen layout for 1-4 players, in the spec's logical screen coordinates.
 //
-// Rotation is in degrees clockwise: 0 is upright for a player at the bottom
-// edge, 180 for the top edge, 90 for a player at the left edge (their "up"
-// points to the right of the screen), 270 for the right edge.
+// All coordinates are the logical screen: 480 x 320 landscape for 1, 3 and 4
+// players, 320 x 480 portrait for 2. The UI rotates the whole display for
+// landscape; that is not this module's concern.
 //
-// Player indices follow clockwise seating order starting from the player
-// facing the "single" panel (or the top-left seat in the 4-player layout):
-//   1P: 0 full screen
-//   2P: 0 top (180), 1 bottom (0)
-//   3P TOP_SINGLE:    0 top (180), 1 bottom-right (270), 2 bottom-left (90)
-//   3P BOTTOM_SINGLE: 0 bottom (0), 1 top-left (90), 2 top-right (270)
-//   4P: 0 top-left (90), 1 top-right (270), 2 bottom-right (270), 3 bottom-left (90)
+// The board lies flat between the players, so each panel's content is rotated
+// to face its seat. Rotation is in degrees clockwise and is only ever 0
+// (upright for a player at the bottom edge) or 180 (a player at the top edge).
+//
+// Players in clockwise order:
+//   1P: 0 full screen (a menu button instead of a hub)
+//   2P: 0 top (180), 1 bottom (0), hub on the seam
+//   3P: the 4P board with the near-left seat empty:
+//       0 far-left (180), 1 far-right (180), 2 near-right (0)
+//   4P: 0 far-left (180), 1 far-right (180), 2 near-right (0), 3 near-left (0)
 #pragma once
 
 #include <stdbool.h>
@@ -23,39 +25,100 @@
 extern "C" {
 #endif
 
-typedef enum {
-    SLATE_LAYOUT_3P_TOP_SINGLE = 0,     // one player on top, two below
-    SLATE_LAYOUT_3P_BOTTOM_SINGLE,      // two players on top, one below
-    SLATE_LAYOUT_3P_COUNT,
-} slate_layout_3p_t;
+#define SLATE_SEAM_PX           2
+#define SLATE_LAYOUT_MAX_SEAMS  2
+
+typedef struct {
+    int16_t x, y, w, h;
+} slate_rect_t;
 
 typedef struct {
     int16_t x, y, w, h;   // screen rectangle
-    uint16_t rotation;    // 0, 90, 180 or 270
+    uint16_t rotation;    // 0 or 180
 } slate_panel_t;
 
 typedef struct {
     uint8_t player_count;
-    slate_panel_t panel[SLATE_MAX_PLAYERS];
+    int16_t width, height;                  // logical screen size
+    slate_panel_t panel[SLATE_MAX_PLAYERS]; // only the first player_count are used
+    bool hub_valid;                         // 2P, 3P, 4P
+    slate_rect_t hub;
+    bool menu_valid;                        // 1P only: the menu button
+    slate_rect_t menu;
+    bool empty_valid;                       // 3P only: the empty seat
+    slate_rect_t empty;                     // not a player, not a counting target
+    uint8_t seam_count;
+    slate_rect_t seam[SLATE_LAYOUT_MAX_SEAMS];  // the AMBER seam lines between panels
 } slate_layout_t;
 
-// Fill *layout for a width x height screen with `gap` pixels between panels.
-// Works for any size. Returns false (layout untouched) if the player count or
-// variant is invalid, the screen is empty, gap is negative, or the gap leaves
-// a panel less than 1 pixel wide or tall.
-bool slate_layout_compute(slate_layout_t *layout, int16_t width, int16_t height,
-                          uint8_t player_count, slate_layout_3p_t variant, int16_t gap);
+// Fill *layout for 1 to 4 players with the fixed sizes from the UI spec (seam
+// 2 px). Returns false (layout untouched) for any other player count.
+bool slate_layout_compute(slate_layout_t *layout, uint8_t player_count);
 
-// Player whose panel contains the screen point, or -1 (gap or outside).
+// Player whose panel contains the point, or -1 for the hub or menu button, a
+// seam, the empty seat, or outside the board. Use this for counting taps.
 int slate_layout_hit(const slate_layout_t *layout, int16_t x, int16_t y);
+
+// Like slate_layout_hit, but the hub does not hide the panel under it: use it
+// to decide which player opened the ring menu. A point in the hub that is on a
+// seam or the empty seat picks the nearest panel (ties go to the lower
+// index). Returns -1 outside every panel and the hub.
+int slate_layout_hit_ignoring_hub(const slate_layout_t *layout, int16_t x, int16_t y);
 
 // Convert a screen point to the player's own frame: origin at the top-left as
 // the player sees it, x to their right, y down. *lw and *lh receive the
-// frame's size (width and height swap for 90/270). The point may lie outside
-// the panel (coordinates then fall outside 0..lw-1 / 0..lh-1), so a drag that
-// leaves the panel keeps working. Returns false for an invalid player.
+// frame's size. The point may lie outside the panel (coordinates then fall
+// outside 0..lw-1 / 0..lh-1), so a drag that leaves the panel keeps working.
+// Returns false for a player not in the layout.
 bool slate_layout_to_local(const slate_layout_t *layout, uint8_t player, int16_t x, int16_t y,
                            int16_t *lx, int16_t *ly, int16_t *lw, int16_t *lh);
+
+// Frame sizes and metrics (SPEC section 4).
+typedef enum {
+    SLATE_ICONS_LEFT = 0,
+    SLATE_ICONS_RIGHT,
+} slate_icon_side_t;
+
+typedef enum {
+    SLATE_NAME_CENTER = 0,  // centered horizontally at name.y
+    SLATE_NAME_RIGHT,       // right-aligned, ending at name.x + name.w
+} slate_name_align_t;
+
+// Nominal size of the name box used to test for overlap with the hub (about
+// eight characters at 17 px). Longer names are the UI's to clip.
+#define SLATE_NAME_BOX_W 96
+#define SLATE_NAME_BOX_H 22
+
+// Where the counter's pieces go, in the player's own frame (origin top-left as
+// the player sees it).
+typedef struct {
+    int16_t frame_w, frame_h;
+    // Aspect icons, stacked vertically in pick order starting at icons.y.
+    // icons is the stack's bounding rectangle (empty, w = h = 0, when the
+    // player has no icons; x is still on the chosen side).
+    uint8_t icon_side;          // slate_icon_side_t
+    slate_rect_t icons;
+    int16_t icon_w, icon_h, icon_gap;
+    // Name text box (nominal size, see SLATE_NAME_BOX_W) and how it aligns.
+    uint8_t name_align;         // slate_name_align_t
+    slate_rect_t name;
+    int16_t change_top;         // top of the running change (28 px text, centered)
+    int16_t area_top;           // top of the damage and -/+ hints area; it runs to the frame bottom
+    int16_t hint_inset;         // -/+ hints sit this far from the left and right edges
+    int16_t damage_px;          // damage font size: 88 small frames, 128 big and 1P
+} slate_placement_t;
+
+// Placement for a player with icon_count picked icons (0..3, larger values
+// are treated as 3). Small frames (3P, 4P: 239 x 159) use 16 x 18 icons, big
+// frames (2P: 320 x 239) 20 x 22, and the 1P frame (480 x 320) 22 x 24.
+// Rule 1: icons go top left unless their stack, seen on the screen, overlaps
+// the hub; then they mirror to the top right. Rule 2: if the hub overlaps the
+// name box, the name moves down below the hub, and the running change and
+// damage area move down by the same amount. 2P names are right-aligned. The
+// hub's position comes from the layout, nothing is hard-coded per seat.
+// Returns false for a player not in the layout.
+bool slate_layout_panel_placement(const slate_layout_t *layout, uint8_t player, uint8_t icon_count,
+                                  slate_placement_t *placement);
 
 #ifdef __cplusplus
 }

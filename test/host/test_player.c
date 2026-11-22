@@ -7,7 +7,11 @@
 
 static slate_player_t pl;
 
-void setUp(void) { memset(&pl, 0, sizeof(pl)); }
+void setUp(void)
+{
+    memset(&pl, 0, sizeof(pl));
+    memset(pl.icons, SLATE_ICON_NONE, sizeof(pl.icons));
+}
 void tearDown(void) {}
 
 static void test_icon_names(void)
@@ -23,23 +27,41 @@ static void test_icon_names(void)
     TEST_ASSERT_EQUAL(6, SLATE_ICON_COUNT);
 }
 
-static void test_defaults_are_distinct_and_valid(void)
+static void test_default_names(void)
+{
+    TEST_ASSERT_EQUAL_STRING("Dedra", slate_player_default_name(0));
+    TEST_ASSERT_EQUAL_STRING("Syril", slate_player_default_name(1));
+    TEST_ASSERT_EQUAL_STRING("Cassian", slate_player_default_name(2));
+    TEST_ASSERT_EQUAL_STRING("Bix", slate_player_default_name(3));
+    TEST_ASSERT_EQUAL_STRING("Dedra", slate_player_default_name(4));
+}
+
+static void expect_icons(const slate_player_t *p, uint8_t a, uint8_t b, uint8_t c)
+{
+    TEST_ASSERT_EQUAL_UINT8(a, p->icons[0]);
+    TEST_ASSERT_EQUAL_UINT8(b, p->icons[1]);
+    TEST_ASSERT_EQUAL_UINT8(c, p->icons[2]);
+}
+
+static void test_default_profiles(void)
 {
     slate_player_t d[SLATE_MAX_PLAYERS];
     for (uint8_t i = 0; i < SLATE_MAX_PLAYERS; i++) {
         slate_player_default(&d[i], i);
         TEST_ASSERT_EQUAL_STRING("", d[i].name);
         TEST_ASSERT_TRUE(slate_player_is_valid(&d[i]));
-        TEST_ASSERT_EQUAL_HEX32(SLATE_COLOR_PRESETS[1 + i].background, d[i].color);
-        for (uint8_t j = 0; j < i; j++) {
-            TEST_ASSERT_NOT_EQUAL(d[j].icon, d[i].icon);
-            TEST_ASSERT_NOT_EQUAL(d[j].color, d[i].color);
-        }
     }
-    TEST_ASSERT_EQUAL_UINT8(SLATE_ICON_VIGILANCE, d[0].icon);
-    TEST_ASSERT_EQUAL_UINT8(SLATE_ICON_AGGRESSION, d[1].icon);
-    TEST_ASSERT_EQUAL_UINT8(SLATE_ICON_COMMAND, d[2].icon);
-    TEST_ASSERT_EQUAL_UINT8(SLATE_ICON_CUNNING, d[3].icon);
+    expect_icons(&d[0], SLATE_ICON_COMMAND, SLATE_ICON_VILLAINY, SLATE_ICON_NONE);
+    expect_icons(&d[1], SLATE_ICON_VIGILANCE, SLATE_ICON_VILLAINY, SLATE_ICON_NONE);
+    expect_icons(&d[2], SLATE_ICON_HEROISM, SLATE_ICON_CUNNING, SLATE_ICON_AGGRESSION);
+    expect_icons(&d[3], SLATE_ICON_HEROISM, SLATE_ICON_NONE, SLATE_ICON_NONE);
+    const int presets[SLATE_MAX_PLAYERS] = { SLATE_PRESET_DEFAULT, SLATE_PRESET_BLUE_BG,
+                                             SLATE_PRESET_RED_BG, SLATE_PRESET_YELLOW_TEXT };
+    for (int i = 0; i < SLATE_MAX_PLAYERS; i++) {
+        TEST_ASSERT_EQUAL_HEX32(SLATE_COLOR_PRESETS[presets[i]].background, d[i].bg);
+        TEST_ASSERT_EQUAL_HEX32(SLATE_COLOR_PRESETS[presets[i]].text, d[i].text);
+        TEST_ASSERT_EQUAL_INT(presets[i], slate_color_find_preset(d[i].bg, d[i].text));
+    }
 }
 
 static void test_default_out_of_range_uses_seat_zero(void)
@@ -104,12 +126,12 @@ static void test_trim(void)
 static void test_display_name(void)
 {
     char buf[SLATE_DISPLAY_NAME_MAX];
-    TEST_ASSERT_EQUAL(2, slate_player_display_name(&pl, 0, buf, sizeof(buf)));
-    TEST_ASSERT_EQUAL_STRING("P1", buf);
-    slate_player_display_name(&pl, 3, buf, sizeof(buf));
-    TEST_ASSERT_EQUAL_STRING("P4", buf);
+    TEST_ASSERT_EQUAL(5, slate_player_display_name(&pl, 0, buf, sizeof(buf)));
+    TEST_ASSERT_EQUAL_STRING("Dedra", buf);
+    TEST_ASSERT_EQUAL(3, slate_player_display_name(&pl, 3, buf, sizeof(buf)));
+    TEST_ASSERT_EQUAL_STRING("Bix", buf);
     slate_player_display_name(&pl, 200, buf, sizeof(buf));
-    TEST_ASSERT_EQUAL_STRING("P9", buf);
+    TEST_ASSERT_EQUAL_STRING("Dedra", buf);
     strcpy(pl.name, "Jaina");
     TEST_ASSERT_EQUAL(5, slate_player_display_name(&pl, 0, buf, sizeof(buf)));
     TEST_ASSERT_EQUAL_STRING("Jaina", buf);
@@ -118,24 +140,94 @@ static void test_display_name(void)
 static void test_display_name_small_buffer(void)
 {
     char buf[8];
-    TEST_ASSERT_EQUAL(0, slate_player_display_name(&pl, 0, buf, 2));
+    TEST_ASSERT_EQUAL(0, slate_player_display_name(&pl, 0, buf, 5));    // "Dedra" needs 6
+    TEST_ASSERT_EQUAL(5, slate_player_display_name(&pl, 0, buf, 6));
     strcpy(pl.name, "Jaina");
     TEST_ASSERT_EQUAL(0, slate_player_display_name(&pl, 0, buf, 5));
     TEST_ASSERT_EQUAL(5, slate_player_display_name(&pl, 0, buf, 6));
+}
+
+static void test_icon_toggle_appends_in_pick_order(void)
+{
+    TEST_ASSERT_EQUAL_UINT8(0, slate_player_icon_count(&pl));
+    TEST_ASSERT_TRUE(slate_player_icon_toggle(&pl, SLATE_ICON_HEROISM));
+    TEST_ASSERT_TRUE(slate_player_icon_toggle(&pl, SLATE_ICON_VIGILANCE));
+    expect_icons(&pl, SLATE_ICON_HEROISM, SLATE_ICON_VIGILANCE, SLATE_ICON_NONE);
+    TEST_ASSERT_EQUAL_UINT8(2, slate_player_icon_count(&pl));
+    TEST_ASSERT_TRUE(slate_player_icon_toggle(&pl, SLATE_ICON_CUNNING));
+    TEST_ASSERT_EQUAL_UINT8(3, slate_player_icon_count(&pl));
+    expect_icons(&pl, SLATE_ICON_HEROISM, SLATE_ICON_VIGILANCE, SLATE_ICON_CUNNING);
+}
+
+static void test_icon_toggle_refuses_a_fourth_pick_and_bad_icons(void)
+{
+    slate_player_icon_toggle(&pl, 0);
+    slate_player_icon_toggle(&pl, 1);
+    slate_player_icon_toggle(&pl, 2);
+    TEST_ASSERT_FALSE(slate_player_icon_toggle(&pl, 3));
+    expect_icons(&pl, 0, 1, 2);
+    TEST_ASSERT_FALSE(slate_player_icon_toggle(&pl, SLATE_ICON_COUNT));
+    TEST_ASSERT_FALSE(slate_player_icon_toggle(&pl, SLATE_ICON_NONE));
+    expect_icons(&pl, 0, 1, 2);
+}
+
+static void test_icon_toggle_removes_and_shifts_later_picks_forward(void)
+{
+    slate_player_icon_toggle(&pl, SLATE_ICON_COMMAND);
+    slate_player_icon_toggle(&pl, SLATE_ICON_CUNNING);
+    slate_player_icon_toggle(&pl, SLATE_ICON_HEROISM);
+    TEST_ASSERT_TRUE(slate_player_icon_toggle(&pl, SLATE_ICON_COMMAND));    // first
+    expect_icons(&pl, SLATE_ICON_CUNNING, SLATE_ICON_HEROISM, SLATE_ICON_NONE);
+    slate_player_icon_toggle(&pl, SLATE_ICON_VILLAINY);
+    TEST_ASSERT_TRUE(slate_player_icon_toggle(&pl, SLATE_ICON_HEROISM));    // middle
+    expect_icons(&pl, SLATE_ICON_CUNNING, SLATE_ICON_VILLAINY, SLATE_ICON_NONE);
+    TEST_ASSERT_TRUE(slate_player_icon_toggle(&pl, SLATE_ICON_VILLAINY));   // last
+    TEST_ASSERT_TRUE(slate_player_icon_toggle(&pl, SLATE_ICON_CUNNING));    // only one
+    expect_icons(&pl, SLATE_ICON_NONE, SLATE_ICON_NONE, SLATE_ICON_NONE);
+    TEST_ASSERT_TRUE(slate_player_is_valid(&pl));
+}
+
+static void test_icon_toggle_allows_removing_when_full(void)
+{
+    slate_player_icon_toggle(&pl, 0);
+    slate_player_icon_toggle(&pl, 1);
+    slate_player_icon_toggle(&pl, 2);
+    TEST_ASSERT_TRUE(slate_player_icon_toggle(&pl, 1));
+    expect_icons(&pl, 0, 2, SLATE_ICON_NONE);
+}
+
+static void test_icon_rank(void)
+{
+    slate_player_icon_toggle(&pl, SLATE_ICON_CUNNING);
+    slate_player_icon_toggle(&pl, SLATE_ICON_VIGILANCE);
+    TEST_ASSERT_EQUAL_UINT8(1, slate_player_icon_rank(&pl, SLATE_ICON_CUNNING));
+    TEST_ASSERT_EQUAL_UINT8(2, slate_player_icon_rank(&pl, SLATE_ICON_VIGILANCE));
+    TEST_ASSERT_EQUAL_UINT8(0, slate_player_icon_rank(&pl, SLATE_ICON_HEROISM));
+    TEST_ASSERT_EQUAL_UINT8(0, slate_player_icon_rank(&pl, SLATE_ICON_NONE));
 }
 
 static void test_is_valid(void)
 {
     slate_player_default(&pl, 1);
     TEST_ASSERT_TRUE(slate_player_is_valid(&pl));
-    pl.icon = SLATE_ICON_NONE;
+    expect_icons(&pl, SLATE_ICON_VIGILANCE, SLATE_ICON_VILLAINY, SLATE_ICON_NONE);
+    memset(pl.icons, SLATE_ICON_NONE, sizeof(pl.icons));
+    TEST_ASSERT_TRUE(slate_player_is_valid(&pl));       // no icons is fine
+    pl.icons[0] = SLATE_ICON_COUNT;
+    TEST_ASSERT_FALSE(slate_player_is_valid(&pl));
+    pl.icons[0] = SLATE_ICON_NONE;
+    pl.icons[1] = SLATE_ICON_COMMAND;                   // gap: not packed at the front
+    TEST_ASSERT_FALSE(slate_player_is_valid(&pl));
+    pl.icons[0] = SLATE_ICON_COMMAND;                   // repeat
+    TEST_ASSERT_FALSE(slate_player_is_valid(&pl));
+    pl.icons[1] = SLATE_ICON_NONE;
     TEST_ASSERT_TRUE(slate_player_is_valid(&pl));
-    pl.icon = SLATE_ICON_COUNT;
+    pl.bg = 0x1000000;
     TEST_ASSERT_FALSE(slate_player_is_valid(&pl));
-    pl.icon = 0;
-    pl.color = 0x1000000;
+    pl.bg = 0;
+    pl.text = 0x1000000;
     TEST_ASSERT_FALSE(slate_player_is_valid(&pl));
-    pl.color = 0;
+    pl.text = 0;
     strcpy(pl.name, " lead");
     TEST_ASSERT_FALSE(slate_player_is_valid(&pl));
     strcpy(pl.name, "trail ");
@@ -152,7 +244,8 @@ int main(void)
 {
     UNITY_BEGIN();
     RUN_TEST(test_icon_names);
-    RUN_TEST(test_defaults_are_distinct_and_valid);
+    RUN_TEST(test_default_names);
+    RUN_TEST(test_default_profiles);
     RUN_TEST(test_default_out_of_range_uses_seat_zero);
     RUN_TEST(test_char_valid);
     RUN_TEST(test_append_and_backspace);
@@ -160,6 +253,11 @@ int main(void)
     RUN_TEST(test_trim);
     RUN_TEST(test_display_name);
     RUN_TEST(test_display_name_small_buffer);
+    RUN_TEST(test_icon_toggle_appends_in_pick_order);
+    RUN_TEST(test_icon_toggle_refuses_a_fourth_pick_and_bad_icons);
+    RUN_TEST(test_icon_toggle_removes_and_shifts_later_picks_forward);
+    RUN_TEST(test_icon_toggle_allows_removing_when_full);
+    RUN_TEST(test_icon_rank);
     RUN_TEST(test_is_valid);
     return UNITY_END();
 }

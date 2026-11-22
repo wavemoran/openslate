@@ -13,36 +13,51 @@ wraparound handled) instead of reading a clock. Every public symbol starts with
 `slate_` (macros with `SLATE_`). It builds as an ESP-IDF component or as a plain
 library for the host tests.
 
-The target chip, display and touch controller are not decided yet, so there is
-no app code in this repository yet.
+The target is the Waveshare ESP32-S3-Touch-LCD-3.5B (see `hardware.md`). The
+LVGL 9.6 app code that drives it is still to come, so this repository holds
+only `slate_core` for now.
 
 ## Modules
 
 | Module | What it does |
 | --- | --- |
-| `slate_game` | Running game for 1 to 4 players: life (-999 to 9999), poison (0 to 99), commander damage received from each other player (0 to 99, also costs the same life). Elimination rules: life 0 or below, 10 poison, or 21 commander damage from one player. Adjust functions return the delta actually applied after clamping. |
-| `slate_player` | Player profile: name (12 bytes of printable ASCII), one of 6 icons, color. Name editing helpers for an on-screen keyboard, display name ("P1".."P4" when empty), defaults. |
-| `slate_layout` | Panel rectangle and rotation for each player on any screen size, with two 3-player variants. Hit testing and conversion of a screen point into a player's own rotated frame. |
+| `slate_game` | Running game for 1 to 4 players: one damage counter per player, 0 to 99, starting at 0. No life, poison or elimination. Adjust returns the delta actually applied after clamping. |
+| `slate_player` | Player profile: name (12 bytes of printable ASCII), up to 3 aspect icons in pick order (toggle, count and rank helpers for the player card), background and text colors. Display name falls back to the seat default (Dedra, Syril, Cassian, Bix). Default profiles per seat. |
+| `slate_layout` | Fixed layouts in the spec's logical screen coordinates (480 x 320 landscape for 1, 3 and 4 players, 320 x 480 portrait for 2): panel rectangles with rotation 0 or 180, the hub or the 1P menu button, seams, and the empty seat for 3 players (the 4P board with the near-left seat unused). Hit testing, conversion of a screen point into a player's own frame, and counter placement (icon side, name, running change and damage area) computed from the hub rectangle. |
 | `slate_gesture` | Touch state machine: tap, long press, repeat, drag steps and swipe, with a lost-release timeout. |
-| `slate_counting` | Turns a gesture (in the player's frame) into a life delta for the up/down or left/right counting mode. |
-| `slate_history` | Ring buffer of 200 changes (life, poison, commander damage with its source), with combining of quick bursts and a game-time stamp. Versioned, CRC-protected save format. |
-| `slate_settings` | Global settings plus one preset per player count (starting life, counting mode, four player profiles). Step helpers and a versioned, CRC-protected save format. |
+| `slate_counting` | Turns a gesture (in the player's frame) into a damage delta for the left/right (default) or bottom/top counting mode. |
+| `slate_history` | Ring buffer of 200 changes (player, delta, new total, game time), with combining of quick bursts. Versioned, CRC-protected save format. |
+| `slate_settings` | Global settings (brightness, auto-off, battery display, hold step, timer length and on/off, last player count) plus one preset per player count (counting mode and four player profiles). Step helpers and a versioned, CRC-protected save format. |
 | `slate_state_codec` | Versioned, CRC-protected save format for the running game, plus the shared CRC-32 and result codes. |
-| `slate_timer` | Game timer: countdown, overtime, display text, saved form. |
+| `slate_timer` | Game timer: countdown, overtime, display text (`MM:SS`, `+MM:SS`), saved form. |
 | `slate_save_policy` | Decides when to write to flash (idle delay, maximum delay). |
 | `slate_battery` | Battery voltage to a smoothed percent. The divider and curve are placeholders until the hardware is measured. |
-| `slate_color` | Color presets, hue/tint picker model, readable text color. |
+| `slate_color` | Player color presets, the 27-swatch custom grid, RGB565 conversion and snapping, readable text color. |
 | `slate_number` | Whether a number reads differently when rotated 180 degrees. |
+
+## Coordinates
+
+`slate_core` works in the spec's logical screen: 480 x 320 landscape for 1, 3
+and 4 players and 320 x 480 portrait for 2 players. The UI rotates the whole
+display for landscape boards, so no module here knows about the physical
+orientation. Panels are rotated 0 or 180 degrees only; no panel, card or menu is
+drawn at 90 degrees. Three players use the 4-player board with the near-left
+seat empty (black, not a player and not a counting target).
 
 ## How the touch pieces fit together
 
-1. The app computes a `slate_layout_t` for the screen size and player count.
-2. On a touch, `slate_layout_hit` finds the player; `slate_layout_to_local`
-   converts the point into that player's frame.
+1. The app calls `slate_layout_compute` for the player count.
+2. On a touch, `slate_layout_hit` finds the player (it returns -1 for the hub or
+   menu button, the seams and the empty seat); `slate_layout_to_local` converts
+   the point into that player's frame. To find who opened the ring menu, use
+   `slate_layout_hit_ignoring_hub` on the hold's start point.
 3. Each player has a `slate_gesture_t` fed local coordinates, and the app
    calls `slate_gesture_poll` regularly so holds and repeats fire.
-4. `slate_counting_delta` maps the event to a life delta, `slate_game_adjust`
-   applies it, and `slate_history_record` logs the applied delta.
+4. `slate_counting_delta` maps the event to a damage delta,
+   `slate_game_adjust` applies it (clamped to 0..99), and `slate_history_record`
+   logs the applied delta.
+5. To draw a panel, `slate_layout_panel_placement` gives the icon stack and its
+   side, the name, the running change and the damage area in the player's frame.
 
 ## Saved data
 

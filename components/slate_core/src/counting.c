@@ -3,7 +3,7 @@
 // +1 for the upper/right half, -1 for the other, by position.
 static int sign_by_half(slate_count_mode_t mode, int16_t x, int16_t y, int16_t lw, int16_t lh)
 {
-    if (mode == SLATE_COUNT_UP_DOWN) {
+    if (mode == SLATE_COUNT_BOTTOM_TOP) {
         return y * 2 < lh ? 1 : -1;
     }
     return x * 2 >= lw ? 1 : -1;
@@ -11,7 +11,7 @@ static int sign_by_half(slate_count_mode_t mode, int16_t x, int16_t y, int16_t l
 
 static int sign_by_dir(slate_count_mode_t mode, slate_dir_t dir)
 {
-    if (mode == SLATE_COUNT_UP_DOWN) {
+    if (mode == SLATE_COUNT_BOTTOM_TOP) {
         return dir == SLATE_DIR_UP ? 1 : (dir == SLATE_DIR_DOWN ? -1 : 0);
     }
     return dir == SLATE_DIR_RIGHT ? 1 : (dir == SLATE_DIR_LEFT ? -1 : 0);

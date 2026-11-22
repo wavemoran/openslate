@@ -1,6 +1,6 @@
 // Battery level from a voltage reading.
 //
-// Placeholder until the Life Board hardware is measured: the divider and the
+// Placeholder until the hardware is measured: the divider and the
 // voltage curve below are unverified starting values.
 //
 // Hardware: the battery reaches the ADC through a 1:4 divider, so

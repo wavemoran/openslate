@@ -10,7 +10,6 @@
 
 #include "slate_counting.h"
 #include "slate_game.h"
-#include "slate_layout.h"
 #include "slate_player.h"
 #include "slate_state_codec.h"
 
@@ -21,7 +20,7 @@ extern "C" {
 #define SLATE_AUTO_OFF_DEFAULT_MINUTES 10
 #define SLATE_TIMER_DEFAULT_MINUTES    55
 #define SLATE_TIMER_MIN_MINUTES        5
-#define SLATE_TIMER_MAX_MINUTES        180
+#define SLATE_TIMER_MAX_MINUTES        95
 #define SLATE_TIMER_STEP_MINUTES       5
 #define SLATE_BRIGHTNESS_DEFAULT       60
 #define SLATE_BRIGHTNESS_MIN           10
@@ -37,30 +36,30 @@ typedef enum {
 // Settings that depend on the number of players. Switching player count
 // switches preset, so each mode keeps its own defaults.
 typedef struct {
-    int16_t starting_life;       // SLATE_STARTING_LIFE_MIN..MAX
-    uint8_t counting_mode;       // slate_count_mode_t
+    uint8_t counting_mode;       // slate_count_mode_t; default LEFT_RIGHT
     slate_player_t players[SLATE_MAX_PLAYERS];  // only the first player_count are used
 } slate_preset_t;
 
 typedef struct {
+    uint8_t brightness;          // backlight percent, MIN..MAX in steps of 10; default 60
     bool auto_off_enabled;       // default true
     uint8_t auto_off_minutes;    // one of the auto-off choices; default 10
-    uint8_t timer_minutes;       // SLATE_TIMER_MIN..MAX in steps of 5; default 55
+    uint8_t battery_display;     // slate_battery_display_t; default ICON_PERCENT
+    uint8_t repeat_step;         // damage per hold-repeat: 1 or 5; default 1
+    uint8_t timer_minutes;       // MIN..MAX in steps of 5; default 55
     bool timer_enabled;          // show and use the timer; default true
-    uint8_t battery_display;     // slate_battery_display_t; default ICON
-    uint8_t brightness;          // backlight percent, MIN..MAX in steps of 10; default 60
-    uint8_t layout_3p;           // slate_layout_3p_t; default TOP_SINGLE
-    uint8_t repeat_step;         // life per hold-repeat: 1 or 5; default 1
+    uint8_t player_count;        // last used, 1..4; default 4
     slate_preset_t presets[SLATE_MAX_PLAYERS];  // index = player_count - 1
 } slate_settings_t;
 
-// Defaults for one player count (1..4): starting life 20 for 1-2 players and
-// 40 for 3-4 (Commander pods), up/down counting, default profiles. A count out
-// of range is ignored.
+// Defaults for one player count (1..4): left/right counting and the default
+// profiles (see slate_player_default). A count out of range is ignored.
 void slate_preset_defaults(slate_preset_t *preset, uint8_t player_count);
 bool slate_preset_is_valid(const slate_preset_t *preset);
 
+// Every setting and every preset to its default.
 void slate_settings_defaults(slate_settings_t *settings);
+// True if every field is within range (used to vet loaded settings).
 bool slate_settings_is_valid(const slate_settings_t *settings);
 
 // The preset for a player count (1..4), or NULL.
@@ -80,16 +79,14 @@ uint8_t slate_settings_step_timer(uint8_t minutes, int dir);
 // Step the brightness by SLATE_BRIGHTNESS_STEP percent, clamped to the range.
 uint8_t slate_settings_step_brightness(uint8_t percent, int dir);
 
-// Step the starting life by 1, clamped to SLATE_STARTING_LIFE_MIN..MAX.
-int16_t slate_settings_step_starting_life(int16_t life, int dir);
-
 // Saved form (versioned, CRC-protected, magic "OSST"):
-//   version 1: header (5), auto_off_enabled, auto_off_minutes, timer_minutes,
-//              timer_enabled, battery_display, brightness, layout_3p,
-//              repeat_step (8 bytes), then for each preset: starting_life
-//              (i16), counting_mode, and 4 profiles of name (12 bytes, NUL
-//              padded), icon, color R, G, B (16 bytes each); crc32.
-#define SLATE_SETTINGS_ENCODED_MAX 288
+//   version 1: header (5), then 8 global bytes: brightness, auto_off_enabled,
+//              auto_off_minutes, battery_display, repeat_step, timer_minutes,
+//              timer_enabled, player_count; then for each preset: counting_mode
+//              and 4 profiles of name (12 bytes, NUL padded), 3 icon bytes,
+//              background R, G, B, text R, G, B (21 bytes each); crc32.
+// Returns bytes written, or 0 if cap is too small.
+#define SLATE_SETTINGS_ENCODED_MAX 360
 size_t slate_settings_encode(const slate_settings_t *settings, uint8_t *buf, size_t cap);
 // *settings is untouched on error (caller falls back to defaults).
 slate_state_result_t slate_settings_decode(const uint8_t *buf, size_t len, slate_settings_t *settings);

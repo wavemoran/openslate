@@ -10,8 +10,8 @@ static const uint8_t MAGIC[4] = { 'O', 'S', 'S', 'T' };
 #define HEADER_SIZE      5   // magic + version
 #define CRC_SIZE         4
 #define GLOBAL_BYTES     8
-#define PROFILE_BYTES    16  // name (12) + icon + RGB
-#define PRESET_BYTES     (3 + SLATE_MAX_PLAYERS * PROFILE_BYTES)
+#define PROFILE_BYTES    21  // name (12) + 3 icons + 2 RGB colors
+#define PRESET_BYTES     (1 + SLATE_MAX_PLAYERS * PROFILE_BYTES)
 #define V1_SIZE          (HEADER_SIZE + GLOBAL_BYTES + SLATE_MAX_PLAYERS * PRESET_BYTES + CRC_SIZE)
 #define MIN_ENCODED_SIZE (HEADER_SIZE + CRC_SIZE)
 
@@ -27,8 +27,7 @@ void slate_preset_defaults(slate_preset_t *preset, uint8_t player_count)
         return;
     }
     memset(preset, 0, sizeof(*preset));   // also clears padding, so structs compare bytewise
-    preset->starting_life = player_count >= 3 ? 40 : SLATE_STARTING_LIFE_DEFAULT;
-    preset->counting_mode = SLATE_COUNT_UP_DOWN;
+    preset->counting_mode = SLATE_COUNT_LEFT_RIGHT;
     for (uint8_t i = 0; i < SLATE_MAX_PLAYERS; i++) {
         slate_player_default(&preset->players[i], i);
     }
@@ -36,9 +35,7 @@ void slate_preset_defaults(slate_preset_t *preset, uint8_t player_count)
 
 bool slate_preset_is_valid(const slate_preset_t *preset)
 {
-    if (preset->starting_life < SLATE_STARTING_LIFE_MIN ||
-        preset->starting_life > SLATE_STARTING_LIFE_MAX ||
-        preset->counting_mode >= SLATE_COUNT_MODE_COUNT) {
+    if (preset->counting_mode >= SLATE_COUNT_MODE_COUNT) {
         return false;
     }
     for (uint8_t i = 0; i < SLATE_MAX_PLAYERS; i++) {
@@ -52,14 +49,14 @@ bool slate_preset_is_valid(const slate_preset_t *preset)
 void slate_settings_defaults(slate_settings_t *settings)
 {
     memset(settings, 0, sizeof(*settings));
+    settings->brightness = SLATE_BRIGHTNESS_DEFAULT;
     settings->auto_off_enabled = true;
     settings->auto_off_minutes = SLATE_AUTO_OFF_DEFAULT_MINUTES;
+    settings->battery_display = SLATE_BATTERY_DISPLAY_ICON_PERCENT;
+    settings->repeat_step = SLATE_REPEAT_STEP_DEFAULT;
     settings->timer_minutes = SLATE_TIMER_DEFAULT_MINUTES;
     settings->timer_enabled = true;
-    settings->battery_display = SLATE_BATTERY_DISPLAY_ICON;
-    settings->brightness = SLATE_BRIGHTNESS_DEFAULT;
-    settings->layout_3p = SLATE_LAYOUT_3P_TOP_SINGLE;
-    settings->repeat_step = SLATE_REPEAT_STEP_DEFAULT;
+    settings->player_count = SLATE_MAX_PLAYERS;
     for (uint8_t n = 1; n <= SLATE_MAX_PLAYERS; n++) {
         slate_preset_defaults(&settings->presets[n - 1], n);
     }
@@ -90,7 +87,7 @@ bool slate_settings_is_valid(const slate_settings_t *settings)
         && settings->brightness >= SLATE_BRIGHTNESS_MIN
         && settings->brightness <= SLATE_BRIGHTNESS_MAX
         && settings->brightness % SLATE_BRIGHTNESS_STEP == 0
-        && settings->layout_3p < SLATE_LAYOUT_3P_COUNT
+        && settings->player_count >= 1 && settings->player_count <= SLATE_MAX_PLAYERS
         && (settings->repeat_step == SLATE_REPEAT_STEP_DEFAULT ||
             settings->repeat_step == SLATE_REPEAT_STEP_FAST);
 }
@@ -165,9 +162,16 @@ uint8_t slate_settings_step_brightness(uint8_t percent, int dir)
                                  SLATE_BRIGHTNESS_MAX);
 }
 
-int16_t slate_settings_step_starting_life(int16_t life, int dir)
+static void put_rgb(uint8_t *p, uint32_t rgb)
 {
-    return (int16_t)step_clamped(life, dir, 1, SLATE_STARTING_LIFE_MIN, SLATE_STARTING_LIFE_MAX);
+    p[0] = (uint8_t)(rgb >> 16);
+    p[1] = (uint8_t)(rgb >> 8);
+    p[2] = (uint8_t)rgb;
+}
+
+static uint32_t get_rgb(const uint8_t *p)
+{
+    return ((uint32_t)p[0] << 16) | ((uint32_t)p[1] << 8) | p[2];
 }
 
 size_t slate_settings_encode(const slate_settings_t *settings, uint8_t *buf, size_t cap)
@@ -178,27 +182,24 @@ size_t slate_settings_encode(const slate_settings_t *settings, uint8_t *buf, siz
     memcpy(buf, MAGIC, sizeof(MAGIC));
     buf[4] = SETTINGS_VERSION;
     uint8_t *p = buf + HEADER_SIZE;
+    *p++ = settings->brightness;
     *p++ = settings->auto_off_enabled ? 1 : 0;
     *p++ = settings->auto_off_minutes;
+    *p++ = settings->battery_display;
+    *p++ = settings->repeat_step;
     *p++ = settings->timer_minutes;
     *p++ = settings->timer_enabled ? 1 : 0;
-    *p++ = settings->battery_display;
-    *p++ = settings->brightness;
-    *p++ = settings->layout_3p;
-    *p++ = settings->repeat_step;
+    *p++ = settings->player_count;
     for (int i = 0; i < SLATE_MAX_PLAYERS; i++) {
         const slate_preset_t *preset = &settings->presets[i];
-        slate_put_u16(p, (uint16_t)preset->starting_life);
-        p[2] = preset->counting_mode;
-        p += 3;
+        *p++ = preset->counting_mode;
         for (int j = 0; j < SLATE_MAX_PLAYERS; j++) {
             const slate_player_t *pl = &preset->players[j];
             memset(p, 0, SLATE_NAME_MAX);
             memcpy(p, pl->name, strnlen(pl->name, SLATE_NAME_MAX));
-            p[12] = pl->icon;
-            p[13] = (uint8_t)(pl->color >> 16);
-            p[14] = (uint8_t)(pl->color >> 8);
-            p[15] = (uint8_t)pl->color;
+            memcpy(p + 12, pl->icons, SLATE_ICON_PICKS);
+            put_rgb(p + 15, pl->bg);
+            put_rgb(p + 18, pl->text);
             p += PROFILE_BYTES;
         }
     }
@@ -220,8 +221,9 @@ static bool decode_profile(const uint8_t *p, slate_player_t *pl)
         }
     }
     memcpy(pl->name, p, len);
-    pl->icon = p[12];
-    pl->color = ((uint32_t)p[13] << 16) | ((uint32_t)p[14] << 8) | p[15];
+    memcpy(pl->icons, p + 12, SLATE_ICON_PICKS);
+    pl->bg = get_rgb(p + 15);
+    pl->text = get_rgb(p + 18);
     return true;
 }
 
@@ -247,23 +249,22 @@ slate_state_result_t slate_settings_decode(const uint8_t *buf, size_t len, slate
     slate_settings_t decoded;
     slate_settings_defaults(&decoded);
     const uint8_t *p = buf + HEADER_SIZE;
-    if (p[0] > 1 || p[3] > 1) {
+    if (p[1] > 1 || p[6] > 1) {
         return SLATE_STATE_ERR_INVALID;
     }
-    decoded.auto_off_enabled = p[0] == 1;
-    decoded.auto_off_minutes = p[1];
-    decoded.timer_minutes = p[2];
-    decoded.timer_enabled = p[3] == 1;
-    decoded.battery_display = p[4];
-    decoded.brightness = p[5];
-    decoded.layout_3p = p[6];
-    decoded.repeat_step = p[7];
+    decoded.brightness = p[0];
+    decoded.auto_off_enabled = p[1] == 1;
+    decoded.auto_off_minutes = p[2];
+    decoded.battery_display = p[3];
+    decoded.repeat_step = p[4];
+    decoded.timer_minutes = p[5];
+    decoded.timer_enabled = p[6] == 1;
+    decoded.player_count = p[7];
     p += GLOBAL_BYTES;
     for (int i = 0; i < SLATE_MAX_PLAYERS; i++) {
         slate_preset_t *preset = &decoded.presets[i];
-        preset->starting_life = (int16_t)slate_get_u16(p);
-        preset->counting_mode = p[2];
-        p += 3;
+        preset->counting_mode = p[0];
+        p += 1;
         for (int j = 0; j < SLATE_MAX_PLAYERS; j++) {
             if (!decode_profile(p, &preset->players[j])) {
                 return SLATE_STATE_ERR_INVALID;

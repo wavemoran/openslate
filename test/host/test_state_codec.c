@@ -8,11 +8,11 @@ static uint8_t buf[SLATE_STATE_SIZE];
 
 void setUp(void)
 {
-    slate_game_new(&game, 4, 40);
-    slate_game_adjust(&game, 0, -3);
-    slate_game_adjust_poison(&game, 1, 2);
-    slate_game_adjust_commander(&game, 2, 3, 7);
-    TEST_ASSERT_EQUAL(SLATE_STATE_SIZE, slate_state_encode(&game, 3, buf, sizeof(buf)));
+    slate_game_new(&game, 4);
+    slate_game_adjust(&game, 0, 3);
+    slate_game_adjust(&game, 2, 41);
+    slate_game_adjust(&game, 3, 99);
+    TEST_ASSERT_EQUAL(SLATE_STATE_SIZE, slate_state_encode(&game, buf, sizeof(buf)));
 }
 
 void tearDown(void) {}
@@ -29,39 +29,34 @@ static void test_encoded_layout(void)
     TEST_ASSERT_EQUAL_UINT8(1, buf[4]);
     TEST_ASSERT_EQUAL_UINT8(4, buf[5]);
     TEST_ASSERT_EQUAL_UINT8(3, buf[6]);
-    TEST_ASSERT_EQUAL_UINT8(40, buf[7]);
-    TEST_ASSERT_EQUAL_UINT8(37, buf[9]);          // life[0]
-    TEST_ASSERT_EQUAL_UINT8(2, buf[17 + 1]);      // poison[1]
-    TEST_ASSERT_EQUAL_UINT8(7, buf[21 + 2 * 4 + 3]);  // cmd[2][3]
+    TEST_ASSERT_EQUAL_UINT8(0, buf[7]);
+    TEST_ASSERT_EQUAL_UINT8(41, buf[8]);
+    TEST_ASSERT_EQUAL_UINT8(99, buf[9]);
 }
 
 static void test_round_trip(void)
 {
     slate_game_t out;
-    uint8_t preset = 99;
-    TEST_ASSERT_EQUAL(SLATE_STATE_OK, slate_state_decode(buf, sizeof(buf), &out, &preset));
+    TEST_ASSERT_EQUAL(SLATE_STATE_OK, slate_state_decode(buf, sizeof(buf), &out));
     TEST_ASSERT_EQUAL_MEMORY(&game, &out, sizeof(game));
-    TEST_ASSERT_EQUAL_UINT8(3, preset);
 }
 
-static void test_round_trip_extremes(void)
+static void test_round_trip_every_player_count(void)
 {
-    slate_game_new(&game, 2, SLATE_STARTING_LIFE_MAX);
-    slate_game_adjust(&game, 0, -32000);
-    slate_game_adjust(&game, 1, 32000);
-    slate_game_adjust_poison(&game, 0, 200);
-    slate_game_adjust_commander(&game, 0, 1, 200);
-    TEST_ASSERT_EQUAL(SLATE_STATE_SIZE, slate_state_encode(&game, 1, buf, sizeof(buf)));
-    slate_game_t out;
-    uint8_t preset;
-    TEST_ASSERT_EQUAL(SLATE_STATE_OK, slate_state_decode(buf, sizeof(buf), &out, &preset));
-    TEST_ASSERT_EQUAL_MEMORY(&game, &out, sizeof(game));
+    for (uint8_t n = 1; n <= SLATE_MAX_PLAYERS; n++) {
+        slate_game_new(&game, n);
+        slate_game_adjust(&game, (uint8_t)(n - 1), 17);
+        TEST_ASSERT_EQUAL(SLATE_STATE_SIZE, slate_state_encode(&game, buf, sizeof(buf)));
+        slate_game_t out;
+        TEST_ASSERT_EQUAL(SLATE_STATE_OK, slate_state_decode(buf, sizeof(buf), &out));
+        TEST_ASSERT_EQUAL_MEMORY(&game, &out, sizeof(game));
+    }
 }
 
 static void test_encode_rejects_small_buffer(void)
 {
     uint8_t small[SLATE_STATE_SIZE - 1];
-    TEST_ASSERT_EQUAL(0, slate_state_encode(&game, 0, small, sizeof(small)));
+    TEST_ASSERT_EQUAL(0, slate_state_encode(&game, small, sizeof(small)));
 }
 
 static void expect_rejected(const uint8_t *data, size_t len, slate_state_result_t expected)
@@ -69,10 +64,8 @@ static void expect_rejected(const uint8_t *data, size_t len, slate_state_result_
     slate_game_t out;
     memset(&out, 0xAB, sizeof(out));
     slate_game_t untouched = out;
-    uint8_t preset = 77;
-    TEST_ASSERT_EQUAL(expected, slate_state_decode(data, len, &out, &preset));
+    TEST_ASSERT_EQUAL(expected, slate_state_decode(data, len, &out));
     TEST_ASSERT_EQUAL_MEMORY(&untouched, &out, sizeof(out));
-    TEST_ASSERT_EQUAL_UINT8(77, preset);
 }
 
 static void test_rejects_wrong_size(void)
@@ -120,15 +113,17 @@ static void test_rejects_valid_crc_with_invalid_contents(void)
 {
     slate_game_t bad = game;
     bad.player_count = 0;
-    TEST_ASSERT_EQUAL(SLATE_STATE_SIZE, slate_state_encode(&bad, 0, buf, sizeof(buf)));
+    TEST_ASSERT_EQUAL(SLATE_STATE_SIZE, slate_state_encode(&bad, buf, sizeof(buf)));
     expect_rejected(buf, sizeof(buf), SLATE_STATE_ERR_INVALID);
 
     bad = game;
-    bad.life[0] = SLATE_LIFE_MAX + 1;
-    TEST_ASSERT_EQUAL(SLATE_STATE_SIZE, slate_state_encode(&bad, 0, buf, sizeof(buf)));
+    bad.damage[0] = SLATE_DAMAGE_MAX + 1;
+    TEST_ASSERT_EQUAL(SLATE_STATE_SIZE, slate_state_encode(&bad, buf, sizeof(buf)));
     expect_rejected(buf, sizeof(buf), SLATE_STATE_ERR_INVALID);
 
-    TEST_ASSERT_EQUAL(SLATE_STATE_SIZE, slate_state_encode(&game, SLATE_MAX_PLAYERS, buf, sizeof(buf)));
+    slate_game_new(&bad, 2);
+    bad.damage[3] = 1;      // a seat that is not in the game
+    TEST_ASSERT_EQUAL(SLATE_STATE_SIZE, slate_state_encode(&bad, buf, sizeof(buf)));
     expect_rejected(buf, sizeof(buf), SLATE_STATE_ERR_INVALID);
 }
 
@@ -138,7 +133,7 @@ int main(void)
     RUN_TEST(test_crc32_matches_standard_check_value);
     RUN_TEST(test_encoded_layout);
     RUN_TEST(test_round_trip);
-    RUN_TEST(test_round_trip_extremes);
+    RUN_TEST(test_round_trip_every_player_count);
     RUN_TEST(test_encode_rejects_small_buffer);
     RUN_TEST(test_rejects_wrong_size);
     RUN_TEST(test_rejects_bad_magic);

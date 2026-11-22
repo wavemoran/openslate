@@ -85,10 +85,10 @@ size_t slate_timer_format(int32_t remaining_ms, char *buf, size_t cap)
     if (remaining_ms >= 0) {
         // Widen first: remaining_ms + 999 can exceed INT32_MAX.
         uint32_t secs = (uint32_t)(((int64_t)remaining_ms + 999) / 1000);
-        n = snprintf(text, sizeof(text), "%u:%02u", (unsigned)(secs / 60), (unsigned)(secs % 60));
+        n = snprintf(text, sizeof(text), "%02u:%02u", (unsigned)(secs / 60), (unsigned)(secs % 60));
     } else {
         uint32_t secs = (uint32_t)((-(int64_t)remaining_ms) / 1000);
-        n = snprintf(text, sizeof(text), "+%u:%02u", (unsigned)(secs / 60), (unsigned)(secs % 60));
+        n = snprintf(text, sizeof(text), "+%02u:%02u", (unsigned)(secs / 60), (unsigned)(secs % 60));
     }
     size_t len = (size_t)n;
     if (len >= cap) {

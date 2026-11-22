@@ -9,7 +9,7 @@ typedef struct {
     uint8_t percent;
 } curve_point_t;
 
-// Placeholder until the Life Board hardware is measured.
+// Placeholder until the hardware is measured.
 // Descending in mV; see the table in slate_battery.h.
 static const curve_point_t curve[] = {
     {4200, 100}, {4100, 90}, {4000, 80}, {3900, 65}, {3800, 50}, {3750, 40},

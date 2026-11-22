@@ -3,71 +3,55 @@
 #include <math.h>
 
 const slate_color_preset_t SLATE_COLOR_PRESETS[SLATE_COLOR_PRESET_COUNT] = {
-    { "Default", SLATE_COLOR_BLACK, SLATE_COLOR_WHITE },
-    { "Blue",    0x3D91BCu,        SLATE_COLOR_WHITE },
-    { "Green",   0x11A25Cu,        SLATE_COLOR_WHITE },
-    { "Red",     0xB72A2Eu,        SLATE_COLOR_WHITE },
-    { "Yellow",  0xD6AC48u,        SLATE_COLOR_BLACK },
-    { "Blue text",   SLATE_COLOR_BLACK, 0x3D91BCu },
-    { "Green text",  SLATE_COLOR_BLACK, 0x11A25Cu },
-    { "Red text",    SLATE_COLOR_BLACK, 0xB72A2Eu },
-    { "Yellow text", SLATE_COLOR_BLACK, 0xD6AC48u },
+    { "Default",     SLATE_COLOR_BLACK, SLATE_COLOR_WHITE },
+    { "Blue",        0x3B8FC9u,         SLATE_COLOR_WHITE },
+    { "Green",       0x22A05Au,         SLATE_COLOR_WHITE },
+    { "Red",         0xC8372Du,         SLATE_COLOR_WHITE },
+    { "Yellow",      0xE0B43Cu,         SLATE_COLOR_BLACK },
+    { "Blue text",   SLATE_COLOR_BLACK, 0x4FA8E0u },
+    { "Green text",  SLATE_COLOR_BLACK, 0x3FC07Au },
+    { "Red text",    SLATE_COLOR_BLACK, 0xE5534Bu },
+    { "Yellow text", SLATE_COLOR_BLACK, 0xE8C04Au },
 };
 
-static uint32_t round_channel(double v)
+// Copied from docs/design/html/16-custom-color.html.
+const uint32_t SLATE_COLOR_SWATCHES[SLATE_COLOR_SWATCH_COUNT] = {
+    0x000000, 0x831410, 0x834810, 0x836D10, 0x108539, 0x108583, 0x105083, 0x411483, 0x831452,
+    0x5A5A6E, 0xCD2C29, 0xCD7529, 0xCDAA29, 0x29CA62, 0x29CAC5, 0x2981CD, 0x6A2CCD, 0xCD2C83,
+    0xFFFFFF, 0xE6898B, 0xE6B68B, 0xE6D28B, 0x8BE6A4, 0x8BE6E6, 0x8BBAE6, 0xAC89E6, 0xE689BD,
+};
+
+int slate_color_find_preset(uint32_t background, uint32_t text)
 {
-    return (uint32_t)(v * 255.0 + 0.5);
-}
-
-uint32_t slate_color_from_hue_tint(uint16_t hue, uint8_t tint)
-{
-    if (tint > 100) {
-        tint = 100;
-    }
-    double l = tint / 100.0;
-    double c = 1.0 - fabs(2.0 * l - 1.0);  // chroma at saturation 1
-    double sector = (hue % 360) / 60.0;
-    double x = c * (1.0 - fabs(fmod(sector, 2.0) - 1.0));
-    double m = l - c / 2.0;
-
-    double r = 0.0, g = 0.0, b = 0.0;
-    switch ((int)sector) {
-    case 0:  r = c; g = x; break;
-    case 1:  r = x; g = c; break;
-    case 2:  g = c; b = x; break;
-    case 3:  g = x; b = c; break;
-    case 4:  r = x; b = c; break;
-    default: r = c; b = x; break;
-    }
-    return (round_channel(r + m) << 16) | (round_channel(g + m) << 8) | round_channel(b + m);
-}
-
-void slate_color_to_hue_tint(uint32_t rgb, uint16_t *hue, uint8_t *tint)
-{
-    double r = ((rgb >> 16) & 0xFF) / 255.0;
-    double g = ((rgb >> 8) & 0xFF) / 255.0;
-    double b = (rgb & 0xFF) / 255.0;
-    double max = fmax(r, fmax(g, b));
-    double min = fmin(r, fmin(g, b));
-    double delta = max - min;
-
-    double h = 0.0;  // grays stay at 0
-    if (delta > 0.0) {
-        if (max == r) {
-            h = fmod((g - b) / delta, 6.0);
-        } else if (max == g) {
-            h = (b - r) / delta + 2.0;
-        } else {
-            h = (r - g) / delta + 4.0;
-        }
-        h *= 60.0;
-        if (h < 0.0) {
-            h += 360.0;
+    for (int i = 0; i < SLATE_COLOR_PRESET_COUNT; i++) {
+        if (SLATE_COLOR_PRESETS[i].background == background && SLATE_COLOR_PRESETS[i].text == text) {
+            return i;
         }
     }
-    uint16_t degrees = (uint16_t)(h + 0.5);
-    *hue = degrees % 360;  // 359.5 and up rounds to 360, which wraps
-    *tint = (uint8_t)((max + min) / 2.0 * 100.0 + 0.5);
+    return -1;
+}
+
+uint32_t slate_color_counter_text(uint32_t background, uint32_t text)
+{
+    if (slate_color_find_preset(background, text) == SLATE_PRESET_DEFAULT) {
+        return SLATE_COLOR_DEFAULT_TEXT_COUNTER;
+    }
+    return text;
+}
+
+uint16_t slate_color_to_rgb565(uint32_t rgb)
+{
+    return (uint16_t)(((rgb >> 8) & 0xF800u) | ((rgb >> 5) & 0x07E0u) | ((rgb >> 3) & 0x001Fu));
+}
+
+uint32_t slate_color_snap565(uint32_t rgb)
+{
+    const uint32_t v = slate_color_to_rgb565(rgb);
+    const uint32_t r5 = v >> 11, g6 = (v >> 5) & 0x3Fu, b5 = v & 0x1Fu;
+    const uint32_t r = (r5 << 3) | (r5 >> 2);
+    const uint32_t g = (g6 << 2) | (g6 >> 4);
+    const uint32_t b = (b5 << 3) | (b5 >> 2);
+    return (r << 16) | (g << 8) | b;
 }
 
 // WCAG 2 linearization of one 8-bit sRGB channel.

@@ -169,28 +169,35 @@ static void test_format_countdown(void)
     expect_text(3300000, "55:00");
     expect_text(3299001, "55:00");
     expect_text(3299000, "54:59");
-    expect_text(60000, "1:00");
-    expect_text(59999, "1:00");
-    expect_text(59000, "0:59");
-    expect_text(1000, "0:01");
-    expect_text(1, "0:01");
-    expect_text(0, "0:00");
+    expect_text(60000, "01:00");
+    expect_text(59999, "01:00");
+    expect_text(59000, "00:59");
+    expect_text(9 * 60000 + 5000, "09:05");
+    expect_text(1000, "00:01");
+    expect_text(1, "00:01");
+    expect_text(0, "00:00");
 }
 
-static void test_format_minutes_may_exceed_59(void)
+static void test_format_longest_timer_is_two_digit_minutes(void)
 {
-    expect_text(180 * 60 * 1000, "180:00");
+    expect_text(95 * 60 * 1000, "95:00");
+    expect_text(5 * 60 * 1000, "05:00");
+}
+
+static void test_format_huge_values_still_fit(void)
+{
     expect_text(INT32_MAX, "35791:24");
 }
 
 static void test_format_overtime(void)
 {
-    expect_text(-1, "+0:00");
-    expect_text(-999, "+0:00");
-    expect_text(-1000, "+0:01");
-    expect_text(-42999, "+0:42");
-    expect_text(-60000, "+1:00");
-    expect_text(-61999, "+1:01");
+    expect_text(-1, "+00:00");
+    expect_text(-999, "+00:00");
+    expect_text(-1000, "+00:01");
+    expect_text(-42999, "+00:42");
+    expect_text(-60000, "+01:00");
+    expect_text(-61999, "+01:01");
+    expect_text(-(3 * 60 + 12) * 1000, "+03:12");
     expect_text(INT32_MIN, "+35791:23");
 }
 
@@ -203,9 +210,10 @@ static void test_format_rejects_small_buffer(void)
         TEST_ASSERT_EQUAL_CHAR('x', buf[i]);
     }
     TEST_ASSERT_EQUAL(0, slate_timer_format(0, buf, 0));
-    TEST_ASSERT_EQUAL(0, slate_timer_format(0, buf, 4));  // "0:00" + NUL needs 5
-    TEST_ASSERT_EQUAL(4, slate_timer_format(0, buf, 5));
-    TEST_ASSERT_EQUAL_STRING("0:00", buf);
+    TEST_ASSERT_EQUAL(0, slate_timer_format(0, buf, 5));  // "00:00" + NUL needs 6
+    char big[6];
+    TEST_ASSERT_EQUAL(5, slate_timer_format(0, big, 6));
+    TEST_ASSERT_EQUAL_STRING("00:00", big);
 }
 
 static void test_encode_rejects_small_buffer(void)
@@ -362,7 +370,8 @@ int main(void)
     RUN_TEST(test_remaining_saturates);
     RUN_TEST(test_handles_millisecond_wraparound);
     RUN_TEST(test_format_countdown);
-    RUN_TEST(test_format_minutes_may_exceed_59);
+    RUN_TEST(test_format_longest_timer_is_two_digit_minutes);
+    RUN_TEST(test_format_huge_values_still_fit);
     RUN_TEST(test_format_overtime);
     RUN_TEST(test_format_rejects_small_buffer);
     RUN_TEST(test_encode_rejects_small_buffer);
