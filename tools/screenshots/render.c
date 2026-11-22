@@ -1,0 +1,133 @@
+#include "render.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "frame_pack.h"
+#include "orientation.h"
+
+#define STB_IMAGE_WRITE_IMPLEMENTATION
+#define STBI_WRITE_NO_STDIO_FAILURE_MSG 1
+#include "stb_image_write.h"
+
+#define START_TIME_MS 100000u
+#define STEP_MS       10u
+
+static uint32_t s_now;
+static lv_display_t *s_disp;
+static uint16_t s_buf[FRAME_NATIVE_W * FRAME_NATIVE_H];   // LVGL's full frame
+static uint16_t s_frame[FRAME_NATIVE_W * FRAME_NATIVE_H]; // copy taken in flush
+static char s_out_dir[512] = SCREENSHOT_OUT_DEFAULT;
+
+static uint32_t tick_cb(void)
+{
+    return s_now;
+}
+
+static void flush_cb(lv_display_t *disp, const lv_area_t *area, uint8_t *px_map)
+{
+    (void)area;
+    memcpy(s_frame, px_map, sizeof(s_frame));
+    lv_display_flush_ready(disp);
+}
+
+void render_begin(void)
+{
+    s_now = START_TIME_MS;
+    lv_init();
+    lv_tick_set_cb(tick_cb);
+
+    s_disp = lv_display_create(FRAME_NATIVE_W, FRAME_NATIVE_H);
+    lv_display_set_color_format(s_disp, LV_COLOR_FORMAT_RGB565);
+    lv_display_set_buffers(s_disp, s_buf, NULL, sizeof(s_buf), LV_DISPLAY_RENDER_MODE_FULL);
+    lv_display_set_flush_cb(s_disp, flush_cb);
+}
+
+void render_set_landscape(bool landscape)
+{
+    lv_display_set_rotation(s_disp, landscape ? BOARD_LANDSCAPE_ROTATION : LV_DISPLAY_ROTATION_0);
+}
+
+uint32_t render_now(void)
+{
+    return s_now;
+}
+
+void render_advance(uint32_t ms)
+{
+    for (uint32_t t = 0; t < ms; t += STEP_MS) {
+        s_now += STEP_MS;
+        lv_timer_handler();
+    }
+}
+
+void render_set_output(const char *dir)
+{
+    snprintf(s_out_dir, sizeof(s_out_dir), "%s", dir);
+}
+
+// Expand RGB565 to 8 bits per channel by bit replication.
+static void to_rgb(uint16_t c, uint8_t *out)
+{
+    const unsigned r = (c >> 11) & 0x1F, g = (c >> 5) & 0x3F, b = c & 0x1F;
+    out[0] = (uint8_t)((r << 3) | (r >> 2));
+    out[1] = (uint8_t)((g << 2) | (g >> 4));
+    out[2] = (uint8_t)((b << 3) | (b >> 2));
+}
+
+// Pack the frame into native scanlines (as flush_frame does, strip by strip),
+// then read the panel image back the way the board is viewed and compare with
+// what LVGL drew. A mismatch means the rotation mapping is wrong.
+static bool check_pack(int w, int h, lv_display_rotation_t rotation)
+{
+    static uint16_t native[FRAME_NATIVE_W * FRAME_NATIVE_H];
+    const int rows = 20;   // BOARD_LCD_STRIP_ROWS
+    for (int y = 0; y < FRAME_NATIVE_H; y += rows) {
+        frame_pack_strip(s_frame, rotation, y, rows, &native[(size_t)y * FRAME_NATIVE_W], false);
+    }
+    for (int Y = 0; Y < h; Y++) {
+        for (int X = 0; X < w; X++) {
+            int nx = X, ny = Y;   // where logical (X, Y) lands on the panel
+            switch (rotation) {
+            case LV_DISPLAY_ROTATION_90:  nx = Y; ny = FRAME_NATIVE_H - 1 - X; break;
+            case LV_DISPLAY_ROTATION_270: nx = FRAME_NATIVE_W - 1 - Y; ny = X; break;
+            case LV_DISPLAY_ROTATION_180: nx = FRAME_NATIVE_W - 1 - X; ny = FRAME_NATIVE_H - 1 - Y; break;
+            default: break;
+            }
+            if (native[(size_t)ny * FRAME_NATIVE_W + nx] != s_frame[(size_t)Y * w + X]) {
+                fprintf(stderr, "pack mismatch at logical (%d,%d)\n", X, Y);
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+bool render_save(const char *name)
+{
+    lv_refr_now(s_disp);
+    const int w = lv_display_get_horizontal_resolution(s_disp);
+    const int h = lv_display_get_vertical_resolution(s_disp);
+    if (!check_pack(w, h, lv_display_get_rotation(s_disp))) {
+        return false;
+    }
+    uint8_t *rgb = malloc((size_t)w * h * 3);
+    if (!rgb) {
+        return false;
+    }
+    for (int i = 0; i < w * h; i++) {
+        to_rgb(s_frame[i], &rgb[(size_t)i * 3]);
+    }
+    char path[1024];
+    snprintf(path, sizeof(path), "%s/%s.png", s_out_dir, name);
+    const int ok = stbi_write_png(path, w, h, 3, rgb, w * 3);
+    free(rgb);
+    if (!ok) {
+        fprintf(stderr, "cannot write %s\n", path);
+        return false;
+    }
+    printf("wrote %s\n", path);
+    fflush(stdout);
+    return true;
+}
