@@ -32,9 +32,25 @@ void ui_hint_show(const char *text, int32_t anchor_x, int32_t anchor_y, ui_hint_
 void ui_counter_build(lv_obj_t *screen, const slate_layout_t *layout);
 void ui_counter_destroy(void);
 
+// Dim mode (behind the ring menu): the board draws only black, the damage
+// numbers in DIM_NUMBER and the seams in DIM_SEAM; panels, names, icons and
+// hints are hidden. Turning it off shows the board again without a rebuild.
+void ui_counter_set_dim(bool dim);
+
+// Ring menu (ui_ring.c). The ring is a child of the screen, above everything.
+void ui_ring_open(lv_obj_t *screen, const slate_layout_t *layout, uint8_t opener);
+void ui_ring_close(void);
+bool ui_ring_is_open(void);
+// Once a second: the timer value line. Only that label changes.
+void ui_ring_tick(uint32_t now_ms);
+// The screen is being replaced: forget the ring (its objects go with the screen).
+void ui_ring_destroy(void);
+
 // Hub, 1P timer pill and menu button, battery, hint (ui_hub.c). Built last, so
 // they sit on top of the board.
 void ui_hub_build(lv_obj_t *screen, const slate_layout_t *layout);
 void ui_hub_destroy(void);
+// Hide (dim) or show the hub, pill, menu button, battery and hint.
+void ui_hub_set_dim(bool dim);
 // Once a second: timer text, battery level.
 void ui_hub_tick(uint32_t now_ms);

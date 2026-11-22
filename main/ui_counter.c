@@ -56,6 +56,7 @@ static const slate_layout_t *s_layout;
 static seat_t s_seat[SLATE_MAX_PLAYERS];
 static int s_active = -1;            // seat being touched, or -1
 static lv_timer_t *s_poll;
+static lv_obj_t *s_seam_obj[SLATE_LAYOUT_MAX_SEAMS];
 
 // ---- Frame to screen ----
 
@@ -499,7 +500,39 @@ void ui_counter_build(lv_obj_t *screen, const slate_layout_t *layout)
         lv_obj_set_size(seam, layout->seam[i].w, layout->seam[i].h);
         lv_obj_set_style_bg_color(seam, UI_COLOR_AMBER, 0);
         lv_obj_set_style_bg_opa(seam, LV_OPA_COVER, 0);
+        s_seam_obj[i] = seam;
     }
+}
+
+// ---- Dim (behind the ring menu) ----
+
+void ui_counter_set_dim(bool dim)
+{
+    for (uint8_t i = 0; i < s_layout->player_count; i++) {
+        seat_t *seat = &s_seat[i];
+        // Nothing animated or running carries over: the flash and the running change end now.
+        lv_anim_delete(seat, flash_cb);
+        lv_anim_delete(seat->change, change_opa_cb);
+        lv_timer_pause(seat->change_timer);
+        seat->burst_active = false;
+        seat->burst_net = 0;
+        lv_obj_set_hidden(seat->flash, true);
+        lv_obj_set_hidden(seat->change, true);
+        lv_obj_set_style_text_opa(seat->change, LV_OPA_COVER, 0);
+
+        lv_obj_t *const parts[] = { seat->bg_obj, seat->name, seat->hint[0], seat->hint[1],
+                                    seat->icon[0], seat->icon[1], seat->icon[2] };
+        for (size_t k = 0; k < sizeof(parts) / sizeof(parts[0]); k++) {
+            if (parts[k]) {
+                lv_obj_set_hidden(parts[k], dim);
+            }
+        }
+        lv_obj_set_style_text_color(seat->damage, dim ? UI_COLOR_DIM_NUMBER : seat->text, 0);
+    }
+    for (uint8_t i = 0; i < s_layout->seam_count; i++) {
+        lv_obj_set_style_bg_color(s_seam_obj[i], dim ? UI_COLOR_DIM_SEAM : UI_COLOR_AMBER, 0);
+    }
+    s_active = -1;
 }
 
 void ui_counter_destroy(void)

@@ -33,6 +33,9 @@ SCENE_MAX = {
     "02-counter-1p": 4.0,
     "03-counter-2p": 5.5,
     "05-counter-4p": 5.5,
+    # Measured 7.01: about half is the dimmed damage numbers behind the ring (the
+    # same fallback-font glyph shapes), the rest the ring's 17 and 13 px text.
+    "06-ring-menu": 7.5,
 }
 
 

@@ -26,6 +26,7 @@ static void tick_cb(lv_timer_t *timer)
     (void)timer;
     const uint32_t now = lv_tick_get();
     ui_hub_tick(now);
+    ui_ring_tick(now);
     counter_poll(now);
 }
 
@@ -38,6 +39,7 @@ void ui_rebuild(void)
     s_rotate(s_layout.width > s_layout.height);
 
     lv_obj_t *old = s_screen ? s_screen : lv_screen_active();
+    ui_ring_destroy();
     ui_counter_destroy();
     ui_hub_destroy();
 
@@ -67,8 +69,25 @@ void ui_start(lv_indev_t *touch, ui_rotate_fn_t rotate)
 
 void ui_open_ring(uint8_t opener_player)
 {
-    ESP_LOGI(TAG, "ring menu requested by player %d", opener_player + 1);
-    // TODO(ring): open the ring menu facing the opener (SPEC section 6).
+    ui_ring_open(s_screen, &s_layout, opener_player);
+}
+
+bool ui_back(void)
+{
+    // Topmost first. TODO(cards): the cards register their own back here,
+    // above the ring.
+    if (ui_ring_is_open()) {
+        ui_ring_close();
+        return true;
+    }
+    return false;
+}
+
+void ui_open_card(ui_card_t card, uint8_t opener_player)
+{
+    ESP_LOGI(TAG, "card %d requested by player %d", (int)card, opener_player + 1);
+    // TODO(cards): open the card facing the opener (SPEC section 7). It covers
+    // the ring; back returns to the ring.
 }
 
 void ui_open_player_card(uint8_t player)

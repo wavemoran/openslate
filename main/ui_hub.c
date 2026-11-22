@@ -585,6 +585,28 @@ void ui_hub_destroy(void)
     s_hint = NULL;
 }
 
+void ui_hub_set_dim(bool dim)
+{
+    lv_obj_t *const parts[] = { s_hub, s_menu, s_pill, s_battery, s_hint };
+    for (size_t i = 0; i < sizeof(parts) / sizeof(parts[0]); i++) {
+        if (parts[i]) {
+            lv_obj_set_hidden(parts[i], dim);
+        }
+    }
+    if (dim && s_hint_timer) {
+        lv_timer_pause(s_hint_timer);
+    }
+    if (!dim) {
+        if (s_hint) {
+            lv_obj_set_hidden(s_hint, true);   // never comes back mid-fade
+        }
+        // The pill and battery show only when the timer and the setting allow.
+        s_text_valid = false;
+        update_timer(lv_tick_get());
+        update_battery();
+    }
+}
+
 void ui_hub_tick(uint32_t now_ms)
 {
     update_timer(now_ms);

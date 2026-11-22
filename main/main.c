@@ -5,6 +5,7 @@
 #include "esp_lvgl_port.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "power.h"
 #include "ui.h"
 #include "ui_boot.h"
 
@@ -33,4 +34,5 @@ void app_main(void)
     lvgl_port_lock(0);
     ui_start(touch, display_set_rotation);   // turns the display for the player count
     lvgl_port_unlock();
+    power_start();
 }

@@ -20,8 +20,26 @@ void ui_start(lv_indev_t *touch, ui_rotate_fn_t rotate);
 void ui_rebuild(void);
 
 // The hub (or the 1P menu button) was held. opener_player is the 0-based seat
-// the press started in. Stub: the ring menu is the next step.
+// the press started in: the ring opens facing that seat (ui_ring.c).
 void ui_open_ring(uint8_t opener_player);
+
+// Back one step: closes the topmost layer (the ring now; each card registers
+// its own back later). Returns false if nothing is open. The power key's short
+// press calls it (power.c).
+bool ui_back(void);
+
+// What the ring's sectors open.
+typedef enum {
+    UI_CARD_HISTORY,
+    UI_CARD_TIMER,
+    UI_CARD_GAME_SETUP,
+    UI_CARD_SETTINGS,
+    UI_CARD_PLAYERS,   // opens the opener's own player card (ui_open_player_card)
+    UI_CARD_RESET,
+} ui_card_t;
+
+// Open a card facing the opener. Stub: the cards are a later step.
+void ui_open_card(ui_card_t card, uint8_t opener_player);
 
 // A name was held: open that player's card. Stub: the cards are a later step.
 void ui_open_player_card(uint8_t player);

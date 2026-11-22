@@ -44,6 +44,7 @@ add_executable(screenshots
     ${ROOT}/main/ui.c
     ${ROOT}/main/ui_counter.c
     ${ROOT}/main/ui_hub.c
+    ${ROOT}/main/ui_ring.c
     ${ROOT}/main/images/aspect_icons.c
     ${ROOT}/main/fonts/slate_font_128.c
     ${ROOT}/main/fonts/slate_font_88.c
