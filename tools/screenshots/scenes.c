@@ -898,7 +898,237 @@ static bool scene_custom_color_e2e(void)
     return render_save("custom-color-board") && ok && !s_failed;
 }
 
+// ---- Persistence: change things, power cycle, check what came back ----
+
+// Let the save policy run (2 s idle, the UI's 1 s tick polls it).
+#define SAVE_SETTLE_MS 3500
+
+// What a power cycle does: the UI and LVGL go away, RAM state is lost, storage
+// stays, then the app starts again the way main.c does (counter_init, ui_start).
+static void power_cycle(void)
+{
+    render_power_cycle();
+    s_brightness = -1;   // nothing applied yet
+    counter_init();
+    ui_up();
+}
+
+// Two settings structs are the same if their saved forms are.
+static bool same_settings(const slate_settings_t *a, const slate_settings_t *b)
+{
+    uint8_t x[SLATE_SETTINGS_ENCODED_MAX], y[SLATE_SETTINGS_ENCODED_MAX];
+    const size_t nx = slate_settings_encode(a, x, sizeof(x));
+    const size_t ny = slate_settings_encode(b, y, sizeof(y));
+    return nx > 0 && nx == ny && memcmp(x, y, nx) == 0;
+}
+
+static bool settings_are_defaults(void)
+{
+    slate_settings_t defaults;
+    slate_settings_defaults(&defaults);
+    return same_settings(counter_settings(), &defaults);
+}
+
+static bool damage_is(const uint8_t a, const uint8_t b, const uint8_t c, const uint8_t d)
+{
+    const slate_game_t *g = counter_game();
+    return g->damage[0] == a && g->damage[1] == b && g->damage[2] == c && g->damage[3] == d;
+}
+
+static bool scene_persist_settings(void)
+{
+    game_begin(4);
+    ui_up();
+    card_at(UI_CARD_SETTINGS, 2);
+    touch_tap(204, 111, 150);   // brightness +
+    touch_tap(124, 187, 150);   // battery: Icon
+    touch_tap(410, 187, 150);   // hold step 5
+    check(!host_storage_has("settings"), "not written before the idle delay");
+    render_advance(SAVE_SETTLE_MS);
+    check(host_storage_has("settings"), "written after the idle delay");
+    const slate_settings_t before = *counter_settings();
+    check(before.brightness == 70 && before.battery_display == SLATE_BATTERY_DISPLAY_ICON &&
+              before.repeat_step == 5, "changed");
+    power_cycle();
+    check(same_settings(counter_settings(), &before), "settings survive");
+    check(s_brightness == 70, "brightness applied at start");
+    card_at(UI_CARD_SETTINGS, 2);
+    return render_save("persist-settings") && !s_failed;
+}
+
+static bool scene_persist_player(void)
+{
+    game_begin(4);
+    edit_t edit;
+    four_player_setup(&edit);
+    ui_up();
+    // Rename P1, new icons and a preset color for P2, a custom pair for P3, through the real call.
+    slate_player_t p = *counter_player(0);
+    snprintf(p.name, sizeof(p.name), "Zed");
+    check(counter_set_player(0, &p, render_now()), "P1 stored");
+    p = *counter_player(1);
+    p.icons[0] = SLATE_ICON_CUNNING;
+    p.icons[1] = SLATE_ICON_AGGRESSION;
+    p.icons[2] = SLATE_ICON_NONE;
+    p.bg = SLATE_COLOR_PRESETS[SLATE_PRESET_BLUE_BG].background;
+    p.text = SLATE_COLOR_PRESETS[SLATE_PRESET_BLUE_BG].text;
+    check(counter_set_player(1, &p, render_now()), "P2 stored");
+    p = *counter_player(2);
+    p.bg = SLATE_COLOR_SWATCHES[SLATE_COLOR_SWATCH_COLS * 1 + 5];
+    check(counter_set_player(2, &p, render_now()), "P3 stored");
+    const slate_player_t want[3] = { *counter_player(0), *counter_player(1), *counter_player(2) };
+    check(counter_set_player(3, &want[0], render_now()), "P4 stored");   // same profile twice is fine
+    p = *counter_player(3);
+    snprintf(p.name, sizeof(p.name), "%s", "Mia");
+    counter_set_player(3, &p, render_now());
+    render_advance(SAVE_SETTLE_MS);
+    power_cycle();
+    check(counter_game()->player_count == 4, "4 players");
+    check(strcmp(counter_player(0)->name, "Zed") == 0, "P1 name");
+    check(counter_player(1)->icons[0] == SLATE_ICON_CUNNING && counter_player(1)->icons[1] == SLATE_ICON_AGGRESSION &&
+              counter_player(1)->icons[2] == SLATE_ICON_NONE, "P2 icons");
+    check(counter_player(1)->bg == want[1].bg && counter_player(1)->text == want[1].text, "P2 colors");
+    check(counter_player(2)->bg == want[2].bg && counter_player(2)->text == want[2].text, "P3 custom colors");
+    check(strcmp(counter_player(3)->name, "Mia") == 0, "P4 name");
+    // Other player counts keep their own presets.
+    slate_settings_t defaults;
+    slate_settings_defaults(&defaults);
+    check(strcmp(slate_settings_preset(&defaults, 2)->players[0].name,
+                 counter_settings()->presets[1].players[0].name) == 0, "the 2P preset is untouched");
+    return render_save("persist-player") && !s_failed;
+}
+
+static bool scene_persist_game(void)
+{
+    game_begin(4);
+    ui_up();
+    counter_timer_toggle(render_now());
+    counter_adjust(0, 5, render_now());
+    render_advance(2000);
+    counter_adjust(1, 3, render_now());
+    counter_adjust(1, 4, render_now());
+    render_advance(2000);
+    counter_adjust(3, 12, render_now());
+    check(counter_history()->count == 3, "history has three entries (two changes combine)");
+    render_advance(SAVE_SETTLE_MS);
+    // The timer keeps running: one re-save every 30 s.
+    render_jump(31000);
+    const uint32_t elapsed_before = slate_timer_elapsed_ms(counter_timer(), render_now());
+    power_cycle();
+    check(damage_is(5, 7, 0, 12), "damage survives");
+    check(counter_history()->count == 3, "history survives");
+    const slate_history_entry_t *newest = slate_history_get(counter_history(), 0);
+    check(newest && newest->player == 3 && newest->delta == 12 && newest->total == 12, "newest entry");
+    check(!slate_timer_running(counter_timer()), "timer comes back paused");
+    const uint32_t elapsed = slate_timer_elapsed_ms(counter_timer(), render_now());
+    check(elapsed + 3000 > elapsed_before && elapsed <= elapsed_before, "timer elapsed within a few seconds");
+    // Playing on works.
+    check(counter_adjust(0, 1, render_now()) == 1 && damage_is(6, 7, 0, 12), "can keep counting");
+    return render_save("persist-game") && !s_failed;
+}
+
+static bool scene_persist_reset(void)
+{
+    game_begin(4);
+    edit_t edit;
+    four_player_setup(&edit);
+    ui_up();
+    slate_player_t p = *counter_player(1);
+    snprintf(p.name, sizeof(p.name), "Kit");
+    counter_set_player(1, &p, render_now());
+    counter_timer_toggle(render_now());
+    counter_adjust(1, 9, render_now());
+    counter_adjust(2, 4, render_now());
+    render_advance(SAVE_SETTLE_MS);
+    slate_settings_t settings = *counter_settings();
+    settings.brightness = 80;
+    counter_set_settings(&settings, render_now());
+    render_advance(SAVE_SETTLE_MS);
+    check(damage_is(0, 9, 4, 0), "damage before reset");
+    counter_reset_game(render_now());
+    render_advance(SAVE_SETTLE_MS);
+    const slate_settings_t kept = *counter_settings();
+    power_cycle();
+    check(damage_is(0, 0, 0, 0), "damage is 0");
+    check(counter_history()->count == 0, "history is empty");
+    check(!slate_timer_running(counter_timer()) && slate_timer_elapsed_ms(counter_timer(), render_now()) == 0,
+          "timer idle at 0");
+    check(same_settings(counter_settings(), &kept), "settings kept");
+    check(counter_settings()->brightness == 80, "brightness kept");
+    check(strcmp(counter_player(1)->name, "Kit") == 0, "names kept");
+    check(counter_player(0)->icons[0] == SLATE_ICON_VILLAINY, "icons kept");
+    return render_save("persist-reset") && !s_failed;
+}
+
+// A saved 2P game for the corruption cases.
+static void saved_2p_game(void)
+{
+    game_begin(2);
+    ui_up();
+    slate_player_t p = *counter_player(0);
+    snprintf(p.name, sizeof(p.name), "Ana");
+    counter_set_player(0, &p, render_now());
+    counter_adjust(0, 6, render_now());
+    counter_adjust(1, 2, render_now());
+    counter_timer_toggle(render_now());
+    render_advance(SAVE_SETTLE_MS);
+    counter_timer_toggle(render_now());
+    render_advance(SAVE_SETTLE_MS);
+}
+
+static bool scene_persist_corrupt(void)
+{
+    // Nothing saved at all: the defaults.
+    render_begin();
+    counter_init();
+    ui_up();
+    check(settings_are_defaults() && counter_game()->player_count == 4 && damage_is(0, 0, 0, 0), "empty storage");
+
+    // A damaged history: the game stays, the history is empty.
+    saved_2p_game();
+    host_storage_corrupt("history", HOST_CORRUPT_FLIP);
+    power_cycle();
+    check(counter_game()->player_count == 2 && damage_is(6, 2, 0, 0), "game kept, history flipped");
+    check(counter_history()->count == 0, "history empty");
+    check(strcmp(counter_player(0)->name, "Ana") == 0, "settings kept");
+
+    // A truncated timer: it resets, the rest stays.
+    saved_2p_game();
+    host_storage_corrupt("timer", HOST_CORRUPT_TRUNCATE);
+    power_cycle();
+    check(damage_is(6, 2, 0, 0) && counter_history()->count == 2, "game and history kept, timer truncated");
+    check(!slate_timer_running(counter_timer()) && slate_timer_elapsed_ms(counter_timer(), render_now()) == 0,
+          "timer reset");
+
+    // Damaged settings: the defaults (4 players), so the 2P game no longer fits and starts fresh.
+    saved_2p_game();
+    host_storage_corrupt("settings", HOST_CORRUPT_FLIP);
+    power_cycle();
+    check(settings_are_defaults(), "settings are defaults");
+    check(counter_game()->player_count == 4 && damage_is(0, 0, 0, 0) && counter_history()->count == 0,
+          "fresh 4P game");
+
+    // Garbage in every blob.
+    saved_2p_game();
+    host_storage_corrupt("settings", HOST_CORRUPT_GARBAGE);
+    host_storage_corrupt("game", HOST_CORRUPT_GARBAGE);
+    host_storage_corrupt("history", HOST_CORRUPT_TRUNCATE);
+    host_storage_corrupt("timer", HOST_CORRUPT_GARBAGE);
+    power_cycle();
+    check(settings_are_defaults() && counter_game()->player_count == 4 && damage_is(0, 0, 0, 0), "defaults");
+    check(counter_adjust(0, 1, render_now()) == 1, "usable");
+    render_advance(SAVE_SETTLE_MS);   // and it saves again over the bad data
+    power_cycle();
+    check(damage_is(1, 0, 0, 0), "saved over the corrupt data");
+    return render_save("persist-corrupt") && !s_failed;
+}
+
 static const scene_t SCENES[] = {
+    { "persist-settings", scene_persist_settings },
+    { "persist-player", scene_persist_player },
+    { "persist-game", scene_persist_game },
+    { "persist-reset", scene_persist_reset },
+    { "persist-corrupt", scene_persist_corrupt },
     { "13-history-card", scene_history_card },
     { "history-portrait", scene_history_portrait },
     { "history-empty", scene_history_empty },

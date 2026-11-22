@@ -24,6 +24,11 @@ void ui_set_brightness_fn(ui_brightness_fn_t fn);
 // task or under the LVGL lock.
 void ui_start(lv_indev_t *touch, ui_rotate_fn_t rotate);
 
+// Tear the UI down (the opposite of ui_start): deletes the board and any card,
+// ring or timer. Used by the host harness to simulate a power cycle; the
+// device never calls it.
+void ui_stop(void);
+
 // Rebuild the board after the game, the player count or the settings changed.
 void ui_rebuild(void);
 

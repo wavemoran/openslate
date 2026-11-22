@@ -16,6 +16,13 @@ void power_start(void);
 // LVGL lock and calls ui_back() on the LVGL task. The AXP2101 poll calls this.
 void power_short_press(void);
 
+// Save everything unsaved (the game, history, timer and settings) before the
+// device powers off. Callable from any task; it writes on the calling task and
+// returns when the data is in flash. power_hold_progress calls it when a hold
+// begins; call it again from the real power-off sequence.
+// TODO(device): wire it into the AXP2101 power-off sequence.
+void power_prepare_off(void);
+
 // The AXP2101 poll reports how far the power key has been held (0..1, where 1
 // means the PMIC powers off); 0 or less means it was let go. Callable from any
 // task: it takes the LVGL lock and shows or hides the power-off screen.

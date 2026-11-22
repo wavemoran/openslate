@@ -134,7 +134,26 @@ void ui_start(lv_indev_t *touch, ui_rotate_fn_t rotate)
     s_rotate = rotate;
     lv_indev_set_long_press_time(touch, UI_HOLD_MS);
     s_tick = lv_timer_create(tick_cb, 1000, NULL);
+    ui_apply_brightness(counter_settings()->brightness);
     ui_rebuild();
+}
+
+void ui_stop(void)
+{
+    ui_card_discard_all();
+    ui_ring_destroy();
+    ui_counter_destroy();
+    ui_hub_destroy();
+    if (s_tick) {
+        lv_timer_delete(s_tick);
+        s_tick = NULL;
+    }
+    if (s_screen) {
+        lv_obj_delete(s_screen);
+        s_screen = NULL;
+    }
+    s_rotation = LV_DISPLAY_ROTATION_0;
+    s_overlay_prev = NULL;
 }
 
 void ui_open_ring(uint8_t opener_player)

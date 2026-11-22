@@ -7,6 +7,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "power.h"
+#include "storage.h"
 #include "ui.h"
 #include "ui_boot.h"
 
@@ -31,7 +32,9 @@ void app_main(void)
 
     vTaskDelay(pdMS_TO_TICKS(BOOT_SCREEN_MS));
 
+    storage_init();
     counter_init();
+    display_set_brightness(counter_settings()->brightness);   // the saved level replaces the boot one
     lvgl_port_lock(0);
     ui_set_brightness_fn(display_set_brightness);
     ui_start(touch, display_set_rotation);   // turns the display for the player count

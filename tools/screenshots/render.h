@@ -13,6 +13,11 @@
 // once per process (each scene runs in its own process).
 void render_begin(void);
 
+// Simulate a power cycle: tear the UI down and LVGL with it, then start LVGL
+// again (new display and touch device, clock back at its start). The storage
+// stub keeps its contents. The scene then calls counter_init and ui_start again.
+void render_power_cycle(void);
+
 // Like display_set_rotation() on the device: any of the four rotations.
 void render_set_rotation(lv_display_rotation_t rotation);
 // Portrait (rotation 0) or the normal landscape.

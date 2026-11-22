@@ -1,7 +1,7 @@
-// Owns the game, its history, the timer and the settings, and decides when they
-// would be saved. Persistence is a later step: the places that will load and
-// save are marked TODO(persistence), and the save policy is already wired, so a
-// storage module only has to plug in there.
+// Owns the game, its history, the timer and the settings, loads them from
+// storage at init and decides when to save them (the save policy: after 2 s
+// idle or 15 s at most, the running timer every 30 s). Saves are queued for the
+// storage task, so nothing here waits for flash.
 // Call everything from the LVGL task (or while holding the LVGL lock), except
 // counter_init.
 #pragma once
@@ -15,7 +15,9 @@
 #include "slate_settings.h"
 #include "slate_timer.h"
 
-// Settings and a new game with the settings' player count (all in RAM for now).
+// Load the saved settings, game, history and timer (call storage_init first).
+// Anything missing or corrupt falls back to its default: the settings to their
+// defaults, the game to a new one with the settings' player count.
 void counter_init(void);
 
 const slate_game_t *counter_game(void);
@@ -60,5 +62,6 @@ bool counter_set_settings(const slate_settings_t *settings, uint32_t now_ms);
 void counter_poll(uint32_t now_ms);
 // True while a change is waiting for counter_poll to save it.
 bool counter_save_pending(void);
-// Save everything unsaved now (before power-off).
+// Save everything unsaved now, on the calling task (before power-off). A
+// running timer is saved too.
 void counter_flush(uint32_t now_ms);

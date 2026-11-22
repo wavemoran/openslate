@@ -5,7 +5,9 @@
 #include <string.h>
 
 #include "frame_pack.h"
+#include "host_hw.h"
 #include "orientation.h"
+#include "ui.h"
 
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #define STBI_WRITE_NO_STDIO_FAILURE_MSG 1
@@ -42,7 +44,7 @@ static void indev_read_cb(lv_indev_t *indev, lv_indev_data_t *data)
     data->state = s_pressed ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
 }
 
-void render_begin(void)
+static void lvgl_up(void)
 {
     s_now = START_TIME_MS;
     s_pressed = false;
@@ -58,6 +60,19 @@ void render_begin(void)
     lv_indev_set_type(s_indev, LV_INDEV_TYPE_POINTER);
     lv_indev_set_read_cb(s_indev, indev_read_cb);
     lv_indev_set_display(s_indev, s_disp);
+}
+
+void render_begin(void)
+{
+    host_storage_clear();
+    lvgl_up();
+}
+
+void render_power_cycle(void)
+{
+    ui_stop();
+    lv_deinit();
+    lvgl_up();   // storage stays, like flash
 }
 
 lv_indev_t *render_indev(void)
