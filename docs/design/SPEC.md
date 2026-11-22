@@ -65,10 +65,10 @@ Seams are 2 px AMBER. Player order runs clockwise. Each panel is laid out in **i
 | --- | --- | --- | --- |
 | 1 | Landscape 480 × 320 | One panel, upright | 480 × 320 |
 | 2 | Portrait 320 × 480 | P1 top `0,0 320×239` at 180°; P2 bottom `0,241 320×239` upright | 320 × 239 |
-| 3 | Landscape, the "T" | P1 end seat `0,0 239×320` at 90° (faces the left short end); P2 far `241,0 239×159` at 180°; P3 near `241,161 239×159` upright | 320 × 239 for the end seat, 239 × 159 for the others |
+| 3 | Landscape, the 4P board with one empty seat | P1 far-left and P2 far-right at 180°, P3 near-right upright; the near-left panel is empty (black, not a counting target) | 239 × 159 |
 | 4 | Landscape 2 × 2 | P1 far-left 180°, P2 far-right 180°, P3 near-right upright, P4 near-left upright; each 239 × 159 | 239 × 159 |
 
-Settings has an option to mirror the 3P layout so the end seat is on the right.
+**Owner decision (2026-11-21):** the T-shaped 3P layout and its 90° end seat were dropped. Three players use the 4P board with the near-left seat empty, so no panel, card or menu is ever drawn at 90°. Everything below that mentions the 3P end seat (big-frame rules for it, the `07` ring, portrait end-seat cards, the "3P end seat" setting) no longer applies. The firmware uses LVGL 9.6, like OpenPuck.
 
 ## 4. Counter panel
 
