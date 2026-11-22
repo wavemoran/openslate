@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -629,7 +630,289 @@ static bool scene_settings_edit(void)
     return render_save("settings-edit") && !s_failed;
 }
 
+// ---- History, player card, keyboard and custom color ----
+
+// One history entry at a game time (the timer started at the scene's start).
+static void change_at(uint8_t player, int16_t delta, unsigned minutes, unsigned seconds, uint32_t start_ms)
+{
+    counter_adjust(player, delta, start_ms + (minutes * 60u + seconds) * 1000u);
+}
+
+// 4P, 18 changes, newest last: the 7 newest are the design's rows (card 13).
+static void history_18(void)
+{
+    game_begin(4);
+    edit_t edit;
+    four_player_setup(&edit);
+    const uint32_t t0 = render_now();
+    timer_running_at_41_08();
+    // Older changes, net zero for Syril and for the Dedra pair.
+    change_at(3, 2, 0, 50, t0);
+    change_at(0, 5, 2, 15, t0);
+    change_at(2, 6, 3, 40, t0);
+    change_at(3, -1, 5, 5, t0);
+    change_at(0, 4, 7, 20, t0);
+    change_at(2, 5, 8, 44, t0);
+    change_at(3, 2, 10, 30, t0);
+    change_at(1, 2, 11, 0, t0);
+    change_at(1, -2, 12, 30, t0);
+    change_at(0, 2, 14, 0, t0);
+    change_at(0, -2, 16, 10, t0);
+    // The design's rows, oldest first.
+    change_at(1, 4, 18, 12, t0);
+    change_at(2, 2, 19, 47, t0);
+    change_at(0, 4, 22, 3, t0);
+    change_at(0, -1, 23, 41, t0);
+    change_at(3, 1, 25, 14, t0);
+    change_at(2, 5, 26, 30, t0);
+    change_at(1, 3, 27, 52, t0);
+}
+
+static bool scene_history_card(void)
+{
+    history_18();
+    ui_up();
+    check(slate_history_count(counter_history()) == 18, "18 changes");
+    card_at(UI_CARD_HISTORY, 2);
+    return render_save("13-history-card") && !s_failed;
+}
+
+static bool scene_history_portrait(void)
+{
+    game_begin(2);
+    const uint32_t t0 = render_now();
+    timer_running_at_41_08();
+    for (int i = 0; i < 14; i++) {
+        change_at((uint8_t)(i % 2), (int16_t)(i % 3 == 0 ? -1 : 2 + i % 4), (unsigned)(i * 2), (unsigned)(i * 7 % 60), t0);
+    }
+    ui_up();
+    card_at(UI_CARD_HISTORY, 1);
+    return render_save("history-portrait") && !s_failed;
+}
+
+static bool scene_history_empty(void)
+{
+    game_begin(4);
+    ui_up();
+    card_at(UI_CARD_HISTORY, 2);
+    return render_save("history-empty") && !s_failed;
+}
+
+static double ms_since(const struct timespec *t0)
+{
+    struct timespec t1;
+    clock_gettime(CLOCK_MONOTONIC, &t1);
+    return (double)(t1.tv_sec - t0->tv_sec) * 1000.0 + (double)(t1.tv_nsec - t0->tv_nsec) / 1e6;
+}
+
+// A full history (200 entries, the oldest dropped), opened and scrolled by touch.
+static bool scene_history_scrolled(void)
+{
+    game_begin(4);
+    edit_t edit;
+    four_player_setup(&edit);
+    timer_running_at_41_08();
+    for (int i = 0; i < 230; i++) {
+        counter_adjust((uint8_t)(i % 4), (int16_t)(i % 3 == 0 ? -1 : 1 + i % 5), render_now() + (uint32_t)i * 20000u);
+    }
+    ui_up();
+    check(slate_history_count(counter_history()) == 200, "200 entries");
+    struct timespec t0;
+    clock_gettime(CLOCK_MONOTONIC, &t0);
+    card_at(UI_CARD_HISTORY, 2);
+    printf("history card with 200 entries: opened in %.2f ms (includes 100 ms of simulated time)\n", ms_since(&t0));
+    // Drag up by 3 rows plus a bit: a slow drag, so no momentum to speak of.
+    touch_down(240, 250);
+    render_advance(40);
+    for (int y = 250; y >= 100; y -= 10) {
+        touch_move(240, y);
+        render_advance(20);
+    }
+    touch_up();
+    render_advance(1500);
+    return render_save("history-scrolled") && !s_failed;
+}
+
+// Bix (P4) as in the design: yellow text, heroism then vigilance, name Bix.
+static void bix_setup(void)
+{
+    game_begin(4);
+    edit_t edit;
+    four_player_setup(&edit);
+    edit_begin(&edit, 4);
+    set_name(&edit, 3, "Bix");
+    set_icons(&edit, 3, SLATE_ICON_HEROISM, SLATE_ICON_VIGILANCE, SLATE_ICON_NONE);
+    set_color(&edit, 3, SLATE_PRESET_YELLOW_TEXT);
+    edit_commit(&edit);
+    counter_adjust(3, 4, render_now());
+    ui_up();
+}
+
+static bool scene_player_card(void)
+{
+    bix_setup();
+    card_at(UI_CARD_PLAYERS, 3);
+    return render_save("11-player-card") && !s_failed;
+}
+
+static bool scene_player_portrait(void)
+{
+    game_begin(2);
+    edit_t edit;
+    edit_begin(&edit, 2);
+    set_color(&edit, 1, SLATE_PRESET_BLUE_BG);
+    edit_commit(&edit);
+    ui_up();
+    card_at(UI_CARD_PLAYERS, 1);
+    return render_save("player-portrait") && !s_failed;
+}
+
+static bool scene_keyboard(void)
+{
+    bix_setup();
+    card_at(UI_CARD_PLAYERS, 3);
+    touch_tap(418, 92, 150);   // Edit name
+    check(ui_card_top() && strcmp(ui_card_top()->def->name, "keyboard") == 0, "keyboard open");
+    return render_save("15-keyboard") && !s_failed;
+}
+
+static bool scene_keyboard_portrait(void)
+{
+    game_begin(2);
+    ui_up();
+    card_at(UI_CARD_PLAYERS, 1);
+    touch_tap(250, 92, 150);   // Edit name
+    check(ui_card_top() && strcmp(ui_card_top()->def->name, "keyboard") == 0, "keyboard open");
+    touch_tap(21, 90, 150);    // Q
+    return render_save("keyboard-portrait") && !s_failed;
+}
+
+// The 123 page, with the name part typed.
+static bool scene_keyboard_123(void)
+{
+    bix_setup();
+    card_at(UI_CARD_PLAYERS, 3);
+    touch_tap(418, 92, 150);
+    touch_tap(56, 258, 150);   // 123
+    touch_tap(124, 90, 150);   // 3
+    return render_save("keyboard-123") && !s_failed;
+}
+
+// Teal background, yellow text (the design's card 16).
+static bool scene_custom_color(void)
+{
+    bix_setup();
+    edit_t edit;
+    edit_begin(&edit, 4);
+    edit.preset->players[3].bg = 0x108583;
+    edit.preset->players[3].text = 0xE8C04A;
+    edit_commit(&edit);
+    card_at(UI_CARD_PLAYERS, 3);
+    touch_tap(436, 236, 150);   // +
+    check(ui_card_top() && strcmp(ui_card_top()->def->name, "custom color") == 0, "custom color open");
+    return render_save("16-custom-color") && !s_failed;
+}
+
+static bool scene_custom_color_portrait(void)
+{
+    game_begin(2);
+    edit_t edit;
+    edit_begin(&edit, 2);
+    edit.preset->players[1].bg = 0x108583;
+    edit.preset->players[1].text = 0xE8C04A;
+    edit_commit(&edit);
+    ui_up();
+    card_at(UI_CARD_PLAYERS, 1);
+    touch_tap(284, 370, 150);   // + (the last circle, second row)
+    check(ui_card_top() && strcmp(ui_card_top()->def->name, "custom color") == 0, "custom color open");
+    return render_save("custom-color-portrait") && !s_failed;
+}
+
+// Hold a name, Edit name, type "Zed", Done, Done: the board shows the new name.
+static bool scene_player_name_e2e(void)
+{
+    game_begin(4);
+    edit_t edit;
+    four_player_setup(&edit);
+    ui_up();
+    touch_hold(120, 142, 700, 250);   // P1's name (far left, turned)
+    check(ui_card_is_open() && strcmp(ui_card_top()->def->name, "player") == 0, "player card open");
+    check(ui_card_top()->opener == 0, "for P1");
+    touch_tap(418, 92, 150);    // Edit name
+    touch_tap(101, 202, 120);   // Z (the first letter is a capital)
+    touch_tap(124, 90, 120);    // e
+    touch_tap(147, 146, 120);   // d
+    touch_tap(440, 32, 250);    // Done (keyboard)
+    check(strcmp(ui_card_top()->def->name, "player") == 0, "back on the player card");
+    check(strcmp(counter_player(0)->name, "") == 0, "not saved yet");
+    touch_tap(421, 32, 300);    // Done (player card)
+    check(!ui_card_is_open(), "back on the board");
+    check(strcmp(counter_player(0)->name, "Zed") == 0, "name Zed");
+    return render_save("player-name-e2e") && !s_failed;
+}
+
+// Back from the keyboard throws the typing away; icon picks keep their order;
+// a preset color; Done stores it all.
+static bool scene_player_pick_e2e(void)
+{
+    game_begin(4);
+    edit_t edit;
+    four_player_setup(&edit);   // P1: villainy, command
+    ui_up();
+    card_at(UI_CARD_PLAYERS, 0);
+    touch_tap(418, 92, 150);    // Edit name
+    touch_tap(124, 90, 120);    // E
+    touch_tap(30, 32, 250);     // back: cancel
+    check(strcmp(ui_card_top()->def->name, "player") == 0, "player card after back");
+    touch_tap(284, 177, 150);   // Cunning (4th tile): third pick
+    touch_tap(360, 177, 150);   // Villainy (5th tile): off, the rest shift forward
+    bool ok = render_save("player-picks");
+    touch_tap(81, 236, 150);    // Blue background
+    touch_tap(421, 32, 300);    // Done
+    check(!ui_card_is_open(), "back on the board");
+    const slate_player_t *p = counter_player(0);
+    check(p->icons[0] == SLATE_ICON_COMMAND && p->icons[1] == SLATE_ICON_CUNNING && p->icons[2] == SLATE_ICON_NONE,
+          "icons command, cunning");
+    check(p->bg == SLATE_COLOR_PRESETS[SLATE_PRESET_BLUE_BG].background, "blue background");
+    check(strcmp(p->name, "") == 0, "name unchanged");
+    return render_save("player-pick-e2e") && ok && !s_failed;
+}
+
+// Custom color: Use sets both colors on the card, Done stores them.
+static bool scene_custom_color_e2e(void)
+{
+    game_begin(4);
+    ui_up();
+    card_at(UI_CARD_PLAYERS, 2);
+    touch_tap(436, 236, 150);   // +
+    touch_tap(290, 194, 150);   // swatch: mid teal (row 2, column 6) as the background
+    touch_tap(360, 88, 150);    // Text toggle
+    touch_tap(444, 140, 150);   // light yellow? (row 1, col 8 is pink deep); any swatch
+    touch_tap(436, 32, 250);    // Use
+    check(strcmp(ui_card_top()->def->name, "player") == 0, "back on the player card");
+    bool ok = render_save("custom-color-used");
+    touch_tap(421, 32, 300);    // Done
+    check(!ui_card_is_open(), "back on the board");
+    check(counter_player(2)->bg == SLATE_COLOR_SWATCHES[SLATE_COLOR_SWATCH_COLS * 1 + 5], "mid teal background");
+    check(slate_color_find_preset(counter_player(2)->bg, counter_player(2)->text) < 0, "a custom pair");
+    return render_save("custom-color-board") && ok && !s_failed;
+}
+
 static const scene_t SCENES[] = {
+    { "13-history-card", scene_history_card },
+    { "history-portrait", scene_history_portrait },
+    { "history-empty", scene_history_empty },
+    { "history-scrolled", scene_history_scrolled },
+    { "11-player-card", scene_player_card },
+    { "player-portrait", scene_player_portrait },
+    { "15-keyboard", scene_keyboard },
+    { "keyboard-portrait", scene_keyboard_portrait },
+    { "keyboard-123", scene_keyboard_123 },
+    { "16-custom-color", scene_custom_color },
+    { "custom-color-portrait", scene_custom_color_portrait },
+    { "player-name-e2e", scene_player_name_e2e },
+    { "player-pick-e2e", scene_player_pick_e2e },
+    { "custom-color-e2e", scene_custom_color_e2e },
     { "08-reset-card", scene_reset_card },
     { "reset-portrait", scene_reset_portrait },
     { "09-game-setup", scene_game_setup },

@@ -145,3 +145,17 @@ struct ui_segment {
 void ui_segment_create(ui_segment_t *segment, lv_obj_t *parent, const char *const *labels, int count,
                        const lv_font_t *font, int32_t height, int32_t gap, ui_segment_fn_t cb, void *user);
 void ui_segment_select(ui_segment_t *segment, int index);
+
+// ---- Aspect icons ----
+
+// An aspect icon (SLATE_ICON_* / ASPECT_*) as an image that takes no touches.
+// size_index is one of ASPECT_SIZE_* (images/aspect_icons.h). An icon that is
+// out of range (SLATE_ICON_NONE) gives an empty, hidden image.
+lv_obj_t *ui_aspect_icon(lv_obj_t *parent, uint8_t icon, uint8_t size_index);
+// Show another icon in an image made by ui_aspect_icon (hides it for none).
+void ui_aspect_icon_set(lv_obj_t *img, uint8_t icon, uint8_t size_index);
+
+// Let children draw `px` pixels outside obj (selection rings): LVGL clips a
+// child to its parent unless the parent has overflow_visible and an ext draw
+// size, which this sets.
+void ui_allow_overflow(lv_obj_t *obj, int32_t px);

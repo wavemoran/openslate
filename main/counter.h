@@ -24,6 +24,10 @@ const slate_game_t *counter_game(void);
 // player count, and the counting mode of that preset.
 const slate_player_t *counter_player(uint8_t seat);
 slate_count_mode_t counter_counting_mode(void);
+// Store a seat's profile (the player card's Done) in the preset of the current
+// player count. Returns false (and changes nothing) for a seat beyond the
+// player count or a profile that is not valid (slate_player_is_valid).
+bool counter_set_player(uint8_t seat, const slate_player_t *player, uint32_t now_ms);
 
 // Change a player's damage (clamped to 0..99) and record the change in the
 // history with the game time. Returns the delta actually applied (0 for none).

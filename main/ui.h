@@ -1,5 +1,5 @@
 // The counter UI: the board for 1-4 players with its hub, timer pill and menu
-// button. The ring menu and the player card are the next steps.
+// button.
 #pragma once
 
 #include <stdbool.h>
@@ -46,11 +46,11 @@ typedef enum {
     UI_CARD_RESET,
 } ui_card_t;
 
-// Open a card facing the opener (ui_card.h): closes the ring first. History and
-// Players are stubs for now (TODO(cards)).
+// Open a card facing the opener (ui_card.h): closes the ring first.
 void ui_open_card(ui_card_t card, uint8_t opener_player);
 
-// A name was held: open that player's card. Stub (TODO(cards)).
+// A name was held (or the ring's Players sector): open that seat's player card,
+// facing that seat.
 void ui_open_player_card(uint8_t player);
 
 // Hold-to-power-off screen (SPEC card 17): call with the hold progress 0..1

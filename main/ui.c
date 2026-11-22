@@ -177,6 +177,5 @@ void ui_open_player_card(uint8_t player)
 {
     ESP_LOGI(TAG, "player card requested for player %d", player + 1);
     ui_ring_close();
-    // TODO(cards): the real player card (SPEC section 7, card 11).
     ui_card_push(&UI_CARD_DEF_PLAYER, player, (void *)(uintptr_t)player);
 }

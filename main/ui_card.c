@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "esp_log.h"
+#include "images/aspect_icons.h"
 #include "orientation.h"
 #include "ui.h"
 #include "ui_internal.h"
@@ -395,4 +396,40 @@ void ui_segment_select(ui_segment_t *segment, int index)
     for (int i = 0; i < segment->count; i++) {
         ui_button_set_style(segment->btn[i], i == index ? UI_BTN_PRIMARY : UI_BTN_SECONDARY);
     }
+}
+
+// ---- Aspect icons ----
+
+void ui_aspect_icon_set(lv_obj_t *img, uint8_t icon, uint8_t size_index)
+{
+    const lv_image_dsc_t *dsc = aspect_icon(icon, size_index);
+    if (!dsc) {
+        lv_obj_set_hidden(img, true);
+        return;
+    }
+    lv_image_set_src(img, dsc);
+    lv_obj_set_size(img, dsc->header.w, dsc->header.h);
+    lv_obj_set_hidden(img, false);
+}
+
+lv_obj_t *ui_aspect_icon(lv_obj_t *parent, uint8_t icon, uint8_t size_index)
+{
+    lv_obj_t *img = lv_image_create(parent);
+    lv_obj_remove_style_all(img);
+    lv_obj_set_clickable(img, false);
+    lv_obj_set_scrollable(img, false);
+    ui_aspect_icon_set(img, icon, size_index);
+    return img;
+}
+
+static void ext_size_cb(lv_event_t *e)
+{
+    lv_event_set_ext_draw_size(e, (int32_t)(intptr_t)lv_event_get_user_data(e));
+}
+
+void ui_allow_overflow(lv_obj_t *obj, int32_t px)
+{
+    lv_obj_set_overflow_visible(obj, true);
+    lv_obj_add_event_cb(obj, ext_size_cb, LV_EVENT_REFR_EXT_DRAW_SIZE, (void *)(intptr_t)px);
+    lv_obj_refresh_ext_draw_size(obj);
 }

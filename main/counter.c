@@ -65,6 +65,16 @@ slate_count_mode_t counter_counting_mode(void)
     return (slate_count_mode_t)s_settings.presets[s_game.player_count - 1].counting_mode;
 }
 
+bool counter_set_player(uint8_t seat, const slate_player_t *player, uint32_t now_ms)
+{
+    if (seat >= s_game.player_count || !slate_player_is_valid(player)) {
+        return false;
+    }
+    s_settings.presets[s_game.player_count - 1].players[seat] = *player;
+    note_change(false, false, false, true, now_ms);   // saved with the settings (TODO(persistence))
+    return true;
+}
+
 int16_t counter_adjust(uint8_t player, int16_t delta, uint32_t now_ms)
 {
     const int16_t applied = slate_game_adjust(&s_game, player, delta);

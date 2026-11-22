@@ -50,7 +50,10 @@ add_executable(screenshots
     ${ROOT}/main/ui_card_setup.c
     ${ROOT}/main/ui_card_timer.c
     ${ROOT}/main/ui_card_settings.c
-    ${ROOT}/main/ui_card_stubs.c
+    ${ROOT}/main/ui_card_history.c
+    ${ROOT}/main/ui_card_player.c
+    ${ROOT}/main/ui_card_keyboard.c
+    ${ROOT}/main/ui_card_color.c
     ${ROOT}/main/ui_power_screens.c
     ${ROOT}/main/images/aspect_icons.c
     ${ROOT}/main/fonts/slate_font_128.c

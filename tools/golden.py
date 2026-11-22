@@ -43,6 +43,12 @@ SCENE_MAX = {
     # 10 2.86, 12 6.32, 14 9.51. 14 also has the dropped "3P end seat" cell
     # (about 6 %), which the design PNG still shows. 17 (2.44) and 18 (3.87)
     # contain the annotation text the firmware does not draw (and the 62 %).
+    # 11 (3.06), 13 (4.04) and 15 (2.09) are the same story: every label, name
+    # and number is in the fallback font (13 also draws its arrows with a line, the
+    # design with a glyph); the boxes, icons, keys and circles are placed to the pixel.
+    "11-player-card": 3.6,
+    "13-history-card": 4.6,
+    "15-keyboard": 2.6,
     "08-reset-card": 7.5,
     "09-game-setup": 5.5,
     "10-game-setup-portrait": 3.4,
