@@ -1,0 +1,40 @@
+// Shared between ui.c, ui_counter.c and ui_hub.c; not part of the public API.
+// Call everything on the LVGL task, or while holding the LVGL lock.
+#pragma once
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "lvgl.h"
+#include "slate_layout.h"
+
+#define UI_MINUS         "\xE2\x88\x92"   // U+2212, the minus sign in the 28 px font
+#define UI_HOLD_MS       450              // how long a press must last to count as a hold
+#define UI_HINT_SHOW_MS  1500             // how long a "Hold for ..." hint stays
+
+// A non-clickable, non-scrollable object with no style (bare rectangle).
+lv_obj_t *ui_plain(lv_obj_t *parent);
+
+// Where a hint sits relative to its anchor point.
+typedef enum {
+    UI_HINT_BELOW,   // the anchor is the middle of the hint's top edge
+    UI_HINT_ABOVE,   // the middle of its bottom edge
+    UI_HINT_LEFT,    // the middle of its right edge
+} ui_hint_anchor_t;
+
+// Show a short hint ("Hold for menu") in 13 px text, replacing the one shown
+// now. It fades out after about UI_HINT_SHOW_MS. rotated draws it at 180
+// degrees, for a player on the far side. bg fills behind the text.
+void ui_hint_show(const char *text, int32_t anchor_x, int32_t anchor_y, ui_hint_anchor_t anchor,
+                  bool rotated, lv_color_t bg, lv_color_t fg);
+
+// Board: panels, seams, counting (ui_counter.c)
+void ui_counter_build(lv_obj_t *screen, const slate_layout_t *layout);
+void ui_counter_destroy(void);
+
+// Hub, 1P timer pill and menu button, battery, hint (ui_hub.c). Built last, so
+// they sit on top of the board.
+void ui_hub_build(lv_obj_t *screen, const slate_layout_t *layout);
+void ui_hub_destroy(void);
+// Once a second: timer text, battery level.
+void ui_hub_tick(uint32_t now_ms);

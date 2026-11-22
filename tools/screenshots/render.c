@@ -19,6 +19,9 @@ static lv_display_t *s_disp;
 static uint16_t s_buf[FRAME_NATIVE_W * FRAME_NATIVE_H];   // LVGL's full frame
 static uint16_t s_frame[FRAME_NATIVE_W * FRAME_NATIVE_H]; // copy taken in flush
 static char s_out_dir[512] = SCREENSHOT_OUT_DEFAULT;
+static lv_indev_t *s_indev;
+static bool s_pressed;
+static lv_point_t s_native;   // the touch, in the panel's native coordinates
 
 static uint32_t tick_cb(void)
 {
@@ -32,9 +35,17 @@ static void flush_cb(lv_display_t *disp, const lv_area_t *area, uint8_t *px_map)
     lv_display_flush_ready(disp);
 }
 
+static void indev_read_cb(lv_indev_t *indev, lv_indev_data_t *data)
+{
+    (void)indev;
+    data->point = s_native;   // native portrait, like the board's touch controller
+    data->state = s_pressed ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
+}
+
 void render_begin(void)
 {
     s_now = START_TIME_MS;
+    s_pressed = false;
     lv_init();
     lv_tick_set_cb(tick_cb);
 
@@ -42,6 +53,16 @@ void render_begin(void)
     lv_display_set_color_format(s_disp, LV_COLOR_FORMAT_RGB565);
     lv_display_set_buffers(s_disp, s_buf, NULL, sizeof(s_buf), LV_DISPLAY_RENDER_MODE_FULL);
     lv_display_set_flush_cb(s_disp, flush_cb);
+
+    s_indev = lv_indev_create();
+    lv_indev_set_type(s_indev, LV_INDEV_TYPE_POINTER);
+    lv_indev_set_read_cb(s_indev, indev_read_cb);
+    lv_indev_set_display(s_indev, s_disp);
+}
+
+lv_indev_t *render_indev(void)
+{
+    return s_indev;
 }
 
 void render_set_landscape(bool landscape)
@@ -60,6 +81,53 @@ void render_advance(uint32_t ms)
         s_now += STEP_MS;
         lv_timer_handler();
     }
+}
+
+void render_jump(uint32_t ms)
+{
+    s_now += ms;
+    lv_timer_handler();
+}
+
+// Logical (as the UI sees the screen) to native panel coordinates: the inverse
+// of what LVGL does with a touch (and the mapping frame_pack_strip uses).
+static void to_native(int32_t x, int32_t y)
+{
+    switch (lv_display_get_rotation(s_disp)) {
+    case LV_DISPLAY_ROTATION_90:  s_native.x = y; s_native.y = FRAME_NATIVE_H - 1 - x; break;
+    case LV_DISPLAY_ROTATION_270: s_native.x = FRAME_NATIVE_W - 1 - y; s_native.y = x; break;
+    case LV_DISPLAY_ROTATION_180: s_native.x = FRAME_NATIVE_W - 1 - x; s_native.y = FRAME_NATIVE_H - 1 - y; break;
+    default: s_native.x = x; s_native.y = y; break;
+    }
+}
+
+void touch_down(int32_t x, int32_t y)
+{
+    to_native(x, y);
+    s_pressed = true;
+}
+
+void touch_move(int32_t x, int32_t y)
+{
+    to_native(x, y);
+}
+
+void touch_up(void)
+{
+    s_pressed = false;
+}
+
+void touch_hold(int32_t x, int32_t y, uint32_t ms, uint32_t settle_ms)
+{
+    touch_down(x, y);
+    render_advance(ms);
+    touch_up();
+    render_advance(settle_ms);
+}
+
+void touch_tap(int32_t x, int32_t y, uint32_t settle_ms)
+{
+    touch_hold(x, y, 60, settle_ms);
 }
 
 void render_set_output(const char *dir)

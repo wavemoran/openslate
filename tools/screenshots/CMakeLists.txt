@@ -30,6 +30,9 @@ FetchContent_Declare(stb_write
     DOWNLOAD_NO_EXTRACT TRUE)
 FetchContent_MakeAvailable(stb_write)
 
+# The device-independent core, built as a plain library.
+add_subdirectory(${ROOT}/components/slate_core slate_core)
+
 add_executable(screenshots
     render.c
     scenes.c
@@ -37,6 +40,10 @@ add_executable(screenshots
     ${ROOT}/main/frame_pack.c
     ${ROOT}/main/logo.c
     ${ROOT}/main/ui_boot.c
+    ${ROOT}/main/counter.c
+    ${ROOT}/main/ui.c
+    ${ROOT}/main/ui_counter.c
+    ${ROOT}/main/ui_hub.c
     ${ROOT}/main/images/aspect_icons.c
     ${ROOT}/main/fonts/slate_font_128.c
     ${ROOT}/main/fonts/slate_font_88.c
@@ -47,6 +54,6 @@ add_executable(screenshots
 # Stubs first, so they shadow the ESP-IDF headers; then the firmware headers.
 target_include_directories(screenshots BEFORE PRIVATE stubs)
 target_include_directories(screenshots PRIVATE ${ROOT}/main ${stb_write_SOURCE_DIR})
-target_link_libraries(screenshots PRIVATE lvgl m)
+target_link_libraries(screenshots PRIVATE lvgl slate_core m)
 target_compile_definitions(screenshots PRIVATE
     SCREENSHOT_OUT_DEFAULT="${ROOT}/build-screenshots/out")

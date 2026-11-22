@@ -16,6 +16,9 @@ void render_begin(void);
 // Portrait or landscape, like display_set_rotation() on the device.
 void render_set_landscape(bool landscape);
 
+// The scripted touch device (set up by render_begin).
+lv_indev_t *render_indev(void);
+
 // Simulated time, in ms (what lv_tick_get returns).
 uint32_t render_now(void);
 // Move the clock forward in 10 ms steps, running LVGL at each step.
@@ -26,3 +29,17 @@ void render_advance(uint32_t ms);
 // the panel and checks that unpacking gives the same picture.
 void render_set_output(const char *dir);
 bool render_save(const char *name);
+
+// Jump the clock forward in one step (long waits, like a timer running for
+// minutes) and run LVGL once.
+void render_jump(uint32_t ms);
+
+// Touch input. Positions are in screen pixels as the UI sees them (480x320 in
+// landscape); the touch is read on the next LVGL step.
+void touch_down(int32_t x, int32_t y);
+void touch_move(int32_t x, int32_t y);
+void touch_up(void);
+// Press, hold for ms, release, then let ms settle_ms pass.
+void touch_hold(int32_t x, int32_t y, uint32_t ms, uint32_t settle_ms);
+// A 60 ms press, then settle_ms.
+void touch_tap(int32_t x, int32_t y, uint32_t settle_ms);

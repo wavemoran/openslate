@@ -1,10 +1,15 @@
+#include "counter.h"
 #include "display.h"
 #include "esp_app_desc.h"
 #include "esp_log.h"
 #include "esp_lvgl_port.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "ui.h"
 #include "ui_boot.h"
 
 #define BOOT_BRIGHTNESS 60   // percent
+#define BOOT_SCREEN_MS  1200
 
 static const char *TAG = "openslate";
 
@@ -12,7 +17,7 @@ void app_main(void)
 {
     ESP_LOGI(TAG, "OpenSlate %s", esp_app_get_description()->version);
 
-    display_init();
+    lv_indev_t *touch = display_init();
     display_set_rotation(true);   // the boot screen is landscape
 
     lvgl_port_lock(0);
@@ -21,4 +26,11 @@ void app_main(void)
     lvgl_port_unlock();
 
     display_set_brightness(BOOT_BRIGHTNESS);
+
+    vTaskDelay(pdMS_TO_TICKS(BOOT_SCREEN_MS));
+
+    counter_init();
+    lvgl_port_lock(0);
+    ui_start(touch, display_set_rotation);   // turns the display for the player count
+    lvgl_port_unlock();
 }

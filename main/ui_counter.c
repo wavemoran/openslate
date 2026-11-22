@@ -1,0 +1,520 @@
+// The board: one panel per player drawn in that player's own frame, counting
+// by touch (taps, holds, drags), the tap flash and the running change.
+//
+// Panels facing the far side are drawn at 180 degrees. Nothing is rotated as a
+// group: every element is its own small object, placed at the screen position
+// of its frame rectangle (x' = panel.x + panel.w - x - w, same for y) and
+// turned 180 degrees about its own center. A tap therefore redraws only the
+// damage number, the running change and the half-panel flash, not the board.
+#include <stdio.h>
+#include <string.h>
+
+#include "counter.h"
+#include "images/aspect_icons.h"
+#include "slate_color.h"
+#include "slate_gesture.h"
+#include "ui.h"
+#include "ui_internal.h"
+#include "ui_theme.h"
+
+#define CHANGE_SHOW_MS   1500   // the running change stays this long after the last tap
+#define CHANGE_FADE_MS   300
+#define FLASH_MS         120
+#define FLASH_PEAK       64     // out of 255: how far the half is tinted toward the text color
+#define POLL_MS          20     // gesture poll: long press, repeat
+#define NAME_HIT_EXT     11     // the name's touch target grows to 44 px tall
+#define HINT_NAME_TEXT   "Hold to edit"
+
+typedef enum { H_LEFT, H_CENTER, H_RIGHT } halign_t;
+typedef enum { V_TOP, V_CENTER } valign_t;
+
+typedef struct {
+    const slate_panel_t *panel;
+    slate_placement_t pl;
+    uint8_t icon_count;
+    bool is_default;           // the Default color preset
+    lv_color_t bg, text, hint_color, change_color;
+
+    lv_obj_t *bg_obj;
+    lv_obj_t *flash;
+    lv_obj_t *icon[SLATE_ICON_PICKS];
+    lv_obj_t *name;
+    lv_obj_t *name_hit;
+    slate_rect_t name_hit_rect;   // on the screen
+    lv_obj_t *change;
+    lv_obj_t *hint[2];         // [0] the minus, [1] the plus
+    lv_obj_t *damage;
+
+    lv_timer_t *change_timer;
+    bool burst_active;
+    int16_t burst_net;
+    slate_gesture_t gesture;
+    lv_color_t flash_peak;
+} seat_t;
+
+static const slate_layout_t *s_layout;
+static seat_t s_seat[SLATE_MAX_PLAYERS];
+static int s_active = -1;            // seat being touched, or -1
+static lv_timer_t *s_poll;
+
+// ---- Frame to screen ----
+
+static slate_rect_t to_screen(const seat_t *seat, slate_rect_t r)
+{
+    const slate_panel_t *p = seat->panel;
+    if (p->rotation == 180) {
+        r.x = (int16_t)(p->w - r.x - r.w);
+        r.y = (int16_t)(p->h - r.y - r.h);
+    }
+    r.x = (int16_t)(r.x + p->x);
+    r.y = (int16_t)(r.y + p->y);
+    return r;
+}
+
+static bool rotated(const seat_t *seat)
+{
+    return seat->panel->rotation == 180;
+}
+
+static void turn_180(lv_obj_t *obj)
+{
+    lv_obj_set_style_transform_pivot_x(obj, LV_PCT(50), 0);
+    lv_obj_set_style_transform_pivot_y(obj, LV_PCT(50), 0);
+    lv_obj_set_style_transform_rotation(obj, 1800, 0);
+}
+
+// Put a label's text at an anchor point given in the player's frame: set the
+// text, size the label to it and move it. An exact size (even for a turned
+// label, so the pivot is a whole pixel) keeps invalidation to the text's own box.
+// A turned label sits a pixel or two lower on the screen than the same text
+// upright, because the glyphs are not centered in their line box. These
+// nudges (frame pixels, tuned against docs/design/screens) cancel that.
+static int16_t nudge(const seat_t *seat, int16_t upright, int16_t turned)
+{
+    return rotated(seat) ? turned : upright;
+}
+
+static void put_text(const seat_t *seat, lv_obj_t *label, const char *text, int16_t ax, int16_t ay,
+                     halign_t ha, valign_t va)
+{
+    const lv_font_t *font = lv_obj_get_style_text_font(label, LV_PART_MAIN);
+    lv_point_t size = { 0, 0 };
+    if (text[0]) {
+        lv_text_get_size(&size, text, font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    }
+    int16_t w = (int16_t)size.x;
+    int16_t h = (int16_t)font->line_height;
+    if (rotated(seat)) {
+        w = (int16_t)(w + (w & 1));
+        h = (int16_t)(h + (h & 1));
+    }
+    const slate_rect_t r = {
+        (int16_t)(ha == H_LEFT ? ax : ha == H_CENTER ? ax - w / 2 : ax - w),
+        (int16_t)(va == V_TOP ? ay : ay - h / 2), w, h };
+    const slate_rect_t s = to_screen(seat, r);
+    // Any spare pixel from the even rounding goes to the outer side of the anchor.
+    lv_obj_set_style_text_align(label, ha == H_LEFT ? LV_TEXT_ALIGN_LEFT
+                                      : ha == H_CENTER ? LV_TEXT_ALIGN_CENTER : LV_TEXT_ALIGN_RIGHT, 0);
+    lv_label_set_text(label, text);
+    lv_obj_set_size(label, w, h);
+    lv_obj_set_pos(label, s.x, s.y);
+}
+
+static lv_obj_t *add_label(const seat_t *seat, const lv_font_t *font, lv_color_t color)
+{
+    lv_obj_t *label = lv_label_create(lv_obj_get_parent(seat->bg_obj));
+    lv_obj_remove_style_all(label);
+    lv_obj_set_clickable(label, false);
+    lv_obj_set_scrollable(label, false);
+    lv_label_set_long_mode(label, LV_LABEL_LONG_MODE_CLIP);
+    lv_obj_set_style_text_font(label, font, 0);
+    lv_obj_set_style_text_color(label, color, 0);
+    if (rotated(seat)) {
+        turn_180(label);
+    }
+    return label;
+}
+
+// ---- Element positions (all in the player's frame) ----
+
+static const lv_font_t *damage_font(const seat_t *seat)
+{
+    return seat->pl.damage_px >= 128 ? &slate_font_128 : &slate_font_88;
+}
+
+static int16_t area_height(const seat_t *seat)
+{
+    return (int16_t)(seat->pl.frame_h - seat->pl.area_top);
+}
+
+static void show_damage(seat_t *seat, uint8_t index)
+{
+    char text[16];
+    snprintf(text, sizeof(text), "%d", counter_game()->damage[index]);
+    put_text(seat, seat->damage, text, (int16_t)(seat->pl.frame_w / 2),
+             (int16_t)(seat->pl.area_top + area_height(seat) / 2 + nudge(seat, 0, 1)), H_CENTER, V_CENTER);
+}
+
+static void place_hints(seat_t *seat)
+{
+    const slate_placement_t *pl = &seat->pl;
+    const int16_t cy = (int16_t)(pl->area_top + area_height(seat) / 2 + nudge(seat, -2, 0));
+    if (counter_counting_mode() == SLATE_COUNT_LEFT_RIGHT) {
+        put_text(seat, seat->hint[0], UI_MINUS, pl->hint_inset, cy, H_LEFT, V_CENTER);
+        put_text(seat, seat->hint[1], "+", (int16_t)(pl->frame_w - pl->hint_inset), cy, H_RIGHT, V_CENTER);
+    } else {
+        // Bottom/top: plus in the upper part of the area, minus in the lower, both
+        // at the left inset (the center belongs to the damage and the running change).
+        put_text(seat, seat->hint[1], "+", pl->hint_inset, (int16_t)(pl->area_top + area_height(seat) / 4),
+                 H_LEFT, V_CENTER);
+        put_text(seat, seat->hint[0], UI_MINUS, pl->hint_inset,
+                 (int16_t)(pl->area_top + area_height(seat) * 3 / 4), H_LEFT, V_CENTER);
+    }
+}
+
+static void place_name(seat_t *seat, uint8_t index)
+{
+    char text[SLATE_DISPLAY_NAME_MAX];
+    slate_player_display_name(counter_player(index), index, text, sizeof(text));
+    const slate_placement_t *pl = &seat->pl;
+    const bool right = pl->name_align == SLATE_NAME_RIGHT;
+    const int16_t ax = right ? (int16_t)(pl->name.x + pl->name.w)
+                             : (int16_t)(pl->name.x + pl->name.w / 2);
+    put_text(seat, seat->name, text, ax, (int16_t)(pl->name.y + nudge(seat, 0, 2)), right ? H_RIGHT : H_CENTER, V_TOP);
+
+    // The touch target: the nominal name box, widened if the text is wider.
+    lv_point_t size;
+    lv_text_get_size(&size, text, &slate_font_17, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    const int16_t w = (int16_t)LV_MAX(pl->name.w, size.x);
+    slate_rect_t hit = { (int16_t)(right ? ax - w : ax - w / 2), pl->name.y, w, pl->name.h };
+    hit = to_screen(seat, hit);
+    seat->name_hit_rect = hit;
+    lv_obj_set_pos(seat->name_hit, hit.x, hit.y);
+    lv_obj_set_size(seat->name_hit, hit.w, hit.h);
+}
+
+static void place_icons(seat_t *seat, uint8_t index)
+{
+    const slate_player_t *player = counter_player(index);
+    const slate_placement_t *pl = &seat->pl;
+    const uint8_t size_index = pl->icon_w >= 22 ? ASPECT_SIZE_22x24
+                              : pl->icon_w >= 20 ? ASPECT_SIZE_20x22 : ASPECT_SIZE_16x18;
+    for (uint8_t i = 0; i < seat->icon_count; i++) {
+        lv_obj_t *img = lv_image_create(lv_obj_get_parent(seat->bg_obj));
+        lv_obj_remove_style_all(img);
+        lv_obj_set_clickable(img, false);
+    lv_obj_set_scrollable(img, false);
+        lv_image_set_src(img, aspect_icon(player->icons[i], size_index));
+        const slate_rect_t r = { pl->icons.x, (int16_t)(pl->icons.y + i * (pl->icon_h + pl->icon_gap)),
+                                 pl->icon_w, pl->icon_h };
+        const slate_rect_t s = to_screen(seat, r);
+        lv_obj_set_pos(img, s.x, s.y);
+        lv_obj_set_size(img, s.w, s.h);
+        if (rotated(seat)) {
+            lv_image_set_pivot(img, s.w / 2, s.h / 2);
+            lv_image_set_rotation(img, 1800);
+        }
+        seat->icon[i] = img;
+    }
+}
+
+// ---- Running change ----
+
+static void change_opa_cb(void *var, int32_t value)
+{
+    lv_obj_set_style_text_opa((lv_obj_t *)var, (lv_opa_t)value, 0);
+}
+
+static void change_fade_done(lv_anim_t *anim)
+{
+    lv_obj_set_hidden((lv_obj_t *)anim->var, true);
+}
+
+// The burst is over: fade the running change out, then hide it.
+static void change_timer_cb(lv_timer_t *timer)
+{
+    seat_t *seat = lv_timer_get_user_data(timer);
+    lv_timer_pause(timer);
+    seat->burst_active = false;
+    seat->burst_net = 0;
+    lv_anim_t anim;
+    lv_anim_init(&anim);
+    lv_anim_set_var(&anim, seat->change);
+    lv_anim_set_exec_cb(&anim, change_opa_cb);
+    lv_anim_set_values(&anim, LV_OPA_COVER, LV_OPA_TRANSP);
+    lv_anim_set_duration(&anim, CHANGE_FADE_MS);
+    lv_anim_set_completed_cb(&anim, change_fade_done);
+    lv_anim_start(&anim);
+}
+
+static void show_change(seat_t *seat, int16_t applied)
+{
+    if (!seat->burst_active) {
+        seat->burst_active = true;
+        seat->burst_net = 0;
+    }
+    seat->burst_net = (int16_t)(seat->burst_net + applied);
+    lv_anim_delete(seat->change, change_opa_cb);
+    lv_obj_set_style_text_opa(seat->change, LV_OPA_COVER, 0);
+    if (seat->burst_net == 0) {
+        lv_obj_set_hidden(seat->change, true);   // net no change
+    } else {
+        char text[16];
+        snprintf(text, sizeof(text), seat->burst_net > 0 ? "+%d" : UI_MINUS "%d",
+                 seat->burst_net > 0 ? seat->burst_net : -seat->burst_net);
+        put_text(seat, seat->change, text, (int16_t)(seat->pl.frame_w / 2), (int16_t)(seat->pl.change_top + nudge(seat, 0, 1)), H_CENTER, V_TOP);
+        lv_obj_set_hidden(seat->change, false);
+    }
+    lv_timer_reset(seat->change_timer);
+    lv_timer_resume(seat->change_timer);
+}
+
+// ---- Tap flash ----
+
+static void flash_cb(void *var, int32_t value)
+{
+    seat_t *seat = var;
+    // A solid color between the panel's and the peak tint: no alpha on the pixels.
+    lv_obj_set_style_bg_color(seat->flash, lv_color_mix(seat->flash_peak, seat->bg, (uint8_t)value), 0);
+}
+
+static void flash_done(lv_anim_t *anim)
+{
+    seat_t *seat = anim->var;
+    lv_obj_set_hidden(seat->flash, true);
+}
+
+// Tint the half that counted (plus or minus) toward the text color, fading back
+// to the panel color. A new tap restarts it.
+static void start_flash(seat_t *seat, bool plus)
+{
+    const slate_placement_t *pl = &seat->pl;
+    slate_rect_t half;
+    if (counter_counting_mode() == SLATE_COUNT_LEFT_RIGHT) {
+        const int16_t left = (int16_t)(pl->frame_w / 2);
+        half = plus ? (slate_rect_t){ left, 0, (int16_t)(pl->frame_w - left), pl->frame_h }
+                    : (slate_rect_t){ 0, 0, left, pl->frame_h };
+    } else {
+        const int16_t top = (int16_t)(pl->frame_h / 2);
+        half = plus ? (slate_rect_t){ 0, 0, pl->frame_w, top }
+                    : (slate_rect_t){ 0, top, pl->frame_w, (int16_t)(pl->frame_h - top) };
+    }
+    const slate_rect_t s = to_screen(seat, half);
+    lv_obj_set_pos(seat->flash, s.x, s.y);
+    lv_obj_set_size(seat->flash, s.w, s.h);
+    lv_obj_set_hidden(seat->flash, false);
+
+    lv_anim_delete(seat, flash_cb);
+    lv_anim_t anim;
+    lv_anim_init(&anim);
+    lv_anim_set_var(&anim, seat);
+    lv_anim_set_exec_cb(&anim, flash_cb);
+    lv_anim_set_values(&anim, FLASH_PEAK, 0);
+    lv_anim_set_duration(&anim, FLASH_MS);
+    lv_anim_set_completed_cb(&anim, flash_done);
+    lv_anim_start(&anim);
+}
+
+// ---- Counting ----
+
+static void apply(uint8_t index, int16_t delta, bool flash)
+{
+    seat_t *seat = &s_seat[index];
+    const int16_t applied = counter_adjust(index, delta, lv_tick_get());
+    if (flash) {
+        start_flash(seat, delta > 0);
+    }
+    if (applied != 0) {
+        show_damage(seat, index);
+        show_change(seat, applied);
+    }
+}
+
+static void handle(uint8_t index, const slate_gesture_event_t *ev)
+{
+    if (ev->type == SLATE_GESTURE_NONE || ev->type == SLATE_GESTURE_SWIPE) {
+        return;
+    }
+    const slate_placement_t *pl = &s_seat[index].pl;
+    const int16_t delta = slate_counting_delta(counter_counting_mode(), counter_settings()->repeat_step,
+                                               ev, pl->frame_w, pl->frame_h);
+    if (delta != 0) {
+        apply(index, delta, ev->type != SLATE_GESTURE_DRAG_STEP);
+    }
+}
+
+static void feed(uint8_t index, bool pressed, const lv_point_t *p)
+{
+    int16_t lx, ly, lw, lh;
+    if (!slate_layout_to_local(s_layout, index, (int16_t)p->x, (int16_t)p->y, &lx, &ly, &lw, &lh)) {
+        return;
+    }
+    const slate_gesture_event_t ev = slate_gesture_feed(&s_seat[index].gesture, pressed, lx, ly, lv_tick_get());
+    handle(index, &ev);
+}
+
+static void poll_cb(lv_timer_t *timer)
+{
+    (void)timer;
+    if (s_active >= 0) {
+        const slate_gesture_event_t ev = slate_gesture_poll(&s_seat[s_active].gesture, lv_tick_get());
+        handle((uint8_t)s_active, &ev);
+    }
+}
+
+static void release(const lv_point_t *p)
+{
+    if (s_active >= 0) {
+        const uint8_t index = (uint8_t)s_active;
+        s_active = -1;
+        lv_timer_pause(s_poll);
+        feed(index, false, p);
+    }
+}
+
+// The full-screen pad under everything: the hub, pill, menu button and names
+// are objects above it, so touches on them never reach it.
+static void pad_event(lv_event_t *e)
+{
+    lv_point_t p;
+    lv_indev_get_point(lv_indev_active(), &p);
+    switch (lv_event_get_code(e)) {
+    case LV_EVENT_PRESSED:
+        s_active = slate_layout_hit(s_layout, (int16_t)p.x, (int16_t)p.y);   // seams, empty seat: -1
+        if (s_active >= 0) {
+            slate_gesture_reset(&s_seat[s_active].gesture);
+            lv_timer_reset(s_poll);
+            lv_timer_resume(s_poll);
+            feed((uint8_t)s_active, true, &p);
+        }
+        break;
+    case LV_EVENT_PRESSING:
+        if (s_active >= 0) {
+            feed((uint8_t)s_active, true, &p);
+        }
+        break;
+    case LV_EVENT_RELEASED:
+    case LV_EVENT_PRESS_LOST:
+        release(&p);
+        break;
+    default:
+        break;
+    }
+}
+
+// ---- Name: tap shows a hint, hold opens the card ----
+
+static void name_event(lv_event_t *e)
+{
+    seat_t *seat = lv_event_get_user_data(e);
+    const uint8_t index = (uint8_t)(seat - s_seat);
+    if (lv_event_get_code(e) == LV_EVENT_LONG_PRESSED) {
+        ui_open_player_card(index);
+    } else if (lv_event_get_code(e) == LV_EVENT_SHORT_CLICKED) {
+        // Just below the name as the player sees it: BELOW on an upright panel,
+        // ABOVE on a turned one.
+        const bool turned = rotated(seat);
+        const slate_rect_t *hit = &seat->name_hit_rect;
+        ui_hint_show(HINT_NAME_TEXT, hit->x + hit->w / 2, turned ? hit->y - 1 : hit->y + hit->h + 1,
+                     turned ? UI_HINT_ABOVE : UI_HINT_BELOW, turned, seat->bg, seat->hint_color);
+    }
+}
+
+// ---- Build ----
+
+static void build_seat(lv_obj_t *screen, uint8_t index)
+{
+    seat_t *seat = &s_seat[index];
+    memset(seat, 0, sizeof(*seat));
+    const slate_player_t *player = counter_player(index);
+    seat->panel = &s_layout->panel[index];
+    seat->icon_count = slate_player_icon_count(player);
+    slate_layout_panel_placement(s_layout, index, seat->icon_count, &seat->pl);
+
+    seat->is_default = slate_color_find_preset(player->bg, player->text) == SLATE_PRESET_DEFAULT;
+    seat->bg = lv_color_hex(player->bg);
+    seat->text = lv_color_hex(slate_color_counter_text(player->bg, player->text));
+    seat->hint_color = seat->is_default ? UI_COLOR_MUTED : seat->text;
+    seat->change_color = seat->is_default ? UI_COLOR_AMBER : seat->text;
+    seat->flash_peak = seat->text;
+
+    seat->bg_obj = ui_plain(screen);
+    lv_obj_set_pos(seat->bg_obj, seat->panel->x, seat->panel->y);
+    lv_obj_set_size(seat->bg_obj, seat->panel->w, seat->panel->h);
+    lv_obj_set_style_bg_color(seat->bg_obj, seat->bg, 0);
+    lv_obj_set_style_bg_opa(seat->bg_obj, LV_OPA_COVER, 0);
+
+    seat->flash = ui_plain(screen);
+    lv_obj_set_style_bg_opa(seat->flash, LV_OPA_COVER, 0);
+    lv_obj_set_hidden(seat->flash, true);
+
+    place_icons(seat, index);
+
+    seat->name = add_label(seat, &slate_font_17, seat->text);
+    seat->hint[0] = add_label(seat, &slate_font_28, seat->hint_color);
+    seat->hint[1] = add_label(seat, &slate_font_28, seat->hint_color);
+    seat->change = add_label(seat, &slate_font_28, seat->change_color);
+    lv_obj_set_hidden(seat->change, true);
+    seat->damage = add_label(seat, damage_font(seat), seat->text);
+
+    seat->name_hit = ui_plain(screen);
+    lv_obj_set_clickable(seat->name_hit, true);
+    lv_obj_set_ext_click_area(seat->name_hit, NAME_HIT_EXT);
+    lv_obj_add_event_cb(seat->name_hit, name_event, LV_EVENT_ALL, seat);
+
+    place_name(seat, index);
+    place_hints(seat);
+    show_damage(seat, index);
+
+    seat->change_timer = lv_timer_create(change_timer_cb, CHANGE_SHOW_MS, seat);
+    lv_timer_pause(seat->change_timer);
+
+    slate_gesture_config_t cfg;
+    slate_gesture_config_defaults(&cfg);
+    cfg.long_press_ms = UI_HOLD_MS;
+    slate_gesture_init(&seat->gesture, &cfg);
+}
+
+void ui_counter_build(lv_obj_t *screen, const slate_layout_t *layout)
+{
+    s_layout = layout;
+    s_active = -1;
+
+    // The pad is first, so it is under everything.
+    lv_obj_t *pad = ui_plain(screen);
+    lv_obj_set_clickable(pad, true);
+    lv_obj_set_size(pad, layout->width, layout->height);
+    lv_obj_add_event_cb(pad, pad_event, LV_EVENT_ALL, NULL);
+    s_poll = lv_timer_create(poll_cb, POLL_MS, NULL);
+    lv_timer_pause(s_poll);
+
+    // Panels first (background and flash), then each seat's elements; the empty
+    // seat in 3P stays the screen's black.
+    for (uint8_t i = 0; i < layout->player_count; i++) {
+        build_seat(screen, i);
+    }
+    for (uint8_t i = 0; i < layout->seam_count; i++) {
+        lv_obj_t *seam = ui_plain(screen);
+        lv_obj_set_pos(seam, layout->seam[i].x, layout->seam[i].y);
+        lv_obj_set_size(seam, layout->seam[i].w, layout->seam[i].h);
+        lv_obj_set_style_bg_color(seam, UI_COLOR_AMBER, 0);
+        lv_obj_set_style_bg_opa(seam, LV_OPA_COVER, 0);
+    }
+}
+
+void ui_counter_destroy(void)
+{
+    // The objects go with their screen; the timers are ours.
+    for (uint8_t i = 0; i < SLATE_MAX_PLAYERS; i++) {
+        if (s_seat[i].change_timer) {
+            lv_timer_delete(s_seat[i].change_timer);
+        }
+        lv_anim_delete(&s_seat[i], flash_cb);
+    }
+    if (s_poll) {
+        lv_timer_delete(s_poll);
+        s_poll = NULL;
+    }
+    memset(s_seat, 0, sizeof(s_seat));
+    s_active = -1;
+}

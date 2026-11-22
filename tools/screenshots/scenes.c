@@ -8,7 +8,11 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+#include "counter.h"
+#include "host_hw.h"
 #include "render.h"
+#include "slate_color.h"
+#include "ui.h"
 #include "ui_boot.h"
 
 typedef struct {
@@ -25,8 +29,262 @@ static bool scene_boot(void)
     return render_save("01-boot");
 }
 
+
+// ---- Counter helpers ----
+
+static int s_failed;
+
+static void check(bool ok, const char *what)
+{
+    if (!ok) {
+        fprintf(stderr, "scene check failed: %s\n", what);
+        s_failed = 1;
+    }
+}
+
+static void rotate(bool landscape)
+{
+    render_set_landscape(landscape);
+}
+
+// The settings' preset for a player count, for the scene to change and store.
+typedef struct {
+    slate_settings_t settings;
+    slate_preset_t *preset;
+} edit_t;
+
+static void edit_begin(edit_t *edit, uint8_t players)
+{
+    edit->settings = *counter_settings();
+    edit->preset = slate_settings_preset(&edit->settings, players);
+}
+
+static void edit_commit(edit_t *edit)
+{
+    check(counter_set_settings(&edit->settings, render_now()), "valid settings");
+}
+
+static void set_icons(edit_t *edit, uint8_t seat, uint8_t a, uint8_t b, uint8_t c)
+{
+    slate_player_t *p = &edit->preset->players[seat];
+    p->icons[0] = a;
+    p->icons[1] = b;
+    p->icons[2] = c;
+}
+
+static void set_color(edit_t *edit, uint8_t seat, slate_preset_id_t id)
+{
+    edit->preset->players[seat].bg = SLATE_COLOR_PRESETS[id].background;
+    edit->preset->players[seat].text = SLATE_COLOR_PRESETS[id].text;
+}
+
+static void set_name(edit_t *edit, uint8_t seat, const char *name)
+{
+    snprintf(edit->preset->players[seat].name, sizeof(edit->preset->players[seat].name), "%s", name);
+}
+
+// A new game with the given settings, before the UI exists.
+static void game_begin(uint8_t players)
+{
+    render_begin();
+    host_battery_set(80);
+    counter_init();
+    counter_new_game(players, render_now());
+}
+
+static void ui_up(void)
+{
+    ui_start(render_indev(), rotate);
+    render_advance(100);
+}
+
+// Start the timer now and jump so the hub or pill reads 41:08 once the UI's
+// one-second tick has run (it runs at the jump). The taps after it must take
+// less than a second, so the displayed second does not move on.
+#define TIMER_41_08_JUMP_MS (13 * 60 * 1000 + 52 * 1000 + 500)
+
+static void timer_running_at_41_08(void)
+{
+    counter_timer_toggle(render_now());
+}
+
+static void jump_to_41_08(void)
+{
+    render_jump(TIMER_41_08_JUMP_MS);
+}
+
+// Taps through the real input path. x, y are screen pixels.
+static void taps(int32_t x, int32_t y, int count)
+{
+    for (int i = 0; i < count; i++) {
+        touch_tap(x, y, 150);   // the tap flash (120 ms) is over
+    }
+}
+
+// ---- Counter scenes ----
+
+static bool scene_counter_1p(void)
+{
+    game_begin(1);
+    edit_t edit;
+    edit_begin(&edit, 1);
+    set_icons(&edit, 0, SLATE_ICON_VILLAINY, SLATE_ICON_COMMAND, SLATE_ICON_NONE);
+    edit_commit(&edit);
+    counter_adjust(0, 14, render_now());
+    timer_running_at_41_08();
+    ui_up();
+    jump_to_41_08();
+    taps(360, 150, 3);   // the plus half: 14 -> 17, running change +3
+    check(counter_game()->damage[0] == 17, "1P damage 17");
+    return render_save("02-counter-1p") && !s_failed;
+}
+
+static bool scene_counter_2p(void)
+{
+    game_begin(2);
+    edit_t edit;
+    edit_begin(&edit, 2);
+    set_icons(&edit, 0, SLATE_ICON_VILLAINY, SLATE_ICON_COMMAND, SLATE_ICON_NONE);
+    set_icons(&edit, 1, SLATE_ICON_HEROISM, SLATE_ICON_CUNNING, SLATE_ICON_AGGRESSION);
+    set_color(&edit, 1, SLATE_PRESET_RED_BG);
+    set_name(&edit, 1, "Cassian");
+    edit_commit(&edit);
+    counter_adjust(0, 9, render_now());
+    counter_adjust(1, 12, render_now());
+    timer_running_at_41_08();
+    ui_up();
+    jump_to_41_08();
+    taps(260, 380, 2);   // P2 (bottom, upright) plus half: 12 -> 14, change +2
+    check(counter_game()->damage[1] == 14, "2P P2 damage 14");
+    return render_save("03-counter-2p") && !s_failed;
+}
+
+static void four_player_setup(edit_t *edit)
+{
+    edit_begin(edit, 4);
+    set_icons(edit, 0, SLATE_ICON_VILLAINY, SLATE_ICON_COMMAND, SLATE_ICON_NONE);
+    set_icons(edit, 1, SLATE_ICON_VILLAINY, SLATE_ICON_VIGILANCE, SLATE_ICON_NONE);
+    set_icons(edit, 2, SLATE_ICON_HEROISM, SLATE_ICON_CUNNING, SLATE_ICON_AGGRESSION);
+    set_icons(edit, 3, SLATE_ICON_HEROISM, SLATE_ICON_NONE, SLATE_ICON_NONE);
+    edit_commit(edit);
+}
+
+static bool scene_counter_4p(void)
+{
+    game_begin(4);
+    edit_t edit;
+    four_player_setup(&edit);
+    counter_adjust(0, 12, render_now());
+    counter_adjust(1, 4, render_now());
+    counter_adjust(2, 18, render_now());
+    counter_adjust(3, 4, render_now());
+    timer_running_at_41_08();
+    ui_up();
+    jump_to_41_08();
+    taps(290, 100, 3);   // P2 (far right, turned) plus half is the screen's left: 4 -> 7, change +3
+    check(counter_game()->damage[1] == 7, "4P P2 damage 7");
+    return render_save("05-counter-4p") && !s_failed;
+}
+
+// Three players: the 4P board with the near-left seat empty.
+static bool scene_counter_3p(void)
+{
+    game_begin(3);
+    edit_t edit;
+    edit_begin(&edit, 3);
+    set_icons(&edit, 0, SLATE_ICON_COMMAND, SLATE_ICON_VILLAINY, SLATE_ICON_NONE);
+    set_icons(&edit, 1, SLATE_ICON_VILLAINY, SLATE_ICON_VIGILANCE, SLATE_ICON_NONE);
+    set_icons(&edit, 2, SLATE_ICON_HEROISM, SLATE_ICON_CUNNING, SLATE_ICON_AGGRESSION);
+    edit_commit(&edit);
+    counter_adjust(0, 21, render_now());
+    counter_adjust(1, 5, render_now());
+    counter_adjust(2, 16, render_now());
+    timer_running_at_41_08();
+    ui_up();
+    jump_to_41_08();
+    taps(60, 60, 2);   // P1 (far left, turned) plus half is the screen's right: +2
+    taps(120, 250, 1);  // the empty seat: not a counting target
+    check(counter_game()->damage[0] == 23, "3P P1 damage 23");
+    return render_save("counter-3p") && !s_failed;
+}
+
+// The hub past the end of the timer: +03:12 in OVERTIME.
+static bool scene_hub_overtime(void)
+{
+    game_begin(4);
+    edit_t edit;
+    four_player_setup(&edit);
+    counter_adjust(0, 12, render_now());
+    counter_adjust(1, 7, render_now());
+    counter_adjust(2, 18, render_now());
+    counter_adjust(3, 4, render_now());
+    timer_running_at_41_08();
+    ui_up();
+    render_jump(55 * 60 * 1000 + (3 * 60 + 12) * 1000 + 300);
+    render_advance(100);
+    return render_save("hub-overtime") && !s_failed;
+}
+
+// The hub with the timer off shows the mark.
+static bool scene_hub_timer_off(void)
+{
+    game_begin(2);
+    counter_set_timer_enabled(false, render_now());
+    ui_up();
+    return render_save("hub-timer-off") && !s_failed;
+}
+
+// Holding the hub: the outline fills VIOLET over the hold time (here a bit over half).
+static bool scene_hub_hold(void)
+{
+    game_begin(4);
+    ui_up();
+    touch_down(240 + 20, 150 + 14);   // the near right half of the hub: P3 opens
+    render_advance(250);
+    bool ok = render_save("hub-hold");
+    touch_up();
+    render_advance(100);
+    return ok && !s_failed;
+}
+
+// A tap on the hub or on a name shows the hint facing that player.
+static bool scene_hint_hub(void)
+{
+    game_begin(4);
+    ui_up();
+    touch_tap(220, 145, 100);    // the far left half of the hub: P1, turned
+    return render_save("hint-hub") && !s_failed;
+}
+
+static bool scene_hint_name(void)
+{
+    game_begin(4);
+    ui_up();
+    touch_tap(120, 142, 100);   // P1's name (far left, turned)
+    return render_save("hint-name") && !s_failed;
+}
+
+// Holding the 1P menu button asks for the ring; a tap shows the hint.
+static bool scene_hint_menu(void)
+{
+    game_begin(1);
+    ui_up();
+    touch_tap(446, 286, 100);
+    return render_save("hint-menu") && !s_failed;
+}
+
 static const scene_t SCENES[] = {
     { "01-boot", scene_boot },
+    { "02-counter-1p", scene_counter_1p },
+    { "03-counter-2p", scene_counter_2p },
+    { "05-counter-4p", scene_counter_4p },
+    { "counter-3p", scene_counter_3p },
+    { "hub-overtime", scene_hub_overtime },
+    { "hub-timer-off", scene_hub_timer_off },
+    { "hub-hold", scene_hub_hold },
+    { "hint-hub", scene_hint_hub },
+    { "hint-name", scene_hint_name },
+    { "hint-menu", scene_hint_menu },
 };
 
 #define SCENE_COUNT (sizeof(SCENES) / sizeof(SCENES[0]))
