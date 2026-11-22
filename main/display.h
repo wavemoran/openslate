@@ -1,0 +1,33 @@
+#pragma once
+
+#include <stdbool.h>
+
+#include "driver/i2c_master.h"
+#include "esp_io_expander.h"
+#include "lvgl.h"
+
+// Bring up the shared I2C bus, the TCA9554 expander (resets the LCD and touch
+// through EXIO1), the AXS15231B QSPI panel, LVGL and the polled touch input.
+// The backlight stays off until display_set_brightness() is called, so the
+// first frame can be drawn before the screen lights up. The LVGL display is
+// 320x480 native portrait. Returns the LVGL touch input device.
+lv_indev_t *display_init(void);
+
+// Backlight brightness, 0-100 %.
+void display_set_brightness(int percent);
+
+// Portrait (false: 320x480) or landscape (true: 480x320, the way
+// BOARD_LANDSCAPE_ROTATION turns it). LVGL rotates in software and maps touch
+// coordinates itself. Takes the LVGL lock; call from any task but the LVGL
+// task's own callbacks.
+void display_set_rotation(bool landscape);
+
+// Draw and send one frame now (call with the LVGL lock held) and wait until
+// the panel has it. Use it before the first display_set_brightness().
+void display_flush_now(void);
+
+// The shared I2C bus (SDA 8, SCL 7), for the AXP2101 and the other devices.
+i2c_master_bus_handle_t display_i2c_bus(void);
+
+// The TCA9554 expander (EXIO levels: power key, TP/RTC/AXP interrupts).
+esp_io_expander_handle_t display_io_expander(void);

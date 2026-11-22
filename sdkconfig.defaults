@@ -1,0 +1,45 @@
+# OpenSlate defaults for the Waveshare ESP32-S3-Touch-LCD-3.5B
+# (ESP32-S3, 16 MB flash, 8 MB octal PSRAM; see docs/hardware.md)
+CONFIG_IDF_TARGET="esp32s3"
+CONFIG_ESPTOOLPY_FLASHMODE_DIO=y
+CONFIG_ESPTOOLPY_FLASHFREQ_80M=y
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+
+# 8 MB octal PSRAM at 80 MHz. The UI keeps its full-frame buffer there.
+CONFIG_SPIRAM=y
+CONFIG_SPIRAM_MODE_OCT=y
+CONFIG_SPIRAM_SPEED_80M=y
+CONFIG_SPIRAM_USE_MALLOC=y
+# Allocations under this size stay in internal RAM.
+CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=16384
+
+CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
+CONFIG_FREERTOS_HZ=1000
+# Frame time matters more than size here (software rotation, 480x320 redraws).
+CONFIG_COMPILER_OPTIMIZATION_PERF=y
+
+# Release profile: quiet logs (warnings and errors only).
+CONFIG_LOG_DEFAULT_LEVEL_WARN=y
+CONFIG_BOOTLOADER_LOG_LEVEL_WARN=y
+
+# Logs over the built-in USB port
+CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
+
+# LVGL: RGB565, one debug font. The UI uses the generated slate_font_* fonts.
+CONFIG_LV_COLOR_DEPTH_16=y
+CONFIG_LV_FONT_MONTSERRAT_14=y
+CONFIG_LV_USE_CLIB_MALLOC=y
+CONFIG_LV_USE_CLIB_STRING=y
+CONFIG_LV_USE_CLIB_SPRINTF=y
+CONFIG_LV_BUILD_EXAMPLES=n
+CONFIG_LV_BUILD_DEMOS=n
+
+# Power: automatic light sleep between events (configured in firmware later).
+CONFIG_PM_ENABLE=y
+CONFIG_FREERTOS_USE_TICKLESS_IDLE=y
+# With it on, the USB-Serial-JTAG connection (flashing, logs) would hold off
+# light sleep while a host is attached; on battery it sleeps.
+CONFIG_USJ_NO_AUTO_LS_ON_CONNECTION=y

@@ -1,0 +1,8 @@
+# Name,    Type, SubType, Offset,   Size,     Flags
+nvs,       data, nvs,     0x9000,   0x6000,
+phy_init,  data, phy,     0xf000,   0x1000,
+factory,   app,  factory, 0x10000,  0x400000,
+# Saves: counting modes, player names/icons/colors and settings (slate_state_codec).
+# Its own NVS partition, so a settings reset can't touch the system's (Wi-Fi/PHY) data.
+storage,   data, nvs,     0x410000, 0x10000,
+# 0x420000 to 16 MB is unused for now (room for OTA slots, a log or a game-state ring).
