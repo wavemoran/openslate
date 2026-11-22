@@ -1,0 +1,164 @@
+# OpenSlate UI spec (v0.1 design handoff)
+
+OpenSlate is open-source firmware for a 1–4 player touch-screen **damage counter for Star Wars: Unlimited**. It runs on a Waveshare ESP32-S3-Touch-LCD-3.5B (320 × 480 IPS, capacitive touch) in a printed case, lying flat on the table between the players. It is the rectangular sibling of OpenPuck (a round 1–2 player counter) and shares its look and habits.
+
+This folder is the design handoff:
+
+- `screens/*.png`: every screen at exact device pixels (1:1). **These are the source of truth for layout.**
+- `html/*.html`: the same screens as plain HTML/CSS. Open one in a browser, or read it for exact positions, sizes and colors.
+- `icons/*.png`: the six aspect icons (vigilance, command, aggression, cunning, villainy, heroism). They need converting to small bitmaps for the firmware.
+
+Design canvas (owner only): https://claude.ai/artifact/W6n323AqBjNia2H3a18prZ · Brief: https://claude.ai/artifact/DBobUAEaKTDuobwpUFXQiK
+
+---
+
+## 1. Hardware constraints
+
+| Topic | Fact | Consequence |
+| --- | --- | --- |
+| Screen | 3.5" IPS, 320 × 480 native (portrait), ~165 ppi | 1 px ≈ 0.15 mm. Touch targets ≥ 44 × 44 px (~7 mm). |
+| Color | RGB565 | No alpha blending in the design: every tint is a solid, pre-blended color. No gradients (they band). |
+| Display bus | QSPI, ~40 MHz, **no hardware rotation** | A full-screen redraw costs ~15 ms to send plus drawing (to be measured). Redraw only what changed (one panel's number, the hub's time). No full-screen animated transitions. |
+| Touch | Capacitive, polled over I2C | Generous targets. Expect a short delay on the first touch after the screen sleeps. Multi-touch is unverified: never need two fingers or two players at once. |
+| Buttons | Power (hold = off, short press = **back**), BOOT, reset, all on one long edge | Every screen still needs an on-screen way back. |
+| Fonts | One family, Atkinson Hyperlegible Next **Bold**, pre-rendered at fixed sizes | Six sizes (below). The 128 and 88 px sizes only need digits and `+ −`. |
+
+Panels face different players, so text is drawn at 0°, 90° or 180°. The display has no hardware rotation, so this must be done in software. Choose an approach that keeps per-tap redraws small, e.g. pre-rotated glyph caches, or rendering each panel into its own buffer and blitting it rotated.
+
+## 2. Tokens
+
+| Token | Hex | Use |
+| --- | --- | --- |
+| BG | `#000000` | Screen background |
+| PANEL | `#171724` | Neutral button fill, list row fill |
+| LINE | `#262636` | Row borders, idle tracks |
+| LINE_STRONG | `#3A3A52` | Dividers, unselected borders |
+| BONE | `#ECEBF5` | Primary text, the mark's outline, hub outline |
+| MUTED | `#9A98B3` | Secondary text, −/+ hints, value lines |
+| VIOLET | `#A08CFF` | The only action color: primary buttons, selection |
+| VIOLET_INK | `#0E0820` | Text on violet |
+| VIOLET_LINE | `#605499` | Outlines of interactive pills |
+| VIOLET_PRESSED | `#13111F` | Pressed band in menus, selected tile fill |
+| AMBER | `#FFB547` | **Only** the seams between players and the running change |
+| OVERTIME | `#FF7A59` | Timer overtime |
+| DIM_SEAM | `#3A2A10` | Seams on the board dimmed behind the ring menu |
+| DIM_NUMBER | `#1B1B26` | Damage numbers dimmed behind the ring menu |
+
+**Player color presets** (same as OpenPuck). Each player has a background and a text color.
+
+| Preset | Background | Text |
+| --- | --- | --- |
+| Default | `#000000` | `#FFFFFF` on cards, `#ECEBF5` on the counter |
+| Blue / Green / Red / Yellow background | `#3B8FC9` / `#22A05A` / `#C8372D` / `#E0B43C` | `#FFFFFF` (Yellow: `#000000`) |
+| Blue / Green / Red / Yellow text | `#000000` | `#4FA8E0` / `#3FC07A` / `#E5534B` / `#E8C04A` |
+| Custom | any swatch | any swatch |
+
+On a panel that isn't the default, all of that panel's chrome (name, −/+ hints, running change) uses the panel's text color. On default panels the hints are MUTED and the running change is AMBER.
+
+**Type scale** (Atkinson Hyperlegible Next Bold): 128 (damage in big frames), 88 (damage in small frames), 64 (big card numbers, e.g. timer), 28 (running change, −/+ hints, card headings), 17 (names, labels, buttons), 13 (secondary text).
+
+## 3. Seating and panel geometry
+
+Seams are 2 px AMBER. Player order runs clockwise. Each panel is laid out in **its player's own frame** (as if upright for them), then rotated into place.
+
+| Players | Board | Panels (screen coords) | Player frame |
+| --- | --- | --- | --- |
+| 1 | Landscape 480 × 320 | One panel, upright | 480 × 320 |
+| 2 | Portrait 320 × 480 | P1 top `0,0 320×239` at 180°; P2 bottom `0,241 320×239` upright | 320 × 239 |
+| 3 | Landscape, the "T" | P1 end seat `0,0 239×320` at 90° (faces the left short end); P2 far `241,0 239×159` at 180°; P3 near `241,161 239×159` upright | 320 × 239 for the end seat, 239 × 159 for the others |
+| 4 | Landscape 2 × 2 | P1 far-left 180°, P2 far-right 180°, P3 near-right upright, P4 near-left upright; each 239 × 159 | 239 × 159 |
+
+Settings has an option to mirror the 3P layout so the end seat is on the right.
+
+## 4. Counter panel
+
+Coordinates are in the player's frame. "Small" = 239 × 159, "big" = 320 × 239 (2P and the 3P end seat).
+
+| Element | Small frame | Big frame |
+| --- | --- | --- |
+| Aspect icons | Up to 3, 16 × 18 each, **stacked vertically**, gap 3, top 10 / left 10 | 20 × 22, top 12 / left 12 |
+| Name | 17 px, centered horizontally, top 10 | 17 px, top 12 |
+| Running change | 28 px, centered, top 30 | 28 px, centered, top 44 |
+| −/+ hints | 28 px, left 12 / right 12, vertically centered in the area below `top 30` | left/right 16, area below `top 40` |
+| Damage | 88 px, centered in the area below `top 30` | 128 px, centered in the area below `top 40` |
+
+Placement rules (these came out of review, so follow them):
+
+1. **Icons sit top left.** They move to the **top right** only where the center hub would cover them. Today that's 3P P3 (near), 4P P1 (far-left) and 4P P3 (near-right). Compute it from the hub's rectangle, don't hard-code it.
+2. **The name is centered at the top.** If the hub would cover it, push the name down below the hub and shift the damage area down to match. Today that's the 3P end seat: name top 52, damage area from top 72.
+3. **In 2P the names sit top right** (right 12), because the hub sits on the seam at the center of both frames' top edges.
+4. **2P battery** (when enabled) sits on the seam at the far right: right 6, vertically centered on the seam, BG behind it, 13 px MUTED "80%" plus a battery glyph.
+
+Behavior:
+
+- **Damage** starts at 0, + adds and − takes away. It stays between 0 and 99, so it's never more than two digits.
+- **Counting:** tap the + half = +1, the − half = −1. Hold = repeat (±1 or ±5 per step, a setting). Drag or swipe = fast change. A tap flash confirms each tap. Counting mode per player count: left/right halves (default) or bottom/top halves.
+- **Running change:** shows "+3" / "−2" (the net of the current burst of taps) and fades out shortly after the burst ends.
+- **Hold the name** to open that player's card.
+- There is no defeated state yet (base HP isn't tracked).
+
+### 1 player (`02-counter-1p`)
+
+Landscape, black. Aspect icons stack down the top left (22 × 24). The name is centered at top 22, the battery top right (13 px, can be hidden in Settings). The running change is centered at top 62 and the damage at 128 px, centered on the screen. The timer is a pill at `186,272 108×32` (2 px VIOLET_LINE border, radius 16, a pause glyph plus "41:08"). The **menu button is the OpenSlate mark**, 44 px, inside a 52 × 52 target at the lower right (right 8, bottom 8).
+
+## 5. Hub (2–4 players)
+
+A slate-shaped button, **84 × 44**, 2 px BONE border, radius 8, BG fill, with the time left as `mm:ss` (17 px, BONE). There's no progress bar. With the timer off, it shows the mark instead. It's **centered on the seams**: on the middle seam in 2P (`118,218`), on the T junction in 3P (`198,138`), on the seam crossing in 4P (`198,138`). The hub is **never a counting target**. **Hold it** to open the ring menu. In overtime the time counts up as `+03:12` and turns OVERTIME.
+
+Rejected alternatives (pictures included for context only): B, lower-right corner (can't tell who opened it); C, a tab on the seam at the right edge.
+
+## 6. Ring menu (`06`, `07`)
+
+The board dims (numbers DIM_NUMBER, seams DIM_SEAM). A 300 px ring opens centered on the screen (`90,10`), with 6 sectors separated by LINE_STRONG lines and a 46 px-radius center. **Facing:** the ring and every card face the player whose panel the finger was in when the hold started: 0° or 180°, or 90° for the 3P end seat. The center shows the mark (32 px) and "Close", and closes the ring. A pressed sector fills with VIOLET_PRESSED.
+
+Sectors, clockwise from the top. Each has a 17 px label and a 13 px MUTED value line.
+
+| Position | Sector | Value line | Opens |
+| --- | --- | --- | --- |
+| Top | History | "18 changes" | History card |
+| Upper right | Timer | "41:08 left" | Timer card |
+| Lower right | Game setup | "4 players" | Game setup card |
+| Bottom | Settings | "battery 80%" | Settings card |
+| Lower left | Players | "names · icons" | Player picker (not yet designed), then the player card |
+| Upper left | Reset | "start over" | Reset card |
+
+**Back:** a short press of power always goes back one step. Every card also has an on-screen back: a VIOLET chevron plus the title, 44 px tall, top left.
+
+## 7. Cards
+
+Cards fill the screen and face their opener. **Cards facing a 2P player or the 3P end seat are portrait (320 × 480 in the player's frame).** Only Game setup has a portrait layout so far (`10`); derive the others the same way (stack the columns).
+
+Common: padding 12/16, gaps 12, buttons ≥ 44 px tall. Primary button VIOLET with VIOLET_INK text; secondary PANEL with a LINE_STRONG border; selected tile VIOLET_PRESSED with a 2 px VIOLET border.
+
+- **08 Reset:** "Start this game over?" (28 px). It lists what resets (damage to 0 for all players, timer back to its length and paused, history cleared) and what stays (players, names, icons, colors). Buttons: Cancel, and **Reset game** (primary, 2:1 width).
+- **09/10 Game setup:** Start button (top right, "Start · 4 players"). Player count 1–4 as tiles, each with a small seating diagram (AMBER seams). Counting mode: "− left · right +" / "− bottom · top +". Footnote: damage starts at 0, up to 99; saved as that player count's default.
+- **11 Player card:** back ("Player 4") and Done. A name row (current icons + name in the player's text color, "Edit name" opens the keyboard). Six aspect tiles: **pick up to 3**; a numbered VIOLET badge shows the pick order, and the panel shows them in that order. Then a row of 10 color circles (40 px drawn, 44 px targets): default, 4 backgrounds, 4 text colors, and + (custom). The selected one gets a VIOLET ring. Default names: **Dedra, Syril, Cassian, Bix** (P1–P4).
+- **12 Timer:** counts down. The big time (64 px, "41:08", "left of 55 min"), length stepper −5 / value / +5 (5–180 min, **default 55**), then Pause/Start (primary), Reset and Timer off. Overtime counts up in OVERTIME.
+- **13 History:** up to 200 changes, newest first. Rows (40 px, LINE bottom border): first aspect icon + name · change ("+3") · new total ("→ 7", MUTED) · game time (13 px, MUTED, right aligned). **Touch-scroll** the list; a thin LINE track with a VIOLET_LINE thumb at the right edge. No filters, no page buttons.
+- **14 Settings:** one card, no scrolling, a 2 × 3 grid. Brightness (−/value/+), Auto-off (−/value/+), Battery (Off / Icon / Icon + %), Hold step (±1 / ±5), 3P end seat (Left end / Right end), About (mark + "OpenSlate v0.1.0").
+- **15 Name keyboard:** a header with back, the name field (VIOLET_LINE border, a "3/12" count) and Done. **QWERTY** keys, 44 × 52, on a 20-column half-key grid: `QWERTYUIOP` / `ASDFGHJKL` (offset half a key) / Shift + `ZXCVBNM` + delete / 123 + Space + `- . '`. Max 12 printable ASCII characters.
+- **16 Custom color** (from the player card's +): header with back, live preview chip (player's icon + name + number in the chosen colors) and Use. A **Background | Text** toggle picks what you're editing (each shows its current color dot). Then a 9 × 3 grid of solid swatches: a neutrals column (black, gray `#5A5A6E`, white) plus 8 hues × 3 tints (deep/mid/light), snapped to RGB565. The exact swatch values are in `html/16-custom-color.html`.
+- **17 Hold to power off:** a ring around the mark fills while power is held. "Keep holding to turn off" / "Let go to cancel". It faces the power-button edge.
+- **18 Charging** (off and plugged in): a battery outline with 5 segments (VIOLET filled, VIOLET_PRESSED empty) and "62%" (64 px) with "charging". Dim (~10%). Only the next segment blinks once a second.
+
+## 8. Persistence and defaults
+
+Saved across power cycles:
+
+- **Per player count:** counting mode, and each seat's name, icons (ordered, up to 3) and colors.
+- **Settings:** brightness, auto-off, battery display, hold step, 3P end-seat side.
+- **Timer length:** default 55 min.
+
+Reset keeps everything above and clears damage, history and the timer state.
+
+## 9. Not in scope
+
+Life totals, poison, commander damage and damage mode were all removed. There's also no low-battery screen, no identity stripes, and nothing from MetalFab's Life Board (code, art, screens or names).
+
+## 10. Open questions (don't block on these; leave a hook)
+
+1. Players sector: a seat picker that mirrors the board, or straight to the opener's own card?
+2. Base HP so a defeated base can be shown?
+3. Star Wars: Unlimited extras: an initiative marker and a round counter.
+4. Reset: keep the confirm card, or hold-to-confirm on the sector?
+5. How first-time users discover the two hold gestures (hub, name).

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Charging while off</title>
+</head>
+<body>
+
+
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+
+<div style="width: 480px; height: 320px; background: #000000; font-family: 'Atkinson Hyperlegible Next', sans-serif; font-weight: 700; color: #ECEBF5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; position: relative">
+  <svg width="180" height="84" viewBox="0 0 180 84" role="img" aria-label="Battery, 3 of 5 segments filled">
+    <rect x="2" y="2" width="164" height="80" rx="8" fill="none" stroke="#3A3A52" stroke-width="3"></rect>
+    <rect x="168" y="28" width="9" height="28" rx="2" fill="#3A3A52"></rect>
+    <rect x="12" y="12" width="26" height="60" rx="2" fill="#A08CFF"></rect>
+    <rect x="43" y="12" width="26" height="60" rx="2" fill="#A08CFF"></rect>
+    <rect x="74" y="12" width="26" height="60" rx="2" fill="#A08CFF"></rect>
+    <rect x="105" y="12" width="26" height="60" rx="2" fill="#13111F"></rect>
+    <rect x="136" y="12" width="26" height="60" rx="2" fill="#13111F"></rect>
+  </svg>
+  <div style="display: flex; align-items: baseline; gap: 10px"><span style="font-size: 64px; line-height: 1">62%</span><span style="font-size: 13px; color: #9A98B3">charging</span></div>
+  <div style="position: absolute; bottom: 14px; font-size: 13px; color: #9A98B3">Dim at 10%. The next segment blinks once a second; nothing else redraws.</div>
+</div>
+
+</body>
+</html>

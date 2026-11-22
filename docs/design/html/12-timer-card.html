@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Timer card</title>
+</head>
+<body>
+
+
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0} button{font-family:inherit; font-weight:700}</style>
+
+<div style="width: 480px; height: 320px; background: #000000; font-family: 'Atkinson Hyperlegible Next', sans-serif; font-weight: 700; color: #ECEBF5; box-sizing: border-box; padding: 12px 16px 14px; display: flex; flex-direction: column; gap: 14px">
+
+  <div style="display: flex; align-items: center; justify-content: space-between; height: 44px">
+    <button style="display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 8px 0 0; background: none; border: none; color: #ECEBF5; font-size: 17px" aria-label="Back to the menu">
+      <svg width="12" height="18" viewBox="0 0 12 18" aria-hidden="true"><polyline points="10,2 3,9 10,16" fill="none" stroke="#A08CFF" stroke-width="3"></polyline></svg>
+      Timer
+    </button>
+    <span style="font-size: 13px; color: #9A98B3">running</span>
+  </div>
+
+  <div style="display: flex; align-items: center; gap: 20px; flex-grow: 1">
+    <div style="display: flex; flex-direction: column; gap: 6px; width: 200px">
+      <span style="font-size: 64px; line-height: 1">41:08</span>
+      <span style="font-size: 13px; color: #9A98B3">left of 55 min</span>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 8px; flex-grow: 1">
+      <span style="font-size: 13px; color: #9A98B3">Length</span>
+      <div style="display: flex; align-items: center; gap: 8px">
+        <button style="width: 64px; height: 52px; background: #171724; border: 1px solid #3A3A52; border-radius: 3px; color: #ECEBF5; font-size: 17px" aria-label="5 minutes shorter">−5</button>
+        <span style="flex-grow: 1; text-align: center; font-size: 28px">55<span style="font-size: 13px; color: #9A98B3"> min</span></span>
+        <button style="width: 64px; height: 52px; background: #171724; border: 1px solid #3A3A52; border-radius: 3px; color: #ECEBF5; font-size: 17px" aria-label="5 minutes longer">+5</button>
+      </div>
+    </div>
+  </div>
+
+  <div style="display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 8px">
+    <button style="height: 52px; background: #A08CFF; border: none; border-radius: 3px; color: #0E0820; font-size: 17px">Pause</button>
+    <button style="height: 52px; background: #171724; border: 1px solid #3A3A52; border-radius: 3px; color: #ECEBF5; font-size: 17px">Reset</button>
+    <button style="height: 52px; background: #171724; border: 1px solid #3A3A52; border-radius: 3px; color: #ECEBF5; font-size: 17px">Timer off</button>
+  </div>
+
+  <div style="font-size: 13px; color: #9A98B3">Counts down from 55 min by default (5–180). Past zero it counts up as <span style="color: #FF7A59">+03:12</span>, and the hub turns OVERTIME red.</div>
+</div>
+
+</body>
+</html>
