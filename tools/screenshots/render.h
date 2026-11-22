@@ -13,7 +13,9 @@
 // once per process (each scene runs in its own process).
 void render_begin(void);
 
-// Portrait or landscape, like display_set_rotation() on the device.
+// Like display_set_rotation() on the device: any of the four rotations.
+void render_set_rotation(lv_display_rotation_t rotation);
+// Portrait (rotation 0) or the normal landscape.
 void render_set_landscape(bool landscape);
 
 // The scripted touch device (set up by render_begin).

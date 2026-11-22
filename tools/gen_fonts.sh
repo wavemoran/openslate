@@ -25,7 +25,7 @@ MINUS=0x2212   # U+2212 MINUS SIGN, used for the real minus in "−3"
 # Text sizes: printable ASCII plus U+2212, U+00B7 and U+2026.
 # The font has no arrow (U+2192), so the history "→ 7" needs a drawn arrow or
 # a fallback font.
-TEXT="0x20-0x7E,0x2212,0xB7,0x2026"
+TEXT="0x20-0x7E,0x2212,0xB7,0x2026,0xB1,0x2013"
 
 gen slate_font_128 128 "$DIGITS,0x2B,$MINUS"          # damage, big frames (digits + -)
 gen slate_font_88  88  "$DIGITS,0x2B,$MINUS"          # damage, small frames

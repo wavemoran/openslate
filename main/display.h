@@ -16,11 +16,11 @@ lv_indev_t *display_init(void);
 // Backlight brightness, 0-100 %.
 void display_set_brightness(int percent);
 
-// Portrait (false: 320x480) or landscape (true: 480x320, the way
-// BOARD_LANDSCAPE_ROTATION turns it). LVGL rotates in software and maps touch
-// coordinates itself. Takes the LVGL lock; call from any task but the LVGL
-// task's own callbacks.
-void display_set_rotation(bool landscape);
+// Turn the display: LV_DISPLAY_ROTATION_0 / _180 are portrait (320x480), _90 /
+// _270 landscape (480x320). BOARD_LANDSCAPE_ROTATION is the normal landscape
+// (orientation.h). LVGL rotates in software and maps touch coordinates itself.
+// Takes the LVGL lock; call from any task but the LVGL task's own callbacks.
+void display_set_rotation(lv_display_rotation_t rotation);
 
 // Draw and send one frame now (call with the LVGL lock held) and wait until
 // the panel has it. Use it before the first display_set_brightness().

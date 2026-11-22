@@ -45,6 +45,13 @@ add_executable(screenshots
     ${ROOT}/main/ui_counter.c
     ${ROOT}/main/ui_hub.c
     ${ROOT}/main/ui_ring.c
+    ${ROOT}/main/ui_card.c
+    ${ROOT}/main/ui_card_reset.c
+    ${ROOT}/main/ui_card_setup.c
+    ${ROOT}/main/ui_card_timer.c
+    ${ROOT}/main/ui_card_settings.c
+    ${ROOT}/main/ui_card_stubs.c
+    ${ROOT}/main/ui_power_screens.c
     ${ROOT}/main/images/aspect_icons.c
     ${ROOT}/main/fonts/slate_font_128.c
     ${ROOT}/main/fonts/slate_font_88.c

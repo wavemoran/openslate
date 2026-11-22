@@ -36,6 +36,20 @@ SCENE_MAX = {
     # Measured 7.01: about half is the dimmed damage numbers behind the ring (the
     # same fallback-font glyph shapes), the rest the ring's 17 and 13 px text.
     "06-ring-menu": 7.5,
+    # The cards are mostly text, and the design PNGs' fallback font differs from
+    # Atkinson in every glyph (widths too), so text-heavy cards stay well above
+    # 2 % although every box, button and baseline is placed to the pixel (the
+    # buttons and tiles match the PNGs exactly). Measured: 08 6.93, 09 4.95,
+    # 10 2.86, 12 6.32, 14 9.51. 14 also has the dropped "3P end seat" cell
+    # (about 6 %), which the design PNG still shows. 17 (2.44) and 18 (3.87)
+    # contain the annotation text the firmware does not draw (and the 62 %).
+    "08-reset-card": 7.5,
+    "09-game-setup": 5.5,
+    "10-game-setup-portrait": 3.4,
+    "12-timer-card": 6.9,
+    "14-settings-card": 10.0,
+    "17-power-off": 2.9,
+    "18-charging": 4.4,
 }
 
 

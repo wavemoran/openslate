@@ -34,6 +34,10 @@ int16_t counter_adjust(uint8_t player, int16_t delta, uint32_t now_ms);
 // last used player count.
 void counter_new_game(uint8_t player_count, uint32_t now_ms);
 
+// Reset the game in place (the Reset card): damage to 0, history cleared, the
+// timer back to its length and paused. Players, names, icons and colors stay.
+void counter_reset_game(uint32_t now_ms);
+
 const slate_history_t *counter_history(void);
 
 const slate_timer_t *counter_timer(void);

@@ -12,6 +12,26 @@
 #define UI_HOLD_MS       450              // how long a press must last to count as a hold
 #define UI_HINT_SHOW_MS  1500             // how long a "Hold for ..." hint stays
 
+// The display rotation now (set through the rotate callback), and turning it.
+lv_display_rotation_t ui_rotation(void);
+void ui_rotate(lv_display_rotation_t rotation);
+// The board's layout for the current game (valid after ui_start).
+const slate_layout_t *ui_board_layout(void);
+// Set the backlight through the hook (ui_set_brightness_fn); no-op without one.
+void ui_apply_brightness(int percent);
+
+// Overlay screens (power-off, charging): a new empty screen in the given
+// rotation, remembering the screen and rotation to come back to. ui_overlay_show
+// loads it; ui_overlay_end restores the previous screen and rotation and
+// deletes the overlay.
+lv_obj_t *ui_overlay_new(lv_display_rotation_t rotation);
+void ui_overlay_show(lv_obj_t *overlay);
+void ui_overlay_end(lv_obj_t *overlay);
+
+// Where the design (CSS line-height 1) puts a 64 px label's glyphs relative to this
+// font's: apply as translate_y to a 64 px tall label.
+#define UI_BIG_GLYPH_DROP 10
+
 // A non-clickable, non-scrollable object with no style (bare rectangle).
 lv_obj_t *ui_plain(lv_obj_t *parent);
 

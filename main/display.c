@@ -265,10 +265,10 @@ void display_flush_now(void)
     lv_refr_now(s_disp);
 }
 
-void display_set_rotation(bool landscape)
+void display_set_rotation(lv_display_rotation_t rotation)
 {
     lvgl_port_lock(0);
-    lv_display_set_rotation(s_disp, landscape ? BOARD_LANDSCAPE_ROTATION : LV_DISPLAY_ROTATION_0);
+    lv_display_set_rotation(s_disp, rotation);
     lvgl_port_unlock();
 }
 

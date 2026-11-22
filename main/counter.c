@@ -86,6 +86,11 @@ void counter_new_game(uint8_t player_count, uint32_t now_ms)
     }
 }
 
+void counter_reset_game(uint32_t now_ms)
+{
+    counter_new_game(s_game.player_count, now_ms);
+}
+
 const slate_history_t *counter_history(void)
 {
     return &s_history;

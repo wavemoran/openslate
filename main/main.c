@@ -3,6 +3,7 @@
 #include "esp_app_desc.h"
 #include "esp_log.h"
 #include "esp_lvgl_port.h"
+#include "orientation.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "power.h"
@@ -19,7 +20,7 @@ void app_main(void)
     ESP_LOGI(TAG, "OpenSlate %s", esp_app_get_description()->version);
 
     lv_indev_t *touch = display_init();
-    display_set_rotation(true);   // the boot screen is landscape
+    display_set_rotation(BOARD_LANDSCAPE_ROTATION);   // the boot screen is landscape
 
     lvgl_port_lock(0);
     ui_boot_show();
@@ -32,6 +33,7 @@ void app_main(void)
 
     counter_init();
     lvgl_port_lock(0);
+    ui_set_brightness_fn(display_set_brightness);
     ui_start(touch, display_set_rotation);   // turns the display for the player count
     lvgl_port_unlock();
     power_start();

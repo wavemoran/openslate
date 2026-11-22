@@ -65,9 +65,14 @@ lv_indev_t *render_indev(void)
     return s_indev;
 }
 
+void render_set_rotation(lv_display_rotation_t rotation)
+{
+    lv_display_set_rotation(s_disp, rotation);
+}
+
 void render_set_landscape(bool landscape)
 {
-    lv_display_set_rotation(s_disp, landscape ? BOARD_LANDSCAPE_ROTATION : LV_DISPLAY_ROTATION_0);
+    render_set_rotation(landscape ? BOARD_LANDSCAPE_ROTATION : LV_DISPLAY_ROTATION_0);
 }
 
 uint32_t render_now(void)

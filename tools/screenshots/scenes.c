@@ -10,10 +10,13 @@
 
 #include "counter.h"
 #include "host_hw.h"
+#include "orientation.h"
 #include "render.h"
 #include "slate_color.h"
 #include "slate_history.h"
+#include "slate_timer.h"
 #include "ui.h"
+#include "ui_card.h"
 #include "ui_boot.h"
 
 typedef struct {
@@ -43,9 +46,16 @@ static void check(bool ok, const char *what)
     }
 }
 
-static void rotate(bool landscape)
+static void rotate(lv_display_rotation_t rotation)
 {
-    render_set_landscape(landscape);
+    render_set_rotation(rotation);
+}
+
+static int s_brightness = -1;   // the last backlight value the UI asked for
+
+static void brightness_hook(int percent)
+{
+    s_brightness = percent;
 }
 
 // The settings' preset for a player count, for the scene to change and store.
@@ -95,6 +105,7 @@ static void game_begin(uint8_t players)
 
 static void ui_up(void)
 {
+    ui_set_brightness_fn(brightness_hook);
     ui_start(render_indev(), rotate);
     render_advance(100);
 }
@@ -326,9 +337,9 @@ static bool scene_ring_far(void)
 {
     ring_board_4p();
     open_ring_at(HUB_FAR_4P);
-    touch_tap(240, 270, 100);   // the ring's History sector is at the bottom now: opens a card (stub), ring stays
-    check(ui_back(), "ring is open");
-    check(!ui_back(), "nothing left to close");
+    touch_tap(240, 270, 100);   // the ring's History sector is at the bottom now: opens the History placeholder card (the ring closes)
+    check(ui_back(), "the card is open");
+    check(!ui_back(), "back is on the board, nothing left");
     open_ring_at(HUB_FAR_4P);
     touch_down(240, 275);   // the far ring's History, at the bottom
     render_advance(100);
@@ -370,7 +381,274 @@ static bool scene_ring_pressed(void)
     return ok && !s_failed;
 }
 
+// ---- Cards ----
+
+// Open a card straight from the board, as the ring does for `seat`.
+static void card_at(ui_card_t card, uint8_t seat)
+{
+    ui_open_card(card, seat);
+    render_advance(100);
+}
+
+static void timer_41_08_board(uint8_t players)
+{
+    game_begin(players);
+    timer_running_at_41_08();
+    ui_up();
+    jump_to_41_08();
+}
+
+static bool scene_reset_card(void)
+{
+    game_begin(4);
+    ui_up();
+    card_at(UI_CARD_RESET, 2);
+    return render_save("08-reset-card") && !s_failed;
+}
+
+static bool scene_reset_portrait(void)
+{
+    game_begin(2);
+    ui_up();
+    card_at(UI_CARD_RESET, 1);
+    return render_save("reset-portrait") && !s_failed;
+}
+
+static bool scene_game_setup(void)
+{
+    game_begin(4);
+    ui_up();
+    card_at(UI_CARD_GAME_SETUP, 2);
+    return render_save("09-game-setup") && !s_failed;
+}
+
+static bool scene_game_setup_portrait(void)
+{
+    game_begin(2);
+    ui_up();
+    card_at(UI_CARD_GAME_SETUP, 1);
+    return render_save("10-game-setup-portrait") && !s_failed;
+}
+
+// The 3P tile is selected: the 4P board with the near-left seat empty.
+static bool scene_game_setup_3p(void)
+{
+    game_begin(3);
+    ui_up();
+    card_at(UI_CARD_GAME_SETUP, 2);
+    return render_save("game-setup-3p") && !s_failed;
+}
+
+static bool scene_timer_card(void)
+{
+    timer_41_08_board(4);
+    card_at(UI_CARD_TIMER, 2);
+    return render_save("12-timer-card") && !s_failed;
+}
+
+static bool scene_timer_portrait(void)
+{
+    timer_41_08_board(2);
+    card_at(UI_CARD_TIMER, 1);
+    return render_save("timer-portrait") && !s_failed;
+}
+
+// Past the end: +03:12 in OVERTIME. The card ticks the time label by itself.
+static bool scene_timer_overtime(void)
+{
+    game_begin(4);
+    timer_running_at_41_08();
+    ui_up();
+    card_at(UI_CARD_TIMER, 2);
+    render_jump(55 * 60 * 1000 + (3 * 60 + 12) * 1000 + 300);   // the card's tick runs at the jump
+    render_advance(100);
+    return render_save("timer-overtime") && !s_failed;
+}
+
+static bool scene_settings_card(void)
+{
+    game_begin(4);
+    ui_up();
+    card_at(UI_CARD_SETTINGS, 2);
+    return render_save("14-settings-card") && !s_failed;
+}
+
+static bool scene_settings_portrait(void)
+{
+    game_begin(2);
+    ui_up();
+    card_at(UI_CARD_SETTINGS, 1);
+    return render_save("settings-portrait") && !s_failed;
+}
+
+// A card opened by a far seat (P1, 180 degrees) through the real ring: the far
+// ring's Timer sector, then back to the board with the board's rotation.
+static bool scene_card_far(void)
+{
+    timer_41_08_board(4);
+    open_ring_at(HUB_FAR_4P);
+    touch_tap(154, 217, 150);   // Timer in the far ring
+    check(ui_card_is_open(), "the card opened");
+    // The screenshot is the UI's own frame (upright for the player); the facing
+    // is the display rotation.
+    check(lv_display_get_rotation(NULL) == BOARD_LANDSCAPE_ROTATION_FAR, "far card: opposite landscape");
+    bool ok = render_save("card-far");
+    check(ui_back(), "back");
+    check(lv_display_get_rotation(NULL) == BOARD_LANDSCAPE_ROTATION, "board: normal landscape");
+    return ok && !s_failed;
+}
+
+// 2P: P1 (far) gets portrait 180, P2 (near) portrait 0; 1P is the normal landscape.
+static bool scene_card_facing_2p(void)
+{
+    game_begin(2);
+    ui_up();
+    card_at(UI_CARD_SETTINGS, 0);
+    check(lv_display_get_rotation(NULL) == LV_DISPLAY_ROTATION_180, "P1: portrait 180");
+    check(lv_display_get_horizontal_resolution(NULL) == 320, "portrait card");
+    bool ok = render_save("card-far-2p");
+    check(ui_back(), "back");
+    card_at(UI_CARD_SETTINGS, 1);
+    check(lv_display_get_rotation(NULL) == LV_DISPLAY_ROTATION_0, "P2: portrait 0");
+    check(ui_back() && !ui_back(), "back to the board");
+    return ok && !s_failed;
+}
+
+static bool scene_power_off(void)
+{
+    game_begin(4);
+    ui_up();
+    ui_power_off_show(0.7f);
+    render_advance(100);
+    bool ok = render_save("17-power-off");
+    ui_power_off_hide();
+    render_advance(100);
+    return ok && !s_failed;
+}
+
+static bool scene_charging(void)
+{
+    game_begin(4);
+    ui_up();
+    ui_charging_show(62, true);
+    render_advance(100);
+    check(s_brightness == 10, "charging dims to 10 %");
+    bool ok = render_save("18-charging");
+    render_advance(1000);   // the next segment blinks on
+    ok = ok && render_save("charging-blink");
+    ui_charging_hide();
+    check(s_brightness == counter_settings()->brightness, "brightness restored");
+    return ok && !s_failed;
+}
+
+// Hold the hub, Reset, Reset game: the board shows zeros again.
+static bool scene_reset_e2e(void)
+{
+    ring_board_4p();
+    open_ring_at(HUB_NEAR_4P);
+    touch_tap(154, 100, 150);   // Reset, upper left of the ring
+    check(ui_card_is_open(), "reset card open");
+    touch_tap(320, 280, 200);   // Reset game
+    check(!ui_card_is_open(), "back on the board");
+    check(counter_game()->damage[0] == 0 && counter_game()->damage[2] == 0, "damage cleared");
+    check(slate_history_count(counter_history()) == 0, "history cleared");
+    check(!slate_timer_running(counter_timer()), "timer paused");
+    check(counter_game()->player_count == 4, "players kept");
+    return render_save("reset-e2e") && !s_failed;
+}
+
+// Cancel and the back button return to the board without changing anything.
+static bool scene_reset_cancel(void)
+{
+    ring_board_4p();
+    open_ring_at(HUB_NEAR_4P);
+    touch_tap(154, 100, 150);
+    touch_tap(80, 280, 200);   // Cancel
+    check(!ui_card_is_open() && counter_game()->damage[2] == 18, "cancel keeps the game");
+    open_ring_at(HUB_NEAR_4P);
+    touch_tap(154, 100, 150);
+    touch_tap(30, 33, 200);    // the back button
+    check(!ui_card_is_open() && counter_game()->damage[2] == 18, "back keeps the game");
+    return render_save("reset-cancel") && !s_failed;
+}
+
+// Game setup: pick 2 players and bottom / top counting, Start.
+static bool scene_setup_start(void)
+{
+    game_begin(4);
+    ui_up();
+    card_at(UI_CARD_GAME_SETUP, 2);
+    touch_tap(187, 116, 150);   // the 2 tile
+    touch_tap(400, 198, 150);   // bottom / top
+    touch_tap(378, 34, 250);    // Start
+    check(!ui_card_is_open(), "setup closed");
+    check(counter_game()->player_count == 2, "2 players");
+    check(counter_settings()->player_count == 2, "2 saved as last used");
+    check(counter_counting_mode() == SLATE_COUNT_BOTTOM_TOP, "counting mode saved");
+    return render_save("setup-start") && !s_failed;
+}
+
+// Timer card: Pause, length +5 and -5, Timer off and on.
+static bool scene_timer_edit(void)
+{
+    timer_41_08_board(4);
+    card_at(UI_CARD_TIMER, 2);
+    touch_tap(124, 235, 200);   // Pause
+    check(!slate_timer_running(counter_timer()), "paused");
+    touch_tap(432, 145, 200);   // +5
+    check(counter_settings()->timer_minutes == 60, "60 min");
+    touch_tap(268, 145, 200);   // -5
+    touch_tap(268, 145, 200);
+    check(counter_settings()->timer_minutes == 50, "50 min");
+    touch_tap(410, 235, 200);   // Timer off
+    check(!counter_settings()->timer_enabled, "timer off");
+    bool ok = render_save("timer-off");
+    touch_tap(410, 235, 200);   // Timer on
+    check(counter_settings()->timer_enabled, "timer on");
+    return ok && !s_failed;
+}
+
+// Settings: brightness, auto-off to Off, battery, hold step.
+static bool scene_settings_edit(void)
+{
+    game_begin(4);
+    ui_up();
+    card_at(UI_CARD_SETTINGS, 2);
+    touch_tap(204, 111, 150);   // brightness +
+    check(counter_settings()->brightness == 70 && s_brightness == 70, "brightness 70, live");
+    for (int i = 0; i < 6; i++) {
+        touch_tap(276, 111, 150);   // auto-off -: 5, 2, 1, Off
+    }
+    check(!counter_settings()->auto_off_enabled, "auto-off off");
+    touch_tap(438, 111, 150);   // auto-off +: back on
+    check(counter_settings()->auto_off_enabled, "auto-off on");
+    touch_tap(124, 187, 150);   // battery: Icon
+    check(counter_settings()->battery_display == SLATE_BATTERY_DISPLAY_ICON, "battery icon");
+    touch_tap(410, 187, 150);   // hold step 5
+    check(counter_settings()->repeat_step == 5, "hold step 5");
+    return render_save("settings-edit") && !s_failed;
+}
+
 static const scene_t SCENES[] = {
+    { "08-reset-card", scene_reset_card },
+    { "reset-portrait", scene_reset_portrait },
+    { "09-game-setup", scene_game_setup },
+    { "10-game-setup-portrait", scene_game_setup_portrait },
+    { "game-setup-3p", scene_game_setup_3p },
+    { "12-timer-card", scene_timer_card },
+    { "timer-portrait", scene_timer_portrait },
+    { "timer-overtime", scene_timer_overtime },
+    { "14-settings-card", scene_settings_card },
+    { "settings-portrait", scene_settings_portrait },
+    { "card-far", scene_card_far },
+    { "card-far-2p", scene_card_facing_2p },
+    { "17-power-off", scene_power_off },
+    { "18-charging", scene_charging },
+    { "reset-e2e", scene_reset_e2e },
+    { "reset-cancel", scene_reset_cancel },
+    { "setup-start", scene_setup_start },
+    { "timer-edit", scene_timer_edit },
+    { "settings-edit", scene_settings_edit },
     { "01-boot", scene_boot },
     { "02-counter-1p", scene_counter_1p },
     { "03-counter-2p", scene_counter_2p },

@@ -2,6 +2,9 @@
 
 #include "counter.h"
 #include "esp_log.h"
+#include "orientation.h"
+#include "ui_card.h"
+#include "ui_cards.h"
 #include "ui_internal.h"
 #include "ui_theme.h"
 
@@ -11,6 +14,71 @@ static ui_rotate_fn_t s_rotate;
 static lv_obj_t *s_screen;
 static lv_timer_t *s_tick;
 static slate_layout_t s_layout;
+static ui_brightness_fn_t s_brightness;
+static lv_display_rotation_t s_rotation = LV_DISPLAY_ROTATION_0;
+static lv_obj_t *s_overlay_prev;
+static lv_display_rotation_t s_overlay_prev_rotation;
+
+lv_display_rotation_t ui_rotation(void)
+{
+    return s_rotation;
+}
+
+void ui_rotate(lv_display_rotation_t rotation)
+{
+    if (s_rotate) {
+        s_rotate(rotation);
+    }
+    s_rotation = rotation;
+}
+
+const slate_layout_t *ui_board_layout(void)
+{
+    return &s_layout;
+}
+
+void ui_set_brightness_fn(ui_brightness_fn_t fn)
+{
+    s_brightness = fn;
+}
+
+void ui_apply_brightness(int percent)
+{
+    if (s_brightness) {
+        s_brightness(percent);
+    }
+}
+
+lv_obj_t *ui_overlay_new(lv_display_rotation_t rotation)
+{
+    if (!s_overlay_prev) {
+        s_overlay_prev = lv_screen_active();
+        s_overlay_prev_rotation = s_rotation;
+    }
+    ui_rotate(rotation);
+    lv_obj_t *screen = lv_obj_create(NULL);
+    lv_obj_remove_style_all(screen);
+    lv_obj_set_scrollable(screen, false);
+    lv_obj_set_style_bg_color(screen, UI_COLOR_BG, 0);
+    lv_obj_set_style_bg_opa(screen, LV_OPA_COVER, 0);
+    return screen;
+}
+
+void ui_overlay_show(lv_obj_t *overlay)
+{
+    lv_screen_load(overlay);
+}
+
+void ui_overlay_end(lv_obj_t *overlay)
+{
+    if (!s_overlay_prev) {
+        return;
+    }
+    ui_rotate(s_overlay_prev_rotation);
+    lv_screen_load(s_overlay_prev);
+    lv_obj_delete(overlay);
+    s_overlay_prev = NULL;
+}
 
 lv_obj_t *ui_plain(lv_obj_t *parent)
 {
@@ -27,6 +95,7 @@ static void tick_cb(lv_timer_t *timer)
     const uint32_t now = lv_tick_get();
     ui_hub_tick(now);
     ui_ring_tick(now);
+    ui_card_tick(now);
     counter_poll(now);
 }
 
@@ -36,7 +105,7 @@ void ui_rebuild(void)
         return;
     }
     // Turn the display first: the new screen is created at the new size.
-    s_rotate(s_layout.width > s_layout.height);
+    ui_rotate(s_layout.width > s_layout.height ? BOARD_LANDSCAPE_ROTATION : LV_DISPLAY_ROTATION_0);
 
     lv_obj_t *old = s_screen ? s_screen : lv_screen_active();
     ui_ring_destroy();
@@ -57,6 +126,7 @@ void ui_rebuild(void)
     if (old && old != screen) {
         lv_obj_delete(old);
     }
+    ui_card_discard_all();   // cards open over the old board are gone with it
 }
 
 void ui_start(lv_indev_t *touch, ui_rotate_fn_t rotate)
@@ -74,8 +144,10 @@ void ui_open_ring(uint8_t opener_player)
 
 bool ui_back(void)
 {
-    // Topmost first. TODO(cards): the cards register their own back here,
-    // above the ring.
+    // Topmost first: the cards, then the ring.
+    if (ui_card_pop()) {
+        return true;
+    }
     if (ui_ring_is_open()) {
         ui_ring_close();
         return true;
@@ -86,12 +158,25 @@ bool ui_back(void)
 void ui_open_card(ui_card_t card, uint8_t opener_player)
 {
     ESP_LOGI(TAG, "card %d requested by player %d", (int)card, opener_player + 1);
-    // TODO(cards): open the card facing the opener (SPEC section 7). It covers
-    // the ring; back returns to the ring.
+    const ui_card_def_t *def = NULL;
+    switch (card) {
+    case UI_CARD_HISTORY:    def = &UI_CARD_DEF_HISTORY; break;
+    case UI_CARD_TIMER:      def = &UI_CARD_DEF_TIMER; break;
+    case UI_CARD_GAME_SETUP: def = &UI_CARD_DEF_GAME_SETUP; break;
+    case UI_CARD_SETTINGS:   def = &UI_CARD_DEF_SETTINGS; break;
+    case UI_CARD_RESET:      def = &UI_CARD_DEF_RESET; break;
+    case UI_CARD_PLAYERS:    ui_open_player_card(opener_player); return;
+    }
+    if (def) {
+        ui_ring_close();   // the card replaces the ring
+        ui_card_push(def, opener_player, NULL);
+    }
 }
 
 void ui_open_player_card(uint8_t player)
 {
     ESP_LOGI(TAG, "player card requested for player %d", player + 1);
-    // TODO(cards): open the player card (SPEC section 7, card 11).
+    ui_ring_close();
+    // TODO(cards): the real player card (SPEC section 7, card 11).
+    ui_card_push(&UI_CARD_DEF_PLAYER, player, (void *)(uintptr_t)player);
 }

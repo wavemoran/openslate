@@ -27,3 +27,27 @@ void power_short_press(void)
         lvgl_port_unlock();
     }
 }
+
+void power_hold_progress(float progress)
+{
+    if (lvgl_port_lock(LVGL_LOCK_MS)) {
+        if (progress > 0) {
+            ui_power_off_show(progress);
+        } else {
+            ui_power_off_hide();
+        }
+        lvgl_port_unlock();
+    }
+}
+
+void power_charging_screen(bool show, int percent, bool charging)
+{
+    if (lvgl_port_lock(LVGL_LOCK_MS)) {
+        if (show) {
+            ui_charging_show(percent, charging);
+        } else {
+            ui_charging_hide();
+        }
+        lvgl_port_unlock();
+    }
+}
