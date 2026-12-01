@@ -371,9 +371,9 @@ static void hub_progress_stop(void)
     }
 }
 
-// The opener is the player the press at the hub's start point favors: only the
-// hub's far third counts as the far side, the rest as the near side, and x picks
-// left or right (slate_layout_hub_opener, SPEC section 6).
+// The opener is the near seat on the side of the press (left or right of the
+// hub's center); a hub hold always faces the near seats (slate_layout_hub_opener,
+// SPEC section 6).
 static const slate_panel_t *opener_panel(int *index)
 {
     *index = slate_layout_hub_opener(s_layout, (int16_t)s_hub_press.x, (int16_t)s_hub_press.y);

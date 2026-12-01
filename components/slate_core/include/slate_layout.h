@@ -62,11 +62,8 @@ int slate_layout_hit(const slate_layout_t *layout, int16_t x, int16_t y);
 // Which player opened the ring menu by holding at (x, y). Outside the hub it
 // is the panel under the point (-1 outside every panel and on the menu
 // button; a seam or the empty seat outside the hub gives -1). Inside the hub
-// the near seats are favored: only the hub's far third (y < hub.y + hub.h / 3,
-// the top) counts as the far side; the rest counts as the near side. Left or
-// right follows x (x < hub center is left). If that seat is empty (3P far
-// right) the nearest existing panel by distance is used (ties go to the lower
-// index). In 2P there is one seat per side.
+// it is always a near seat: P1, or in 3P / 4P P2 when x is right of the hub
+// center. Far players open their own card by holding their name.
 int slate_layout_hub_opener(const slate_layout_t *layout, int16_t x, int16_t y);
 
 // Convert a screen point to the player's own frame: origin at the top-left as

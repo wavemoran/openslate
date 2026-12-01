@@ -286,7 +286,7 @@ static bool scene_hint_hub(void)
 {
     game_begin(4);
     ui_up();
-    touch_tap(220, 145, 100);    // the far third of the hub, left half: Osha (far-left), turned
+    touch_tap(220, 145, 100);    // the hub's top edge, left half: still Rey (near-left), upright
     return render_save("hint-hub") && !s_failed;
 }
 
@@ -335,12 +335,20 @@ static void ring_board_4p(void)
 }
 
 static const lv_point_t HUB_NEAR_4P = { 260, 164 };   // Kylo Ren, near right
-static const lv_point_t HUB_FAR_4P = { 220, 150 };    // Osha, far left (inside the hub's far third)
 
 static void open_ring_at(lv_point_t p)
 {
     // The indev reads every ~40 ms here, so a hold must last a bit over UI_HOLD_MS.
     touch_hold(p.x, p.y, 600, 50);
+}
+
+// A hub hold always faces the near seats (SPEC section 6), so nothing on the
+// board opens a far ring today; the far ring is kept behind ui_open_ring and
+// these scenes open it directly.
+static void open_ring_for(uint8_t seat)
+{
+    ui_open_ring(seat);
+    render_advance(100);
 }
 
 // The state of the design 06: the 4P board dimmed, opened by a near seat, History pressed.
@@ -358,11 +366,11 @@ static bool scene_ring_menu(void)
 static bool scene_ring_far(void)
 {
     ring_board_4p();
-    open_ring_at(HUB_FAR_4P);
+    open_ring_for(SEAT_P3);
     touch_tap(240, 270, 100);   // the ring's History sector is at the bottom now: opens the History placeholder card (the ring closes)
     check(ui_back(), "the card is open");
     check(!ui_back(), "back is on the board, nothing left");
-    open_ring_at(HUB_FAR_4P);
+    open_ring_for(SEAT_P3);
     touch_down(240, 275);   // the far ring's History, at the bottom
     render_advance(100);
     return render_save("ring-far") && !s_failed;
@@ -376,7 +384,7 @@ static bool scene_ring_2p(void)
     timer_running_at_41_08();
     ui_up();
     render_jump(TIMER_41_08_JUMP_MS - 300);
-    open_ring_at((lv_point_t){ 160, 224 });   // the far seat (turned): the hub's far third
+    open_ring_for(SEAT_FAR_2P);   // the far seat (turned)
     return render_save("ring-2p") && !s_failed;
 }
 
@@ -503,12 +511,12 @@ static bool scene_settings_portrait(void)
     return render_save("settings-portrait") && !s_failed;
 }
 
-// A card opened by a far seat (Osha, 180 degrees) through the real ring: the far
-// ring's Timer sector, then back to the board with the board's rotation.
+// A card opened by a far seat (Osha, 180 degrees) through the far ring: its
+// Timer sector, then back to the board with the board's rotation.
 static bool scene_card_far(void)
 {
     timer_41_08_board(4);
-    open_ring_at(HUB_FAR_4P);
+    open_ring_for(SEAT_P3);
     touch_tap(154, 217, 150);   // Timer in the far ring
     check(ui_card_is_open(), "the card opened");
     // The screenshot is the UI's own frame (upright for the player); the facing

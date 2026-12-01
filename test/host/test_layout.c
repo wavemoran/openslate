@@ -188,26 +188,15 @@ static void test_hit_three_players_empty_seat_is_not_a_target(void)
     TEST_ASSERT_EQUAL_INT(0, slate_layout_hit(&L, 100, 250));
 }
 
-// Hub is x 198..281, y 138..181; its far third is y < 138 + 44/3 = 152; center x is 240.
-static void test_hub_opener_4p_far_third_is_the_far_side(void)
+// Hub is x 198..281, y 138..181; center x is 240. Every hub point is a near seat.
+static void test_hub_opener_4p_always_faces_the_near_seats(void)
 {
     compute(4);
-    TEST_ASSERT_EQUAL_INT(2, slate_layout_hub_opener(&L, 200, 138));   // far-left
-    TEST_ASSERT_EQUAL_INT(2, slate_layout_hub_opener(&L, 239, 151));
-    TEST_ASSERT_EQUAL_INT(3, slate_layout_hub_opener(&L, 240, 138));   // far-right
-    TEST_ASSERT_EQUAL_INT(3, slate_layout_hub_opener(&L, 281, 151));
-}
-
-static void test_hub_opener_4p_middle_and_near_side_are_near(void)
-{
-    compute(4);
-    // 14 px above the hub center (y 160 - 14 = 146) is still the far side; the center row is near.
-    TEST_ASSERT_EQUAL_INT(2, slate_layout_hub_opener(&L, 200, 146));
-    TEST_ASSERT_EQUAL_INT(0, slate_layout_hub_opener(&L, 200, 152));   // first row past the far third
-    TEST_ASSERT_EQUAL_INT(1, slate_layout_hub_opener(&L, 280, 152));
+    TEST_ASSERT_EQUAL_INT(0, slate_layout_hub_opener(&L, 198, 138));   // top-left corner
     TEST_ASSERT_EQUAL_INT(0, slate_layout_hub_opener(&L, 239, 160));   // center, left of 240
-    TEST_ASSERT_EQUAL_INT(1, slate_layout_hub_opener(&L, 240, 160));
     TEST_ASSERT_EQUAL_INT(0, slate_layout_hub_opener(&L, 198, 181));
+    TEST_ASSERT_EQUAL_INT(1, slate_layout_hub_opener(&L, 240, 138));   // top edge, right half
+    TEST_ASSERT_EQUAL_INT(1, slate_layout_hub_opener(&L, 240, 160));
     TEST_ASSERT_EQUAL_INT(1, slate_layout_hub_opener(&L, 281, 181));
 }
 
@@ -222,47 +211,31 @@ static void test_hub_opener_outside_the_hub_is_the_panel_under_the_point(void)
     TEST_ASSERT_EQUAL_INT(-1, slate_layout_hub_opener(&L, 481, 0));
 }
 
-static void test_hub_opener_on_the_seams_inside_the_hub_follows_the_rule(void)
+static void test_hub_opener_on_the_seams_inside_the_hub_is_near(void)
 {
     compute(4);
-    TEST_ASSERT_EQUAL_INT(2, slate_layout_hub_opener(&L, 239, 145));   // vertical seam, far third, left
-    TEST_ASSERT_EQUAL_INT(3, slate_layout_hub_opener(&L, 240, 145));
-    TEST_ASSERT_EQUAL_INT(0, slate_layout_hub_opener(&L, 239, 159));   // the crossing is near
-    TEST_ASSERT_EQUAL_INT(1, slate_layout_hub_opener(&L, 265, 160));   // horizontal seam
-    TEST_ASSERT_EQUAL_INT(0, slate_layout_hub_opener(&L, 215, 159));
+    TEST_ASSERT_EQUAL_INT(0, slate_layout_hub_opener(&L, 239, 145));   // vertical seam
+    TEST_ASSERT_EQUAL_INT(1, slate_layout_hub_opener(&L, 240, 145));
+    TEST_ASSERT_EQUAL_INT(0, slate_layout_hub_opener(&L, 215, 159));   // horizontal seam
+    TEST_ASSERT_EQUAL_INT(1, slate_layout_hub_opener(&L, 265, 160));
 }
 
 static void test_hub_opener_two_players(void)
 {
-    compute(2);   // hub y 218..261, far third y < 218 + 14 = 232; P2 is the far (top) seat
-    TEST_ASSERT_EQUAL_INT(1, slate_layout_hub_opener(&L, 160, 218));
-    TEST_ASSERT_EQUAL_INT(1, slate_layout_hub_opener(&L, 120, 231));
-    TEST_ASSERT_EQUAL_INT(0, slate_layout_hub_opener(&L, 120, 232));
-    TEST_ASSERT_EQUAL_INT(0, slate_layout_hub_opener(&L, 160, 239));   // seam
+    compute(2);   // hub y 218..261; P1 is the near (bottom) seat
+    TEST_ASSERT_EQUAL_INT(0, slate_layout_hub_opener(&L, 160, 218));
+    TEST_ASSERT_EQUAL_INT(0, slate_layout_hub_opener(&L, 200, 239));   // seam, right of center
     TEST_ASSERT_EQUAL_INT(0, slate_layout_hub_opener(&L, 160, 261));
     TEST_ASSERT_EQUAL_INT(1, slate_layout_hub_opener(&L, 160, 100));   // outside the hub
     TEST_ASSERT_EQUAL_INT(0, slate_layout_hub_opener(&L, 160, 300));
 }
 
-static void test_hub_opener_three_players_empty_far_right_uses_the_nearest_panel(void)
+static void test_hub_opener_three_players(void)
 {
     compute(3);
-    TEST_ASSERT_EQUAL_INT(2, slate_layout_hub_opener(&L, 200, 140));   // far-left exists
-    TEST_ASSERT_EQUAL_INT(1, slate_layout_hub_opener(&L, 280, 140));   // far-right is empty: near-right is closest
-    TEST_ASSERT_EQUAL_INT(2, slate_layout_hub_opener(&L, 241, 151));   // far-right is empty; far-left is nearer than near-right
-    TEST_ASSERT_EQUAL_INT(0, slate_layout_hub_opener(&L, 200, 175));
-    TEST_ASSERT_EQUAL_INT(1, slate_layout_hub_opener(&L, 275, 175));
-    // Outside the hub the empty seat is still nobody.
-    TEST_ASSERT_EQUAL_INT(-1, slate_layout_hub_opener(&L, 350, 50));
-}
-
-static void test_hub_opener_empty_seat_fallback_measures_distance_on_every_side(void)
-{
-    compute(3);
-    // A hub moved over the lower left, in the near-left seat's area: a far-side right press
-    // finds the far-right seat empty, so it picks the nearest panel, which is the one it is in.
-    L.hub = (slate_rect_t){ 10, 170, 84, 44 };
-    TEST_ASSERT_EQUAL_INT(0, slate_layout_hub_opener(&L, 80, 172));
+    TEST_ASSERT_EQUAL_INT(0, slate_layout_hub_opener(&L, 200, 140));
+    TEST_ASSERT_EQUAL_INT(1, slate_layout_hub_opener(&L, 280, 140));
+    TEST_ASSERT_EQUAL_INT(-1, slate_layout_hub_opener(&L, 350, 50));   // empty seat outside the hub
 }
 
 static void test_hub_opener_one_player_has_no_hub(void)
@@ -513,13 +486,11 @@ int main(void)
     RUN_TEST(test_hit_two_players);
     RUN_TEST(test_hit_one_player_menu_button);
     RUN_TEST(test_hit_three_players_empty_seat_is_not_a_target);
-    RUN_TEST(test_hub_opener_4p_far_third_is_the_far_side);
-    RUN_TEST(test_hub_opener_4p_middle_and_near_side_are_near);
+    RUN_TEST(test_hub_opener_4p_always_faces_the_near_seats);
     RUN_TEST(test_hub_opener_outside_the_hub_is_the_panel_under_the_point);
-    RUN_TEST(test_hub_opener_on_the_seams_inside_the_hub_follows_the_rule);
+    RUN_TEST(test_hub_opener_on_the_seams_inside_the_hub_is_near);
     RUN_TEST(test_hub_opener_two_players);
-    RUN_TEST(test_hub_opener_three_players_empty_far_right_uses_the_nearest_panel);
-    RUN_TEST(test_hub_opener_empty_seat_fallback_measures_distance_on_every_side);
+    RUN_TEST(test_hub_opener_three_players);
     RUN_TEST(test_hub_opener_one_player_has_no_hub);
     RUN_TEST(test_to_local_upright_panel);
     RUN_TEST(test_to_local_rotated_panel);

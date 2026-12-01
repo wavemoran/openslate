@@ -95,56 +95,18 @@ int slate_layout_hit(const slate_layout_t *layout, int16_t x, int16_t y)
     return panel_at(layout, x, y);    // seams and the empty seat belong to no panel
 }
 
-// Squared distance from a point to the nearest pixel of a panel.
-static int32_t distance_sq(const slate_panel_t *p, int16_t x, int16_t y)
-{
-    int32_t dx = 0, dy = 0;
-    if (x < p->x) {
-        dx = p->x - x;
-    } else if (x > p->x + p->w - 1) {
-        dx = x - (p->x + p->w - 1);
-    }
-    if (y < p->y) {
-        dy = p->y - y;
-    } else if (y > p->y + p->h - 1) {
-        dy = y - (p->y + p->h - 1);
-    }
-    return dx * dx + dy * dy;
-}
-
-static int nearest_panel(const slate_layout_t *layout, int16_t x, int16_t y)
-{
-    int best = 0;
-    int32_t best_d = distance_sq(&layout->panel[0], x, y);
-    for (uint8_t i = 1; i < layout->player_count; i++) {
-        const int32_t d = distance_sq(&layout->panel[i], x, y);
-        if (d < best_d) {   // strict: ties keep the lower index
-            best = i;
-            best_d = d;
-        }
-    }
-    return best;
-}
-
 int slate_layout_hub_opener(const slate_layout_t *layout, int16_t x, int16_t y)
 {
     if (!layout->hub_valid || !in_rect(&layout->hub, x, y)) {
         return panel_at(layout, x, y);
     }
-    // Far side = top (smaller y): only the hub's top third. Near seats are the
-    // panels in the bottom half; seats are picked by x within a side.
-    const bool far_side = y < layout->hub.y + layout->hub.h / 3;
-    const bool right = x >= layout->hub.x + layout->hub.w / 2;
-    int seat = -1;
-    for (uint8_t i = 0; i < layout->player_count; i++) {
-        const slate_panel_t *p = &layout->panel[i];
-        const bool p_far = p->rotation == 180;
-        const bool p_right = layout->player_count > 2 && p->x > 0;
-        if (p_far == far_side && (layout->player_count == 2 || p_right == right)) {
-            seat = i;
-        }
+    // A hub hold always opens for a near seat (owner decision 2026-11-30: touch
+    // scatters about 10 px, too much to tell the hub's halves apart). P1 is near
+    // (left in 3P / 4P); P2 is near-right in 3P / 4P.
+    if (layout->player_count > 2 && x >= layout->hub.x + layout->hub.w / 2) {
+        return 1;
     }
-    return seat >= 0 ? seat : nearest_panel(layout, x, y);
+    return 0;
 }
 
 bool slate_layout_to_local(const slate_layout_t *layout, uint8_t player, int16_t x, int16_t y,
