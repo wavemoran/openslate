@@ -29,6 +29,10 @@ static const char *TAG = "display";
 #define BACKLIGHT_LEDC_CHANNEL  LEDC_CHANNEL_0
 #define BACKLIGHT_DUTY_MAX      1023                 // 10 bit
 #define TOUCH_POLL_MS           16                   // about 60 Hz while active
+// The AXS15231B drops a held finger for a read or two now and then (seen on the
+// first board, often while a full frame is going out). Only this many empty
+// reads in a row count as a lift (3 x 16 ms, still far quicker than a re-tap).
+#define TOUCH_RELEASE_READS     3
 #define TOUCH_I2C_TIMEOUT_MS    20
 #define STRIP_BUFFERS           2
 #define STRIP_BYTES             (BOARD_LCD_H_RES * BOARD_LCD_STRIP_ROWS * (int)sizeof(uint16_t))
@@ -297,6 +301,12 @@ static void touch_read_cb(lv_indev_t *indev, lv_indev_data_t *data)
             last.y = y;
             pressed = true;
         }
+    }
+    static int empty_reads = TOUCH_RELEASE_READS;
+    if (pressed) {
+        empty_reads = 0;
+    } else if (empty_reads < TOUCH_RELEASE_READS && ++empty_reads < TOUCH_RELEASE_READS) {
+        pressed = true;   // a dropout, not a lift: keep the finger where it was
     }
     data->point = last;   // native portrait coordinates; LVGL rotates them
     data->state = pressed ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
