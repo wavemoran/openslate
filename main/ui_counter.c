@@ -1,5 +1,5 @@
 // The board: one panel per player drawn in that player's own frame, counting
-// by touch (taps, holds, drags), the tap flash and the running change.
+// by touch (a tap is +/-1, a hold is +/-5 once), the tap flash and the running change.
 //
 // Panels facing the far side are drawn at 180 degrees. Nothing is rotated as a
 // group: every element is its own small object, placed at the screen position
@@ -21,7 +21,7 @@
 #define CHANGE_FADE_MS   300
 #define FLASH_MS         120
 #define FLASH_PEAK       64     // out of 255: how far the half is tinted toward the text color
-#define POLL_MS          20     // gesture poll: long press, repeat
+#define POLL_MS          20     // gesture poll: the long press
 #define NAME_HIT_EXT     11     // the name's touch target grows to 44 px tall
 #define HINT_NAME_TEXT   "Hold to edit"
 
@@ -318,13 +318,11 @@ static void start_flash(seat_t *seat, bool plus)
 
 // ---- Counting ----
 
-static void apply(uint8_t index, int16_t delta, bool flash)
+static void apply(uint8_t index, int16_t delta)
 {
     seat_t *seat = &s_seat[index];
     const int16_t applied = counter_adjust(index, delta, lv_tick_get());
-    if (flash) {
-        start_flash(seat, delta > 0);
-    }
+    start_flash(seat, delta > 0);
     if (applied != 0) {
         show_damage(seat, index);
         show_change(seat, applied);
@@ -333,14 +331,13 @@ static void apply(uint8_t index, int16_t delta, bool flash)
 
 static void handle(uint8_t index, const slate_gesture_event_t *ev)
 {
-    if (ev->type == SLATE_GESTURE_NONE || ev->type == SLATE_GESTURE_SWIPE) {
+    if (ev->type == SLATE_GESTURE_NONE) {
         return;
     }
     const slate_placement_t *pl = &s_seat[index].pl;
-    const int16_t delta = slate_counting_delta(counter_counting_mode(), counter_settings()->repeat_step,
-                                               ev, pl->frame_w, pl->frame_h);
+    const int16_t delta = slate_counting_delta(counter_counting_mode(), ev, pl->frame_w, pl->frame_h);
     if (delta != 0) {
-        apply(index, delta, ev->type != SLATE_GESTURE_DRAG_STEP);
+        apply(index, delta);
     }
 }
 

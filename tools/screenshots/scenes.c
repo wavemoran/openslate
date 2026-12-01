@@ -203,6 +203,64 @@ static bool scene_counter_2p_defaults(void)
     return render_save("counter-2p-defaults") && !s_failed;
 }
 
+// Counting by hold and by moved presses on the near seat of the 2P board (bottom,
+// upright; plus half to the right of x = 240). A hold is one +/-5, nothing more
+// while the finger stays down; a drag counts as a tap at its start half.
+static bool scene_counter_hold(void)
+{
+    game_begin(2);
+    counter_adjust(SEAT_NEAR_2P, 12, render_now());
+    ui_up();
+    render_advance(500);
+    const uint8_t *damage = &counter_game()->damage[SEAT_NEAR_2P];
+
+    touch_down(300, 380);          // hold on the plus half
+    render_advance(300);
+    check(*damage == 12, "no change before the hold time");
+    render_advance(300);           // 600 ms down
+    check(*damage == 17, "hold: +5");
+    render_advance(300);
+    bool ok = render_save("counter-hold");   // finger still down: the number reads 17, the change +5
+    render_advance(3000);          // still down: no repeat
+    check(*damage == 17, "no repeat while held");
+    touch_up();
+    render_advance(200);
+    check(*damage == 17, "release after a hold changes nothing");
+
+    touch_down(100, 380);          // hold on the minus half
+    render_advance(600);
+    touch_up();
+    render_advance(200);
+    check(*damage == 12, "hold: -5");
+
+    touch_down(300, 380);          // a short press that wanders onto the minus half: +1 at its start
+    render_advance(40);
+    touch_move(120, 330);
+    render_advance(40);
+    touch_move(100, 300);
+    render_advance(40);
+    touch_up();
+    render_advance(200);
+    check(*damage == 13, "moved short press: +1 at the start half");
+
+    touch_down(100, 380);          // a hold that drifts across: -5 at its start half
+    render_advance(100);
+    touch_move(300, 330);
+    render_advance(500);
+    touch_up();
+    render_advance(200);
+    check(*damage == 8, "moved hold: -5 at the start half");
+
+    for (int i = 0; i < 3; i++) {  // clamps at 0
+        touch_down(100, 380);
+        render_advance(600);
+        touch_up();
+        render_advance(200);
+    }
+    check(*damage == 0, "clamped at 0");
+    return ok && !s_failed;
+}
+
 static void four_player_setup(edit_t *edit)
 {
     edit_begin(edit, 4);   // the default players: Rey, Kylo Ren, Osha, Darth Sidious
@@ -638,7 +696,7 @@ static bool scene_timer_edit(void)
     return ok && !s_failed;
 }
 
-// Settings: brightness, auto-off to Off, battery, hold step.
+// Settings: brightness, auto-off to Off, battery.
 static bool scene_settings_edit(void)
 {
     game_begin(4);
@@ -654,8 +712,6 @@ static bool scene_settings_edit(void)
     check(counter_settings()->auto_off_enabled, "auto-off on");
     touch_tap(124, 187, 150);   // battery: Icon
     check(counter_settings()->battery_display == SLATE_BATTERY_DISPLAY_ICON, "battery icon");
-    touch_tap(410, 187, 150);   // hold step 5
-    check(counter_settings()->repeat_step == 5, "hold step 5");
     return render_save("settings-edit") && !s_failed;
 }
 
@@ -971,13 +1027,11 @@ static bool scene_persist_settings(void)
     card_at(UI_CARD_SETTINGS, SEAT_NEAR_4P);
     touch_tap(204, 111, 150);   // brightness +
     touch_tap(124, 187, 150);   // battery: Icon
-    touch_tap(410, 187, 150);   // hold step 5
     check(!host_storage_has("settings"), "not written before the idle delay");
     render_advance(SAVE_SETTLE_MS);
     check(host_storage_has("settings"), "written after the idle delay");
     const slate_settings_t before = *counter_settings();
-    check(before.brightness == 70 && before.battery_display == SLATE_BATTERY_DISPLAY_ICON &&
-              before.repeat_step == 5, "changed");
+    check(before.brightness == 70 && before.battery_display == SLATE_BATTERY_DISPLAY_ICON, "changed");
     power_cycle();
     check(same_settings(counter_settings(), &before), "settings survive");
     check(s_brightness == 70, "brightness applied at start");
@@ -1195,6 +1249,7 @@ static const scene_t SCENES[] = {
     { "02-counter-1p", scene_counter_1p },
     { "03-counter-2p", scene_counter_2p },
     { "counter-2p-defaults", scene_counter_2p_defaults },
+    { "counter-hold", scene_counter_hold },
     { "05-counter-4p", scene_counter_4p },
     { "counter-3p", scene_counter_3p },
     { "hub-overtime", scene_hub_overtime },

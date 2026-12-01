@@ -45,7 +45,6 @@ typedef struct {
     bool auto_off_enabled;       // default true
     uint8_t auto_off_minutes;    // one of the auto-off choices; default 10
     uint8_t battery_display;     // slate_battery_display_t; default ICON_PERCENT
-    uint8_t repeat_step;         // damage per hold-repeat: 1 or 5; default 1
     uint8_t timer_minutes;       // MIN..MAX in steps of 5; default 55
     bool timer_enabled;          // show and use the timer; default true
     uint8_t player_count;        // last used, 1..4; default 4
@@ -80,13 +79,13 @@ uint8_t slate_settings_step_timer(uint8_t minutes, int dir);
 uint8_t slate_settings_step_brightness(uint8_t percent, int dir);
 
 // Saved form (versioned, CRC-protected, magic "OSST"):
-//   version 1: header (5), then 8 global bytes: brightness, auto_off_enabled,
-//              auto_off_minutes, battery_display, repeat_step, timer_minutes,
+//   version 1: header (5), then 7 global bytes: brightness, auto_off_enabled,
+//              auto_off_minutes, battery_display, timer_minutes,
 //              timer_enabled, player_count; then for each preset: counting_mode
 //              and 4 profiles of name (16 bytes, NUL padded), 3 icon bytes,
 //              background R, G, B, text R, G, B (25 bytes each); crc32.
 // Returns bytes written, or 0 if cap is too small.
-#define SLATE_SETTINGS_ENCODED_MAX 424
+#define SLATE_SETTINGS_ENCODED_MAX 420
 size_t slate_settings_encode(const slate_settings_t *settings, uint8_t *buf, size_t cap);
 // *settings is untouched on error (caller falls back to defaults).
 slate_state_result_t slate_settings_decode(const uint8_t *buf, size_t len, slate_settings_t *settings);

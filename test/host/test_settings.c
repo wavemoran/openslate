@@ -15,7 +15,6 @@ static void test_defaults_are_valid(void)
     TEST_ASSERT_TRUE(s.auto_off_enabled);
     TEST_ASSERT_EQUAL_UINT8(10, s.auto_off_minutes);
     TEST_ASSERT_EQUAL_UINT8(SLATE_BATTERY_DISPLAY_ICON_PERCENT, s.battery_display);
-    TEST_ASSERT_EQUAL_UINT8(1, s.repeat_step);
     TEST_ASSERT_EQUAL_UINT8(55, s.timer_minutes);
     TEST_ASSERT_TRUE(s.timer_enabled);
     TEST_ASSERT_EQUAL_UINT8(4, s.player_count);
@@ -89,10 +88,6 @@ static void test_validity_checks(void)
     TEST_ASSERT_FALSE(slate_settings_is_valid(&bad));
     bad = s; bad.player_count = 1;
     TEST_ASSERT_TRUE(slate_settings_is_valid(&bad));
-    bad = s; bad.repeat_step = 2;
-    TEST_ASSERT_FALSE(slate_settings_is_valid(&bad));
-    bad = s; bad.repeat_step = 5;
-    TEST_ASSERT_TRUE(slate_settings_is_valid(&bad));
     bad = s; bad.presets[0].counting_mode = SLATE_COUNT_MODE_COUNT;
     TEST_ASSERT_FALSE(slate_settings_is_valid(&bad));
     bad = s; strcpy(bad.presets[3].players[3].name, " x");
@@ -136,7 +131,6 @@ static void customize(void)
     s.auto_off_enabled = false;
     s.auto_off_minutes = 30;
     s.battery_display = SLATE_BATTERY_DISPLAY_OFF;
-    s.repeat_step = 5;
     s.timer_minutes = 90;
     s.timer_enabled = false;
     s.player_count = 3;
@@ -156,7 +150,7 @@ static void test_encode_decode_round_trip(void)
     TEST_ASSERT_TRUE(slate_settings_is_valid(&s));
     uint8_t buf[SLATE_SETTINGS_ENCODED_MAX];
     size_t n = slate_settings_encode(&s, buf, sizeof(buf));
-    TEST_ASSERT_EQUAL(421, n);
+    TEST_ASSERT_EQUAL(420, n);
     TEST_ASSERT_EQUAL_MEMORY("OSST", buf, 4);
     slate_settings_t out;
     TEST_ASSERT_EQUAL(SLATE_STATE_OK, slate_settings_decode(buf, n, &out));
@@ -165,13 +159,12 @@ static void test_encode_decode_round_trip(void)
     TEST_ASSERT_EQUAL_UINT8(100, buf[5]);
     TEST_ASSERT_EQUAL_UINT8(0, buf[6]);
     TEST_ASSERT_EQUAL_UINT8(30, buf[7]);
-    TEST_ASSERT_EQUAL_UINT8(5, buf[9]);
-    TEST_ASSERT_EQUAL_UINT8(90, buf[10]);
-    TEST_ASSERT_EQUAL_UINT8(3, buf[12]);
-    TEST_ASSERT_EQUAL_UINT8(SLATE_COUNT_LEFT_RIGHT, buf[13]);
-    TEST_ASSERT_EQUAL_UINT8(SLATE_ICON_VIGILANCE, buf[14 + 16]);      // P1 first icon
-    TEST_ASSERT_EQUAL_HEX8(0x3B, buf[14 + 19]);                     // P1 bg R
-    TEST_ASSERT_EQUAL_HEX8(0xFF, buf[14 + 22]);                     // P1 text R
+    TEST_ASSERT_EQUAL_UINT8(90, buf[9]);                            // timer (no hold step byte)
+    TEST_ASSERT_EQUAL_UINT8(3, buf[11]);
+    TEST_ASSERT_EQUAL_UINT8(SLATE_COUNT_LEFT_RIGHT, buf[12]);
+    TEST_ASSERT_EQUAL_UINT8(SLATE_ICON_VIGILANCE, buf[13 + 16]);      // P1 first icon
+    TEST_ASSERT_EQUAL_HEX8(0x3B, buf[13 + 19]);                     // P1 bg R
+    TEST_ASSERT_EQUAL_HEX8(0xFF, buf[13 + 22]);                     // P1 text R
 }
 
 static void test_defaults_round_trip(void)
@@ -187,7 +180,7 @@ static void test_defaults_round_trip(void)
 static void test_encode_rejects_small_buffer(void)
 {
     uint8_t buf[SLATE_SETTINGS_ENCODED_MAX];
-    TEST_ASSERT_EQUAL(0, slate_settings_encode(&s, buf, 420));
+    TEST_ASSERT_EQUAL(0, slate_settings_encode(&s, buf, 419));
 }
 
 static slate_state_result_t decode(const uint8_t *buf, size_t len)
@@ -222,6 +215,14 @@ static void test_decode_rejects_truncated_input_at_every_length(void)
     memcpy(big, buf, n);
     big[n] = 0;
     TEST_ASSERT_EQUAL(SLATE_STATE_ERR_SIZE, decode(big, n + 1));
+}
+
+static void test_decode_rejects_the_old_size_with_a_hold_step_byte(void)
+{
+    uint8_t buf[SLATE_SETTINGS_ENCODED_MAX + 1];
+    size_t n = slate_settings_encode(&s, buf, sizeof(buf));
+    TEST_ASSERT_EQUAL(420, n);
+    TEST_ASSERT_EQUAL(SLATE_STATE_ERR_SIZE, decode(buf, n + 1));   // 421 bytes: the layout with repeat_step
 }
 
 static void test_decode_rejects_bad_magic_and_wrong_versions(void)
@@ -272,15 +273,14 @@ static void test_decode_rejects_invalid_fields_with_a_valid_crc(void)
     expect_invalid_with_byte(6, 2);     // auto_off_enabled
     expect_invalid_with_byte(7, 7);     // auto_off_minutes
     expect_invalid_with_byte(8, 3);     // battery_display
-    expect_invalid_with_byte(9, 3);     // repeat_step
-    expect_invalid_with_byte(10, 4);    // timer_minutes
-    expect_invalid_with_byte(11, 2);    // timer_enabled
-    expect_invalid_with_byte(12, 0);    // player_count
-    expect_invalid_with_byte(13, 2);                // counting mode of preset 0
-    expect_invalid_with_byte(14, ' ');              // leading space in a name
-    expect_invalid_with_byte(14 + 16, 6);           // icon out of range
-    expect_invalid_with_byte(14 + 16, SLATE_ICON_NONE);   // first pick empty but the second is set
-    expect_invalid_with_byte(14 + 25 * 2 + 3, '\n');      // control char in a name
+    expect_invalid_with_byte(9, 4);     // timer_minutes
+    expect_invalid_with_byte(10, 2);    // timer_enabled
+    expect_invalid_with_byte(11, 0);    // player_count
+    expect_invalid_with_byte(12, 2);                // counting mode of preset 0
+    expect_invalid_with_byte(13, ' ');              // leading space in a name
+    expect_invalid_with_byte(13 + 16, 6);           // icon out of range
+    expect_invalid_with_byte(13 + 16, SLATE_ICON_NONE);   // first pick empty but the second is set
+    expect_invalid_with_byte(13 + 25 * 2 + 3, '\n');      // control char in a name
 }
 
 static void test_decode_rejects_repeated_icons(void)
@@ -326,6 +326,7 @@ int main(void)
     RUN_TEST(test_defaults_round_trip);
     RUN_TEST(test_encode_rejects_small_buffer);
     RUN_TEST(test_decode_rejects_truncated_input_at_every_length);
+    RUN_TEST(test_decode_rejects_the_old_size_with_a_hold_step_byte);
     RUN_TEST(test_decode_rejects_bad_magic_and_wrong_versions);
     RUN_TEST(test_decode_rejects_every_single_bit_flip);
     RUN_TEST(test_decode_rejects_invalid_fields_with_a_valid_crc);

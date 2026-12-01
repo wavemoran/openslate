@@ -13,7 +13,7 @@ hardware-independent game logic, with host unit tests.
 
 - Life, poison and commander damage for 1 to 4 players, with each player's
   numbers rotated to face their seat.
-- Tap, hold-to-repeat and drag counting, in up/down or left/right mode.
+- Tap (±1) and hold (±5, once) counting, in up/down or left/right mode.
 - Per-player name, icon and color, with separate defaults for each player count.
 - History of changes, game timer and battery display.
 

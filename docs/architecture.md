@@ -24,10 +24,10 @@ only `slate_core` for now.
 | `slate_game` | Running game for 1 to 4 players: one damage counter per player, 0 to 99, starting at 0. No life, poison or elimination. Adjust returns the delta actually applied after clamping. |
 | `slate_player` | Player profile: name (16 bytes of printable ASCII), up to 3 aspect icons in pick order (toggle, count and rank helpers for the player card), background and text colors. Display name falls back to the seat default (Rey, Kylo Ren, Osha, Darth Sidious). Default profiles per seat: names, icons and colors (blue, green text, yellow text, red). |
 | `slate_layout` | Fixed layouts in the spec's logical screen coordinates (480 x 320 landscape for 1, 3 and 4 players, 320 x 480 portrait for 2): panel rectangles with rotation 0 or 180, the hub or the 1P menu button, seams, and the empty seat for 3 players (the 4P board with the far-right seat unused). Seats run near-left, near-right, far-left, far-right (2P: near, far). Hit testing, the hub-hold opener (always a near seat, by the side of the hub's center), conversion of a screen point into a player's own frame, and counter placement (icon side, name, running change and damage area) computed from the hub rectangle. |
-| `slate_gesture` | Touch state machine: tap, long press, repeat, drag steps and swipe, with a lost-release timeout. |
-| `slate_counting` | Turns a gesture (in the player's frame) into a damage delta for the left/right (default) or bottom/top counting mode. |
+| `slate_gesture` | Touch state machine with two events, both at the press point: a tap (released before the long-press time) and a single long press. Movement is ignored. A lost-release timeout ends a stuck press. |
+| `slate_counting` | Turns a gesture (in the player's frame) into a damage delta for the left/right (default) or bottom/top counting mode: a tap is ±1, a long press ±5 once, by the half where the finger went down. |
 | `slate_history` | Ring buffer of 200 changes (player, delta, new total, game time), with combining of quick bursts. Versioned, CRC-protected save format. |
-| `slate_settings` | Global settings (brightness, auto-off, battery display, hold step, timer length and on/off, last player count) plus one preset per player count (counting mode and four player profiles). Step helpers and a versioned, CRC-protected save format. |
+| `slate_settings` | Global settings (brightness, auto-off, battery display, timer length and on/off, last player count) plus one preset per player count (counting mode and four player profiles). Step helpers and a versioned, CRC-protected save format. |
 | `slate_state_codec` | Versioned, CRC-protected save format for the running game, plus the shared CRC-32 and result codes. |
 | `slate_timer` | Game timer: countdown, overtime, display text (`MM:SS`, `+MM:SS`), saved form. |
 | `slate_save_policy` | Decides when to write to flash (idle delay, maximum delay). |
@@ -52,7 +52,7 @@ seat empty (black, not a player and not a counting target).
    the point into that player's frame. To find who opened the ring menu, use
    `slate_layout_hub_opener` on the hold's start point.
 3. Each player has a `slate_gesture_t` fed local coordinates, and the app
-   calls `slate_gesture_poll` regularly so holds and repeats fire.
+   calls `slate_gesture_poll` regularly so the long press fires while the finger is still.
 4. `slate_counting_delta` maps the event to a damage delta,
    `slate_game_adjust` applies it (clamped to 0..99), and `slate_history_record`
    logs the applied delta.

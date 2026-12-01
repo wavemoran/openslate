@@ -94,7 +94,7 @@ Placement rules (these came out of review, so follow them):
 Behavior:
 
 - **Damage** starts at 0, + adds and − takes away. It stays between 0 and 99, so it's never more than two digits.
-- **Counting:** tap the + half = +1, the − half = −1. Hold = repeat (±1 or ±5 per step, a setting). Drag or swipe = fast change. A tap flash confirms each tap. Counting mode per player count: left/right halves (default) or bottom/top halves.
+- **Counting:** tap the + half = +1, the − half = −1. **Press and hold** a half (about 450 ms) = one jump of 5, +5 on the + half and −5 on the − half; nothing more happens while the finger stays down (no repeat), and holding again gives another 5. Dragging or swiping changes nothing. Both a tap and a hold count on the half where the finger went down, even if it moved: a short press that drifts or slides is still one tap, and a hold that drifts is still one ±5. A tap flash confirms each tap and each hold. **Owner decision (2026-11-30, after trying the board):** this replaces hold-to-repeat, the Hold step setting and drag counting. Counting mode per player count: left/right halves (default) or bottom/top halves.
 - **Running change:** shows "+3" / "−2" (the net of the current burst of taps) and fades out shortly after the burst ends.
 - **Hold the name** to open that player's card.
 - There is no defeated state yet (base HP isn't tracked).
@@ -137,7 +137,7 @@ Common: padding 12/16, gaps 12, buttons ≥ 44 px tall. Primary button VIOLET wi
 - **11 Player card:** back ("Player N", N the seat number; `11` shows Bix as "Player 4", Bix is now P2) and Done. A name row (current icons + name in the player's text color, "Edit name" opens the keyboard). Six aspect tiles: **pick up to 3**; a numbered VIOLET badge shows the pick order, and the panel shows them in that order. Then a row of 10 color circles (40 px drawn, 44 px targets): default, 4 backgrounds, 4 text colors, and + (custom). The selected one gets a VIOLET ring. Default players (owner decision 2026-11-30, in seat order): **Rey** (blue background; vigilance, heroism), **Kylo Ren** (black with green text; command, villainy), **Osha** (black with yellow text; cunning, heroism), **Darth Sidious** (red background; aggression, villainy) for P1–P4.
 - **12 Timer:** counts down. The big time (64 px, "41:08", "left of 55 min"), length stepper −5 / value / +5 (5–180 min, **default 55**), then Pause/Start (primary), Reset and Timer off. Overtime counts up in OVERTIME.
 - **13 History:** up to 200 changes, newest first. Rows (40 px, LINE bottom border): first aspect icon + name · change ("+3") · new total ("→ 7", MUTED) · game time (13 px, MUTED, right aligned). **Touch-scroll** the list; a thin LINE track with a VIOLET_LINE thumb at the right edge. No filters, no page buttons.
-- **14 Settings:** one card, no scrolling, a 2 × 3 grid. Brightness (−/value/+), Auto-off (−/value/+), Battery (Off / Icon / Icon + %), Hold step (±1 / ±5), 3P end seat (Left end / Right end), About (mark + "OpenSlate v0.1.0").
+- **14 Settings:** one card, no scrolling, a 2 × 3 grid. Brightness (−/value/+), Auto-off (−/value/+), Battery (Off / Icon / Icon + %), About (mark + "OpenSlate v0.1.0"). **Owner decision (2026-11-30):** the design's Hold step (±1 / ±5) cell is gone (a hold is always 5) and so is 3P end seat (see the T layout); the grid keeps its shape and the two freed cells stay empty for later settings. The 14 reference PNG still draws both.
 - **15 Name keyboard:** a header with back, the name field (VIOLET_LINE border, a "3/16" count) and Done. **QWERTY** keys, 44 × 52, on a 20-column half-key grid: `QWERTYUIOP` / `ASDFGHJKL` (offset half a key) / Shift + `ZXCVBNM` + delete / 123 + Space + `- . '`. Max 16 printable ASCII characters. **Portrait (2P) owner decision:** the same QWERTY layout with narrower keys (about 30 × 52 px) to fit 320 px; this is the one place a target may be under 44 px wide.
 - **16 Custom color** (from the player card's +): header with back, live preview chip (player's icon + name + number in the chosen colors) and Use. A **Background | Text** toggle picks what you're editing (each shows its current color dot). Then a 9 × 3 grid of solid swatches: a neutrals column (black, gray `#5A5A6E`, white) plus 8 hues × 3 tints (deep/mid/light), snapped to RGB565. The exact swatch values are in `html/16-custom-color.html`.
 - **17 Hold to power off:** a ring around the mark fills while power is held. "Keep holding to turn off" / "Let go to cancel". It faces the power-button edge.
@@ -148,7 +148,7 @@ Common: padding 12/16, gaps 12, buttons ≥ 44 px tall. Primary button VIOLET wi
 Saved across power cycles:
 
 - **Per player count:** counting mode, and each seat's name, icons (ordered, up to 3) and colors.
-- **Settings:** brightness, auto-off, battery display, hold step, 3P end-seat side.
+- **Settings:** brightness, auto-off, battery display, timer length and on/off.
 - **Timer length:** default 55 min.
 
 Reset keeps everything above and clears damage, history and the timer state.

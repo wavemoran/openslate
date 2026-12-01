@@ -40,8 +40,8 @@ SCENE_MAX = {
     # Atkinson in every glyph (widths too), so text-heavy cards stay well above
     # 2 % although every box, button and baseline is placed to the pixel (the
     # buttons and tiles match the PNGs exactly). Measured: 08 6.93, 09 4.95,
-    # 10 2.86, 12 6.32, 14 9.51. 14 also has the dropped "3P end seat" cell
-    # (about 6 %), which the design PNG still shows. 17 (2.44) and 18 (3.87)
+    # 10 2.86, 12 6.32. 14 is in DEVIATES_DEFAULTS: the design PNG still shows
+    # the dropped "3P end seat" and "Hold step" cells (15.13 now). 17 (2.44) and 18 (3.87)
     # contain the annotation text the firmware does not draw (and the 62 %).
     # 11 (3.06), 13 (4.04) and 15 (2.09) are the same story: every label, name
     # and number is in the fallback font (13 also draws its arrows with a line, the
@@ -60,19 +60,23 @@ SCENE_MAX = {
 
 
 # Scenes that deviate from their reference PNG on purpose. The references
-# (docs/design/screens) predate the owner's 2026-11-30 seat-order decision
-# (SPEC section 3) and the default players: seats now run P1 near-left, P2 near-right, P3 far-left,
-# P4 far-right (2P: P1 bottom, P2 top) with the default names and colors
-# Rey (blue), Kylo Ren (green text), Osha (yellow text), Darth Sidious (red). A scene is
-# listed only if its board shows that order, names and colors and cannot be
-# scripted to match the reference. They are reported as "deviates (seat
-# order, default players)", never fail, and keep their limit only for information. Scenes whose
-# reference can still be met (the 1P and 2P counters are scripted with the
-# design's names and colors; the ring's board is dimmed and passes) are not here.
+# (docs/design/screens) predate the owner's decisions of 2026-11-30:
+#  - the seat order (SPEC section 3) and the default players: seats now run P1
+#    near-left, P2 near-right, P3 far-left, P4 far-right (2P: P1 bottom, P2 top)
+#    with the default names and colors Rey (blue), Kylo Ren (green text), Osha
+#    (yellow text), Darth Sidious (red);
+#  - counting: a hold is a single +/-5, so the Settings card no longer has the
+#    "Hold step" cell the 14 reference still draws.
+# A scene is listed only if it shows one of these and cannot be scripted to match
+# the reference. They are reported as "deviates (owner decision)", never fail,
+# and keep their limit only for information. Scenes whose reference can still be
+# met (the 1P and 2P counters are scripted with the design's names and colors;
+# the ring's board is dimmed and passes) are not here.
 # Remove an entry when its reference PNG is re-rendered.
 DEVIATES_DEFAULTS = {
     "05-counter-4p",
     "13-history-card",
+    "14-settings-card",
 }
 
 
@@ -124,7 +128,7 @@ def main():
         img.save(os.path.join(diff_dir, name + ".png"))
         limit = SCENE_MAX.get(name, args.max)
         if name in DEVIATES_DEFAULTS:
-            print("%-24s %6.2f %% differ  deviates (seat order, default players)" % (name, pct))
+            print("%-24s %6.2f %% differ  deviates (owner decision)" % (name, pct))
             continue
         over = pct > limit
         failed |= over

@@ -9,7 +9,7 @@ static const uint8_t MAGIC[4] = { 'O', 'S', 'S', 'T' };
 #define SETTINGS_VERSION 2
 #define HEADER_SIZE      5   // magic + version
 #define CRC_SIZE         4
-#define GLOBAL_BYTES     8
+#define GLOBAL_BYTES     7
 #define PROFILE_BYTES    (SLATE_NAME_MAX + SLATE_ICON_PICKS + 6)  // name + icons + 2 RGB colors
 #define ICONS_OFFSET     SLATE_NAME_MAX
 #define BG_OFFSET        (ICONS_OFFSET + SLATE_ICON_PICKS)
@@ -55,7 +55,6 @@ void slate_settings_defaults(slate_settings_t *settings)
     settings->auto_off_enabled = true;
     settings->auto_off_minutes = SLATE_AUTO_OFF_DEFAULT_MINUTES;
     settings->battery_display = SLATE_BATTERY_DISPLAY_ICON_PERCENT;
-    settings->repeat_step = SLATE_REPEAT_STEP_DEFAULT;
     settings->timer_minutes = SLATE_TIMER_DEFAULT_MINUTES;
     settings->timer_enabled = true;
     settings->player_count = SLATE_MAX_PLAYERS;
@@ -89,9 +88,7 @@ bool slate_settings_is_valid(const slate_settings_t *settings)
         && settings->brightness >= SLATE_BRIGHTNESS_MIN
         && settings->brightness <= SLATE_BRIGHTNESS_MAX
         && settings->brightness % SLATE_BRIGHTNESS_STEP == 0
-        && settings->player_count >= 1 && settings->player_count <= SLATE_MAX_PLAYERS
-        && (settings->repeat_step == SLATE_REPEAT_STEP_DEFAULT ||
-            settings->repeat_step == SLATE_REPEAT_STEP_FAST);
+        && settings->player_count >= 1 && settings->player_count <= SLATE_MAX_PLAYERS;
 }
 
 slate_preset_t *slate_settings_preset(slate_settings_t *settings, uint8_t player_count)
@@ -188,7 +185,6 @@ size_t slate_settings_encode(const slate_settings_t *settings, uint8_t *buf, siz
     *p++ = settings->auto_off_enabled ? 1 : 0;
     *p++ = settings->auto_off_minutes;
     *p++ = settings->battery_display;
-    *p++ = settings->repeat_step;
     *p++ = settings->timer_minutes;
     *p++ = settings->timer_enabled ? 1 : 0;
     *p++ = settings->player_count;
@@ -251,17 +247,16 @@ slate_state_result_t slate_settings_decode(const uint8_t *buf, size_t len, slate
     slate_settings_t decoded;
     slate_settings_defaults(&decoded);
     const uint8_t *p = buf + HEADER_SIZE;
-    if (p[1] > 1 || p[6] > 1) {
+    if (p[1] > 1 || p[5] > 1) {
         return SLATE_STATE_ERR_INVALID;
     }
     decoded.brightness = p[0];
     decoded.auto_off_enabled = p[1] == 1;
     decoded.auto_off_minutes = p[2];
     decoded.battery_display = p[3];
-    decoded.repeat_step = p[4];
-    decoded.timer_minutes = p[5];
-    decoded.timer_enabled = p[6] == 1;
-    decoded.player_count = p[7];
+    decoded.timer_minutes = p[4];
+    decoded.timer_enabled = p[5] == 1;
+    decoded.player_count = p[6];
     p += GLOBAL_BYTES;
     for (int i = 0; i < SLATE_MAX_PLAYERS; i++) {
         slate_preset_t *preset = &decoded.presets[i];
