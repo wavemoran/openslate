@@ -72,13 +72,14 @@ static void expander_init(void)
     ESP_ERROR_CHECK(esp_io_expander_new_i2c_tca9554(s_i2c, BOARD_I2C_ADDR_TCA9554, &s_expander));
     const uint32_t outputs = EXIO(BOARD_EXIO_CAM_PWDN) | EXIO(BOARD_EXIO_LCD_RST) |
                              EXIO(BOARD_EXIO_SD_CS) | EXIO(BOARD_EXIO_PA_CTRL);
-    // Levels first, then the direction, so no pin glitches while it becomes an output.
+    // The driver refuses levels on input pins, so the direction comes first. The
+    // TCA9554 powers up with its output latch high, so for a moment every output
+    // is high; only the amplifier enable minds, and it is cleared straight away.
+    ESP_ERROR_CHECK(esp_io_expander_set_dir(s_expander, outputs, IO_EXPANDER_OUTPUT));
     ESP_ERROR_CHECK(esp_io_expander_set_level(s_expander,
-                    EXIO(BOARD_EXIO_CAM_PWDN) | EXIO(BOARD_EXIO_SD_CS) | EXIO(BOARD_EXIO_PA_CTRL), 0));
+                    EXIO(BOARD_EXIO_PA_CTRL) | EXIO(BOARD_EXIO_LCD_RST), 0));
     ESP_ERROR_CHECK(esp_io_expander_set_level(s_expander,
                     EXIO(BOARD_EXIO_CAM_PWDN) | EXIO(BOARD_EXIO_SD_CS), 1));
-    ESP_ERROR_CHECK(esp_io_expander_set_level(s_expander, EXIO(BOARD_EXIO_LCD_RST), 0));
-    ESP_ERROR_CHECK(esp_io_expander_set_dir(s_expander, outputs, IO_EXPANDER_OUTPUT));
     ESP_ERROR_CHECK(esp_io_expander_set_dir(s_expander,
                     EXIO(BOARD_EXIO_TP_INT) | EXIO(BOARD_EXIO_RTC_INT) | EXIO(BOARD_EXIO_AXP_IRQ) |
                     EXIO(BOARD_EXIO_POWER_KEY), IO_EXPANDER_INPUT));
