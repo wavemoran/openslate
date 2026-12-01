@@ -20,7 +20,7 @@ schematic and the BSP in Waveshare's
 | PMIC | **AXP2101**: charger, fuel gauge (battery voltage and percent), power key, rails |
 | IO expander | **TCA9554** at address `0x20` (A0..A2 low) |
 | Other | QMI8658 IMU, PCF85063 RTC, ES8311 audio codec with speaker socket and microphone, microSD (1-bit SDMMC), DVP camera connector |
-| USB | USB-C on the ESP32-S3's native USB (USB-Serial-JTAG), so the browser installer approach from OpenPuck applies (*unverified*: check that it enumerates as a USB-Serial-JTAG device) |
+| USB | USB-C on the ESP32-S3's native USB (USB-Serial-JTAG), so the browser installer approach from OpenPuck applies (verified: it enumerates as USB-Serial-JTAG) |
 | Battery | MX1.25 2-pin socket (BAT) on the back, charged by the AXP2101. The build uses a 603450 1200 mAh LiPo. Check polarity before plugging in; see the BOM. |
 
 ## Pin map
@@ -68,10 +68,10 @@ schematic and the BSP in Waveshare's
 - **Battery data comes from the AXP2101** (voltage and fuel gauge over I2C),
   not from an ADC divider. `slate_battery`'s divider and curve placeholders
   can be replaced by the PMIC's readings, with smoothing kept.
-- **Display rotation:** the panel is portrait (320×480). The firmware draws in
-  native portrait coordinates and rotates per panel (`slate_layout`), so no
-  global rotation (and its cost on a QSPI panel) is needed even for landscape
-  seating.
+- **Display rotation:** the panel is portrait (320×480) and the AXS15231B has
+  no usable hardware rotation. LVGL draws in the layout's logical orientation
+  (`lv_display_set_rotation`) into one full frame in PSRAM, and the flush
+  rotates it in software while packing DMA strips (`main/display.c`).
 - **Multi-touch is unverified.** Waveshare's driver reports one point. If the
   AXS15231B only reports one touch, two players tapping at the same moment
   will interfere. Test this early: it decides whether simultaneous counting in
@@ -90,5 +90,39 @@ side buttons on one long edge and the USB-C opening on a short end. In play:
 | 1, 3, 4 | Landscape, long side toward the player(s) | Along the long edges |
 | 2 | Portrait | One at each short end |
 
-Which long edge counts as "near" in 1P is decided once the board is in hand
-(*unverified*).
+With the USB-C opening on the player's left, the side buttons (PWR leftmost,
+then BOOT and RST) are on the near long edge. `BOARD_LANDSCAPE_ROTATION`
+(`LV_DISPLAY_ROTATION_90`) is upright for the near edge, and the power-off
+screen faces the same way (`BOARD_POWER_EDGE_ROTATION`). Verified on the first
+board.
+
+## Measured on the first board (2026-11-30)
+
+- **Chip:** ESP32-S3 (QFN56) rev v0.2, 16 MB flash, 8 MB octal PSRAM, matching
+  the build. The stock Waveshare firmware is backed up outside the repo.
+- **Expander:** the esp_io_expander driver refuses levels on input pins, so
+  the directions are set first. The TCA9554's latch powers up high, so every
+  output is briefly high before it is set.
+- **Frame time:** a full 320×480 frame takes 18.6–19.9 ms to send (QSPI,
+  20-row internal-DMA strips, packing overlapped). Drawing must stay
+  incremental: LVGL's FULL render mode redrew the whole screen for any change,
+  about 90 ms a frame with the turned panels, and starved the touch reads.
+  DIRECT mode draws only what changed into the same full frame, and that
+  frame is sent once the last area is drawn.
+- **Touch axes:** correct as configured (native portrait points, rotated by
+  LVGL).
+- **Touch reads (AXS15231B vendor read, polled every 16 ms):**
+  - A real lift always arrives as an explicit lift event (`buf[2] >> 6 == 1`),
+    followed by reads with a point count over 2.
+  - A held finger now and then gives a garbled read (point count over 2),
+    often while a frame is going out. It is never a lift event, so it must
+    not release the press. The firmware waits for 3 garbled reads in a row.
+  - The point right after a garbled read can jump 15 px or more and come
+    back, so that one point is not used.
+  - With all three rules, 15 quick taps count 15.
+- **Touch scatter:** holds aimed at the hub's center from the near side landed
+  from its top edge to its middle (about ±10 px), so a hub hold can't tell the
+  near and far sides apart. It always faces the near seats.
+- **Still to check:** multi-touch, the PWR key through the AXP2101 (short press
+  and hold), battery level and charging, charging while off, light sleep and
+  current draw.
