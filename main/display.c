@@ -218,8 +218,9 @@ static void panel_init(void)
 // THE flush strategy (SPEC section 1, docs/hardware.md). The AXS15231B on QSPI
 // has no usable row-address command: every frame has to start at row 0 and run
 // on in order (the driver sends RAMWR for the first strip, RAMWRC after). So
-// LVGL renders into one full-frame buffer in PSRAM (LV_DISPLAY_RENDER_MODE_FULL,
-// which only redraws what changed), and every flush sends the WHOLE frame,
+// LVGL renders into one full-frame buffer in PSRAM (LV_DISPLAY_RENDER_MODE_DIRECT:
+// only the changed areas are redrawn, in place), and once the last area of a
+// refresh is drawn the flush sends the WHOLE frame,
 // packed (software rotation, byte swap) into internal-DMA strips, two strips in
 // flight: pack one while the previous is on the wire.
 //
@@ -259,7 +260,11 @@ static void flush_frame(lv_display_t *disp, const uint16_t *frame)
 
 static void flush_cb(lv_display_t *disp, const lv_area_t *area, uint8_t *px_map)
 {
-    (void)area;   // always the whole frame in FULL render mode
+    (void)area;   // DIRECT mode: the buffer is always the whole frame
+    if (!lv_display_flush_is_last(disp)) {
+        lv_display_flush_ready(disp);   // more areas of this refresh to draw first
+        return;
+    }
     flush_frame(disp, (const uint16_t *)px_map);
     lv_display_flush_ready(disp);
 }
@@ -361,7 +366,9 @@ lv_indev_t *display_init(void)
     // into internal strips), so the cache needs no special care.
     void *frame = heap_caps_aligned_alloc(64, FRAME_BYTES, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     assert(frame);
-    lv_display_set_buffers(s_disp, frame, NULL, FRAME_BYTES, LV_DISPLAY_RENDER_MODE_FULL);
+    // Not FULL: that mode redraws the whole screen for any change (about 90 ms
+    // with the turned panels, measured on the first board), which starved touch.
+    lv_display_set_buffers(s_disp, frame, NULL, FRAME_BYTES, LV_DISPLAY_RENDER_MODE_DIRECT);
     lv_display_set_flush_cb(s_disp, flush_cb);
     lv_indev_t *touch = touch_init(s_disp);
     lvgl_port_unlock();
