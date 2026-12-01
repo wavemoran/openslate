@@ -18,8 +18,8 @@
 //      one that finishes calls ui_card_pop (or ui_card_close_all).
 //
 // Facing: near seats use BOARD_LANDSCAPE_ROTATION, far seats the opposite
-// landscape rotation; on the 2P board the near seat (P2) uses portrait 0 and
-// the far seat (P1) portrait 180. 1P is near. Nothing is ever drawn at 90
+// landscape rotation; on the 2P board the near seat (P1, bottom) uses portrait 0
+// and the far seat (P2, top) portrait 180. 1P is near. Nothing is ever drawn at 90
 // degrees to a player.
 //
 // Call everything on the LVGL task, or while holding the LVGL lock.

@@ -26,7 +26,7 @@ static void test_crc32_matches_standard_check_value(void)
 static void test_encoded_layout(void)
 {
     TEST_ASSERT_EQUAL_MEMORY("OSCK", buf, 4);
-    TEST_ASSERT_EQUAL_UINT8(1, buf[4]);
+    TEST_ASSERT_EQUAL_UINT8(2, buf[4]);
     TEST_ASSERT_EQUAL_UINT8(4, buf[5]);
     TEST_ASSERT_EQUAL_UINT8(3, buf[6]);
     TEST_ASSERT_EQUAL_UINT8(0, buf[7]);
@@ -90,6 +90,12 @@ static void test_rejects_unknown_version(void)
     expect_rejected(buf, sizeof(buf), SLATE_STATE_ERR_VERSION);
 }
 
+static void test_rejects_version_1_blobs(void)
+{
+    buf[4] = 1;   // saved before the 2026-11-30 seat order and default names
+    expect_rejected(buf, sizeof(buf), SLATE_STATE_ERR_VERSION);
+}
+
 static void test_rejects_every_single_bit_flip_after_the_version(void)
 {
     for (size_t i = 5; i < SLATE_STATE_SIZE; i++) {
@@ -138,6 +144,7 @@ int main(void)
     RUN_TEST(test_rejects_wrong_size);
     RUN_TEST(test_rejects_bad_magic);
     RUN_TEST(test_rejects_unknown_version);
+    RUN_TEST(test_rejects_version_1_blobs);
     RUN_TEST(test_rejects_every_single_bit_flip_after_the_version);
     RUN_TEST(test_rejects_truncation_at_every_length);
     RUN_TEST(test_rejects_valid_crc_with_invalid_contents);

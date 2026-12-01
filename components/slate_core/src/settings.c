@@ -6,7 +6,7 @@
 #include "le.h"
 
 static const uint8_t MAGIC[4] = { 'O', 'S', 'S', 'T' };
-#define SETTINGS_VERSION 1
+#define SETTINGS_VERSION 2
 #define HEADER_SIZE      5   // magic + version
 #define CRC_SIZE         4
 #define GLOBAL_BYTES     8

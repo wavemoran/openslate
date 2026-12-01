@@ -10,10 +10,10 @@
 //
 // Players in clockwise order:
 //   1P: 0 full screen (a menu button instead of a hub)
-//   2P: 0 top (180), 1 bottom (0), hub on the seam
-//   3P: the 4P board with the near-left seat empty:
-//       0 far-left (180), 1 far-right (180), 2 near-right (0)
-//   4P: 0 far-left (180), 1 far-right (180), 2 near-right (0), 3 near-left (0)
+//   2P: 0 near/bottom (0), 1 far/top (180), hub on the seam
+//   3P: the 4P board with the far-right seat empty:
+//       0 near-left (0), 1 near-right (0), 2 far-left (180)
+//   4P: 0 near-left (0), 1 near-right (0), 2 far-left (180), 3 far-right (180)
 #pragma once
 
 #include <stdbool.h>
@@ -59,11 +59,15 @@ bool slate_layout_compute(slate_layout_t *layout, uint8_t player_count);
 // seam, the empty seat, or outside the board. Use this for counting taps.
 int slate_layout_hit(const slate_layout_t *layout, int16_t x, int16_t y);
 
-// Like slate_layout_hit, but the hub does not hide the panel under it: use it
-// to decide which player opened the ring menu. A point in the hub that is on a
-// seam or the empty seat picks the nearest panel (ties go to the lower
-// index). Returns -1 outside every panel and the hub.
-int slate_layout_hit_ignoring_hub(const slate_layout_t *layout, int16_t x, int16_t y);
+// Which player opened the ring menu by holding at (x, y). Outside the hub it
+// is the panel under the point (-1 outside every panel and on the menu
+// button; a seam or the empty seat outside the hub gives -1). Inside the hub
+// the near seats are favored: only the hub's far third (y < hub.y + hub.h / 3,
+// the top) counts as the far side; the rest counts as the near side. Left or
+// right follows x (x < hub center is left). If that seat is empty (3P far
+// right) the nearest existing panel by distance is used (ties go to the lower
+// index). In 2P there is one seat per side.
+int slate_layout_hub_opener(const slate_layout_t *layout, int16_t x, int16_t y);
 
 // Convert a screen point to the player's own frame: origin at the top-left as
 // the player sees it, x to their right, y down. *lw and *lh receive the

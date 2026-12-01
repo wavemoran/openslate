@@ -371,11 +371,12 @@ static void hub_progress_stop(void)
     }
 }
 
-// The opener is the player whose panel the press started in (the hub covers the
-// seams, so ask for the nearest panel).
+// The opener is the player the press at the hub's start point favors: only the
+// hub's far third counts as the far side, the rest as the near side, and x picks
+// left or right (slate_layout_hub_opener, SPEC section 6).
 static const slate_panel_t *opener_panel(int *index)
 {
-    *index = slate_layout_hit_ignoring_hub(s_layout, (int16_t)s_hub_press.x, (int16_t)s_hub_press.y);
+    *index = slate_layout_hub_opener(s_layout, (int16_t)s_hub_press.x, (int16_t)s_hub_press.y);
     if (*index < 0) {
         *index = 0;
     }

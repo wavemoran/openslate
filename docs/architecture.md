@@ -22,8 +22,8 @@ only `slate_core` for now.
 | Module | What it does |
 | --- | --- |
 | `slate_game` | Running game for 1 to 4 players: one damage counter per player, 0 to 99, starting at 0. No life, poison or elimination. Adjust returns the delta actually applied after clamping. |
-| `slate_player` | Player profile: name (12 bytes of printable ASCII), up to 3 aspect icons in pick order (toggle, count and rank helpers for the player card), background and text colors. Display name falls back to the seat default (Dedra, Syril, Cassian, Bix). Default profiles per seat. |
-| `slate_layout` | Fixed layouts in the spec's logical screen coordinates (480 x 320 landscape for 1, 3 and 4 players, 320 x 480 portrait for 2): panel rectangles with rotation 0 or 180, the hub or the 1P menu button, seams, and the empty seat for 3 players (the 4P board with the near-left seat unused). Hit testing, conversion of a screen point into a player's own frame, and counter placement (icon side, name, running change and damage area) computed from the hub rectangle. |
+| `slate_player` | Player profile: name (12 bytes of printable ASCII), up to 3 aspect icons in pick order (toggle, count and rank helpers for the player card), background and text colors. Display name falls back to the seat default (Cassian, Bix, Dedra, Syril). Default profiles per seat: names, icons and colors (red, yellow text, green, blue). |
+| `slate_layout` | Fixed layouts in the spec's logical screen coordinates (480 x 320 landscape for 1, 3 and 4 players, 320 x 480 portrait for 2): panel rectangles with rotation 0 or 180, the hub or the 1P menu button, seams, and the empty seat for 3 players (the 4P board with the far-right seat unused). Seats run near-left, near-right, far-left, far-right (2P: near, far). Hit testing, the hub-hold opener (the hub's far third faces the far seats, everything else the near seats), conversion of a screen point into a player's own frame, and counter placement (icon side, name, running change and damage area) computed from the hub rectangle. |
 | `slate_gesture` | Touch state machine: tap, long press, repeat, drag steps and swipe, with a lost-release timeout. |
 | `slate_counting` | Turns a gesture (in the player's frame) into a damage delta for the left/right (default) or bottom/top counting mode. |
 | `slate_history` | Ring buffer of 200 changes (player, delta, new total, game time), with combining of quick bursts. Versioned, CRC-protected save format. |
@@ -41,7 +41,7 @@ only `slate_core` for now.
 and 4 players and 320 x 480 portrait for 2 players. The UI rotates the whole
 display for landscape boards, so no module here knows about the physical
 orientation. Panels are rotated 0 or 180 degrees only; no panel, card or menu is
-drawn at 90 degrees. Three players use the 4-player board with the near-left
+drawn at 90 degrees. Three players use the 4-player board with the far-right
 seat empty (black, not a player and not a counting target).
 
 ## How the touch pieces fit together
@@ -50,7 +50,7 @@ seat empty (black, not a player and not a counting target).
 2. On a touch, `slate_layout_hit` finds the player (it returns -1 for the hub or
    menu button, the seams and the empty seat); `slate_layout_to_local` converts
    the point into that player's frame. To find who opened the ring menu, use
-   `slate_layout_hit_ignoring_hub` on the hold's start point.
+   `slate_layout_hub_opener` on the hold's start point.
 3. Each player has a `slate_gesture_t` fed local coordinates, and the app
    calls `slate_gesture_poll` regularly so holds and repeats fire.
 4. `slate_counting_delta` maps the event to a damage delta,

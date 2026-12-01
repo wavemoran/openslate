@@ -37,6 +37,18 @@ static bool scene_boot(void)
 
 // ---- Counter helpers ----
 
+// The default seats since the owner's 2026-11-30 decision (SPEC section 3).
+// 4P: near-left, near-right, far-left, far-right. 2P: near (bottom), far (top).
+enum {
+    SEAT_CASSIAN = 0,   // P1: 4P/3P near-left, 2P near
+    SEAT_BIX = 1,       // P2: 4P/3P near-right, 2P far
+    SEAT_DEDRA = 2,     // P3: far-left
+    SEAT_SYRIL = 3,     // P4: far-right (empty in 3P)
+};
+#define SEAT_NEAR_4P  SEAT_BIX     // a near seat for a card opened from the board
+#define SEAT_NEAR_2P  0            // 2P near (bottom, portrait 0)
+#define SEAT_FAR_2P   1            // 2P far (top, portrait 180)
+
 static int s_failed;
 
 static void check(bool ok, const char *what)
@@ -141,6 +153,9 @@ static bool scene_counter_1p(void)
     game_begin(1);
     edit_t edit;
     edit_begin(&edit, 1);
+    // The design's 1P player is Dedra on the default colors (the new default P1 is Cassian, red).
+    set_name(&edit, 0, "Dedra");
+    set_color(&edit, 0, SLATE_PRESET_DEFAULT);
     set_icons(&edit, 0, SLATE_ICON_VILLAINY, SLATE_ICON_COMMAND, SLATE_ICON_NONE);
     edit_commit(&edit);
     counter_adjust(0, 14, render_now());
@@ -155,30 +170,43 @@ static bool scene_counter_1p(void)
 static bool scene_counter_2p(void)
 {
     game_begin(2);
+    // The design's 2P board: Dedra on the default colors at the top, Cassian (red) at the bottom.
+    // The default far seat is Bix (see scene_counter_2p_defaults); Dedra is set here to match the design.
     edit_t edit;
     edit_begin(&edit, 2);
-    set_icons(&edit, 0, SLATE_ICON_VILLAINY, SLATE_ICON_COMMAND, SLATE_ICON_NONE);
-    set_icons(&edit, 1, SLATE_ICON_HEROISM, SLATE_ICON_CUNNING, SLATE_ICON_AGGRESSION);
-    set_color(&edit, 1, SLATE_PRESET_RED_BG);
-    set_name(&edit, 1, "Cassian");
+    set_name(&edit, SEAT_FAR_2P, "Dedra");
+    set_color(&edit, SEAT_FAR_2P, SLATE_PRESET_DEFAULT);
+    set_icons(&edit, SEAT_FAR_2P, SLATE_ICON_VILLAINY, SLATE_ICON_COMMAND, SLATE_ICON_NONE);
     edit_commit(&edit);
-    counter_adjust(0, 9, render_now());
-    counter_adjust(1, 12, render_now());
+    counter_adjust(SEAT_NEAR_2P, 12, render_now());   // Cassian, bottom, upright
+    counter_adjust(SEAT_FAR_2P, 9, render_now());     // top, upside down
     timer_running_at_41_08();
     ui_up();
     jump_to_41_08();
-    taps(260, 380, 2);   // P2 (bottom, upright) plus half: 12 -> 14, change +2
-    check(counter_game()->damage[1] == 14, "2P P2 damage 14");
+    taps(260, 380, 2);   // the near seat (bottom, upright) plus half: 12 -> 14, change +2
+    check(counter_game()->damage[SEAT_NEAR_2P] == 14, "2P near damage 14");
     return render_save("03-counter-2p") && !s_failed;
+}
+
+// The default 2P board: Cassian (red) at the bottom, upright; Bix (yellow text) at the top, turned.
+static bool scene_counter_2p_defaults(void)
+{
+    game_begin(2);
+    counter_adjust(SEAT_NEAR_2P, 12, render_now());
+    counter_adjust(SEAT_FAR_2P, 9, render_now());
+    timer_running_at_41_08();
+    ui_up();
+    jump_to_41_08();
+    return render_save("counter-2p-defaults") && !s_failed;
 }
 
 static void four_player_setup(edit_t *edit)
 {
     edit_begin(edit, 4);
-    set_icons(edit, 0, SLATE_ICON_VILLAINY, SLATE_ICON_COMMAND, SLATE_ICON_NONE);
-    set_icons(edit, 1, SLATE_ICON_VILLAINY, SLATE_ICON_VIGILANCE, SLATE_ICON_NONE);
-    set_icons(edit, 2, SLATE_ICON_HEROISM, SLATE_ICON_CUNNING, SLATE_ICON_AGGRESSION);
-    set_icons(edit, 3, SLATE_ICON_HEROISM, SLATE_ICON_NONE, SLATE_ICON_NONE);
+    set_icons(edit, SEAT_CASSIAN, SLATE_ICON_HEROISM, SLATE_ICON_CUNNING, SLATE_ICON_AGGRESSION);
+    set_icons(edit, SEAT_BIX, SLATE_ICON_HEROISM, SLATE_ICON_NONE, SLATE_ICON_NONE);
+    set_icons(edit, SEAT_DEDRA, SLATE_ICON_COMMAND, SLATE_ICON_VILLAINY, SLATE_ICON_NONE);
+    set_icons(edit, SEAT_SYRIL, SLATE_ICON_VIGILANCE, SLATE_ICON_VILLAINY, SLATE_ICON_NONE);
     edit_commit(edit);
 }
 
@@ -187,37 +215,31 @@ static bool scene_counter_4p(void)
     game_begin(4);
     edit_t edit;
     four_player_setup(&edit);
-    counter_adjust(0, 12, render_now());
-    counter_adjust(1, 4, render_now());
-    counter_adjust(2, 18, render_now());
-    counter_adjust(3, 4, render_now());
+    counter_adjust(SEAT_DEDRA, 12, render_now());
+    counter_adjust(SEAT_SYRIL, 4, render_now());
+    counter_adjust(SEAT_CASSIAN, 18, render_now());
+    counter_adjust(SEAT_BIX, 4, render_now());
     timer_running_at_41_08();
     ui_up();
     jump_to_41_08();
-    taps(290, 100, 3);   // P2 (far right, turned) plus half is the screen's left: 4 -> 7, change +3
-    check(counter_game()->damage[1] == 7, "4P P2 damage 7");
+    taps(290, 100, 3);   // Syril (far right, turned) plus half is the screen's left: 4 -> 7, change +3
+    check(counter_game()->damage[SEAT_SYRIL] == 7, "4P Syril damage 7");
     return render_save("05-counter-4p") && !s_failed;
 }
 
-// Three players: the 4P board with the near-left seat empty.
+// Three players: the 4P board with the far-right seat empty.
 static bool scene_counter_3p(void)
 {
     game_begin(3);
-    edit_t edit;
-    edit_begin(&edit, 3);
-    set_icons(&edit, 0, SLATE_ICON_COMMAND, SLATE_ICON_VILLAINY, SLATE_ICON_NONE);
-    set_icons(&edit, 1, SLATE_ICON_VILLAINY, SLATE_ICON_VIGILANCE, SLATE_ICON_NONE);
-    set_icons(&edit, 2, SLATE_ICON_HEROISM, SLATE_ICON_CUNNING, SLATE_ICON_AGGRESSION);
-    edit_commit(&edit);
-    counter_adjust(0, 21, render_now());
-    counter_adjust(1, 5, render_now());
-    counter_adjust(2, 16, render_now());
+    counter_adjust(SEAT_DEDRA, 21, render_now());
+    counter_adjust(SEAT_BIX, 5, render_now());
+    counter_adjust(SEAT_CASSIAN, 16, render_now());
     timer_running_at_41_08();
     ui_up();
     jump_to_41_08();
-    taps(60, 60, 2);   // P1 (far left, turned) plus half is the screen's right: +2
-    taps(120, 250, 1);  // the empty seat: not a counting target
-    check(counter_game()->damage[0] == 23, "3P P1 damage 23");
+    taps(60, 60, 2);   // Dedra (far left, turned) plus half is the screen's right: +2
+    taps(360, 80, 1);  // the empty far-right seat: not a counting target
+    check(counter_game()->damage[SEAT_DEDRA] == 23, "3P Dedra damage 23");
     return render_save("counter-3p") && !s_failed;
 }
 
@@ -252,7 +274,7 @@ static bool scene_hub_hold(void)
 {
     game_begin(4);
     ui_up();
-    touch_down(240 + 20, 150 + 14);   // the near right half of the hub: P3 opens
+    touch_down(240 + 20, 150 + 14);   // the near right half of the hub: Bix (near-right) opens
     render_advance(250);
     bool ok = render_save("hub-hold");
     touch_up();
@@ -265,7 +287,7 @@ static bool scene_hint_hub(void)
 {
     game_begin(4);
     ui_up();
-    touch_tap(220, 145, 100);    // the far left half of the hub: P1, turned
+    touch_tap(220, 145, 100);    // the far third of the hub, left half: Dedra (far-left), turned
     return render_save("hint-hub") && !s_failed;
 }
 
@@ -273,7 +295,7 @@ static bool scene_hint_name(void)
 {
     game_begin(4);
     ui_up();
-    touch_tap(120, 142, 100);   // P1's name (far left, turned)
+    touch_tap(120, 142, 100);   // Dedra's name (far left, turned)
     return render_save("hint-name") && !s_failed;
 }
 
@@ -296,25 +318,25 @@ static void history_changes(uint8_t player, int count, int16_t each, int *step)
     }
 }
 
-// 4P with 18 history entries: damage 12, 7, 18, 4.
+// 4P with 18 history entries: damage Dedra 12, Syril 7, Cassian 18, Bix 4.
 static void ring_board_4p(void)
 {
     game_begin(4);
     edit_t edit;
     four_player_setup(&edit);
     int step = 0;
-    history_changes(0, 6, 2, &step);
-    history_changes(1, 3, 2, &step);
-    history_changes(1, 1, 1, &step);   // 7 in four changes
-    history_changes(2, 6, 3, &step);
-    history_changes(3, 2, 2, &step);
+    history_changes(SEAT_DEDRA, 6, 2, &step);
+    history_changes(SEAT_SYRIL, 3, 2, &step);
+    history_changes(SEAT_SYRIL, 1, 1, &step);   // 7 in four changes
+    history_changes(SEAT_CASSIAN, 6, 3, &step);
+    history_changes(SEAT_BIX, 2, 2, &step);
     timer_running_at_41_08();
     ui_up();
     render_jump(TIMER_41_08_JUMP_MS - 300);   // the hold takes about 0.5 s: the ring opens on 41:08
 }
 
-static const lv_point_t HUB_NEAR_4P = { 260, 164 };   // P3, near right
-static const lv_point_t HUB_FAR_4P = { 220, 150 };    // P1, far left
+static const lv_point_t HUB_NEAR_4P = { 260, 164 };   // Bix, near right
+static const lv_point_t HUB_FAR_4P = { 220, 150 };    // Dedra, far left (inside the hub's far third)
 
 static void open_ring_at(lv_point_t p)
 {
@@ -327,7 +349,7 @@ static bool scene_ring_menu(void)
 {
     ring_board_4p();
     open_ring_at(HUB_NEAR_4P);
-    check(counter_game()->damage[2] == 18 && slate_history_count(counter_history()) == 18, "ring board state");
+    check(counter_game()->damage[SEAT_CASSIAN] == 18 && slate_history_count(counter_history()) == 18, "ring board state");
     touch_down(240, 47);   // History
     render_advance(100);
     return render_save("06-ring-menu") && !s_failed;
@@ -350,12 +372,12 @@ static bool scene_ring_far(void)
 static bool scene_ring_2p(void)
 {
     game_begin(2);
-    counter_adjust(0, 9, render_now());
-    counter_adjust(1, 12, render_now() + 20000u);
+    counter_adjust(SEAT_FAR_2P, 9, render_now());
+    counter_adjust(SEAT_NEAR_2P, 12, render_now() + 20000u);
     timer_running_at_41_08();
     ui_up();
     render_jump(TIMER_41_08_JUMP_MS - 300);
-    open_ring_at((lv_point_t){ 160, 236 });   // P1, far (turned): just above the hub
+    open_ring_at((lv_point_t){ 160, 224 });   // the far seat (turned): the hub's far third
     return render_save("ring-2p") && !s_failed;
 }
 
@@ -403,7 +425,7 @@ static bool scene_reset_card(void)
 {
     game_begin(4);
     ui_up();
-    card_at(UI_CARD_RESET, 2);
+    card_at(UI_CARD_RESET, SEAT_NEAR_4P);
     return render_save("08-reset-card") && !s_failed;
 }
 
@@ -411,7 +433,7 @@ static bool scene_reset_portrait(void)
 {
     game_begin(2);
     ui_up();
-    card_at(UI_CARD_RESET, 1);
+    card_at(UI_CARD_RESET, SEAT_NEAR_2P);
     return render_save("reset-portrait") && !s_failed;
 }
 
@@ -419,7 +441,7 @@ static bool scene_game_setup(void)
 {
     game_begin(4);
     ui_up();
-    card_at(UI_CARD_GAME_SETUP, 2);
+    card_at(UI_CARD_GAME_SETUP, SEAT_NEAR_4P);
     return render_save("09-game-setup") && !s_failed;
 }
 
@@ -427,7 +449,7 @@ static bool scene_game_setup_portrait(void)
 {
     game_begin(2);
     ui_up();
-    card_at(UI_CARD_GAME_SETUP, 1);
+    card_at(UI_CARD_GAME_SETUP, SEAT_NEAR_2P);
     return render_save("10-game-setup-portrait") && !s_failed;
 }
 
@@ -436,21 +458,21 @@ static bool scene_game_setup_3p(void)
 {
     game_begin(3);
     ui_up();
-    card_at(UI_CARD_GAME_SETUP, 2);
+    card_at(UI_CARD_GAME_SETUP, SEAT_NEAR_4P);
     return render_save("game-setup-3p") && !s_failed;
 }
 
 static bool scene_timer_card(void)
 {
     timer_41_08_board(4);
-    card_at(UI_CARD_TIMER, 2);
+    card_at(UI_CARD_TIMER, SEAT_NEAR_4P);
     return render_save("12-timer-card") && !s_failed;
 }
 
 static bool scene_timer_portrait(void)
 {
     timer_41_08_board(2);
-    card_at(UI_CARD_TIMER, 1);
+    card_at(UI_CARD_TIMER, SEAT_NEAR_2P);
     return render_save("timer-portrait") && !s_failed;
 }
 
@@ -460,7 +482,7 @@ static bool scene_timer_overtime(void)
     game_begin(4);
     timer_running_at_41_08();
     ui_up();
-    card_at(UI_CARD_TIMER, 2);
+    card_at(UI_CARD_TIMER, SEAT_NEAR_4P);
     render_jump(55 * 60 * 1000 + (3 * 60 + 12) * 1000 + 300);   // the card's tick runs at the jump
     render_advance(100);
     return render_save("timer-overtime") && !s_failed;
@@ -470,7 +492,7 @@ static bool scene_settings_card(void)
 {
     game_begin(4);
     ui_up();
-    card_at(UI_CARD_SETTINGS, 2);
+    card_at(UI_CARD_SETTINGS, SEAT_NEAR_4P);
     return render_save("14-settings-card") && !s_failed;
 }
 
@@ -478,11 +500,11 @@ static bool scene_settings_portrait(void)
 {
     game_begin(2);
     ui_up();
-    card_at(UI_CARD_SETTINGS, 1);
+    card_at(UI_CARD_SETTINGS, SEAT_NEAR_2P);
     return render_save("settings-portrait") && !s_failed;
 }
 
-// A card opened by a far seat (P1, 180 degrees) through the real ring: the far
+// A card opened by a far seat (Dedra, 180 degrees) through the real ring: the far
 // ring's Timer sector, then back to the board with the board's rotation.
 static bool scene_card_far(void)
 {
@@ -499,18 +521,18 @@ static bool scene_card_far(void)
     return ok && !s_failed;
 }
 
-// 2P: P1 (far) gets portrait 180, P2 (near) portrait 0; 1P is the normal landscape.
+// 2P: the far seat (top) gets portrait 180, the near seat (bottom) portrait 0.
 static bool scene_card_facing_2p(void)
 {
     game_begin(2);
     ui_up();
-    card_at(UI_CARD_SETTINGS, 0);
-    check(lv_display_get_rotation(NULL) == LV_DISPLAY_ROTATION_180, "P1: portrait 180");
+    card_at(UI_CARD_SETTINGS, SEAT_FAR_2P);
+    check(lv_display_get_rotation(NULL) == LV_DISPLAY_ROTATION_180, "far seat: portrait 180");
     check(lv_display_get_horizontal_resolution(NULL) == 320, "portrait card");
     bool ok = render_save("card-far-2p");
     check(ui_back(), "back");
-    card_at(UI_CARD_SETTINGS, 1);
-    check(lv_display_get_rotation(NULL) == LV_DISPLAY_ROTATION_0, "P2: portrait 0");
+    card_at(UI_CARD_SETTINGS, SEAT_NEAR_2P);
+    check(lv_display_get_rotation(NULL) == LV_DISPLAY_ROTATION_0, "near seat: portrait 0");
     check(ui_back() && !ui_back(), "back to the board");
     return ok && !s_failed;
 }
@@ -551,7 +573,7 @@ static bool scene_reset_e2e(void)
     check(ui_card_is_open(), "reset card open");
     touch_tap(320, 280, 200);   // Reset game
     check(!ui_card_is_open(), "back on the board");
-    check(counter_game()->damage[0] == 0 && counter_game()->damage[2] == 0, "damage cleared");
+    check(counter_game()->damage[0] == 0 && counter_game()->damage[SEAT_CASSIAN] == 0, "damage cleared");
     check(slate_history_count(counter_history()) == 0, "history cleared");
     check(!slate_timer_running(counter_timer()), "timer paused");
     check(counter_game()->player_count == 4, "players kept");
@@ -565,11 +587,11 @@ static bool scene_reset_cancel(void)
     open_ring_at(HUB_NEAR_4P);
     touch_tap(154, 100, 150);
     touch_tap(80, 280, 200);   // Cancel
-    check(!ui_card_is_open() && counter_game()->damage[2] == 18, "cancel keeps the game");
+    check(!ui_card_is_open() && counter_game()->damage[SEAT_CASSIAN] == 18, "cancel keeps the game");
     open_ring_at(HUB_NEAR_4P);
     touch_tap(154, 100, 150);
     touch_tap(30, 33, 200);    // the back button
-    check(!ui_card_is_open() && counter_game()->damage[2] == 18, "back keeps the game");
+    check(!ui_card_is_open() && counter_game()->damage[SEAT_CASSIAN] == 18, "back keeps the game");
     return render_save("reset-cancel") && !s_failed;
 }
 
@@ -578,7 +600,7 @@ static bool scene_setup_start(void)
 {
     game_begin(4);
     ui_up();
-    card_at(UI_CARD_GAME_SETUP, 2);
+    card_at(UI_CARD_GAME_SETUP, SEAT_NEAR_4P);
     touch_tap(187, 116, 150);   // the 2 tile
     touch_tap(400, 198, 150);   // bottom / top
     touch_tap(378, 34, 250);    // Start
@@ -593,7 +615,7 @@ static bool scene_setup_start(void)
 static bool scene_timer_edit(void)
 {
     timer_41_08_board(4);
-    card_at(UI_CARD_TIMER, 2);
+    card_at(UI_CARD_TIMER, SEAT_NEAR_4P);
     touch_tap(124, 235, 200);   // Pause
     check(!slate_timer_running(counter_timer()), "paused");
     touch_tap(432, 145, 200);   // +5
@@ -614,7 +636,7 @@ static bool scene_settings_edit(void)
 {
     game_begin(4);
     ui_up();
-    card_at(UI_CARD_SETTINGS, 2);
+    card_at(UI_CARD_SETTINGS, SEAT_NEAR_4P);
     touch_tap(204, 111, 150);   // brightness +
     check(counter_settings()->brightness == 70 && s_brightness == 70, "brightness 70, live");
     for (int i = 0; i < 6; i++) {
@@ -647,25 +669,25 @@ static void history_18(void)
     const uint32_t t0 = render_now();
     timer_running_at_41_08();
     // Older changes, net zero for Syril and for the Dedra pair.
-    change_at(3, 2, 0, 50, t0);
-    change_at(0, 5, 2, 15, t0);
-    change_at(2, 6, 3, 40, t0);
-    change_at(3, -1, 5, 5, t0);
-    change_at(0, 4, 7, 20, t0);
-    change_at(2, 5, 8, 44, t0);
-    change_at(3, 2, 10, 30, t0);
-    change_at(1, 2, 11, 0, t0);
-    change_at(1, -2, 12, 30, t0);
-    change_at(0, 2, 14, 0, t0);
-    change_at(0, -2, 16, 10, t0);
+    change_at(SEAT_BIX, 2, 0, 50, t0);
+    change_at(SEAT_DEDRA, 5, 2, 15, t0);
+    change_at(SEAT_CASSIAN, 6, 3, 40, t0);
+    change_at(SEAT_BIX, -1, 5, 5, t0);
+    change_at(SEAT_DEDRA, 4, 7, 20, t0);
+    change_at(SEAT_CASSIAN, 5, 8, 44, t0);
+    change_at(SEAT_BIX, 2, 10, 30, t0);
+    change_at(SEAT_SYRIL, 2, 11, 0, t0);
+    change_at(SEAT_SYRIL, -2, 12, 30, t0);
+    change_at(SEAT_DEDRA, 2, 14, 0, t0);
+    change_at(SEAT_DEDRA, -2, 16, 10, t0);
     // The design's rows, oldest first.
-    change_at(1, 4, 18, 12, t0);
-    change_at(2, 2, 19, 47, t0);
-    change_at(0, 4, 22, 3, t0);
-    change_at(0, -1, 23, 41, t0);
-    change_at(3, 1, 25, 14, t0);
-    change_at(2, 5, 26, 30, t0);
-    change_at(1, 3, 27, 52, t0);
+    change_at(SEAT_SYRIL, 4, 18, 12, t0);
+    change_at(SEAT_CASSIAN, 2, 19, 47, t0);
+    change_at(SEAT_DEDRA, 4, 22, 3, t0);
+    change_at(SEAT_DEDRA, -1, 23, 41, t0);
+    change_at(SEAT_BIX, 1, 25, 14, t0);
+    change_at(SEAT_CASSIAN, 5, 26, 30, t0);
+    change_at(SEAT_SYRIL, 3, 27, 52, t0);
 }
 
 static bool scene_history_card(void)
@@ -673,7 +695,7 @@ static bool scene_history_card(void)
     history_18();
     ui_up();
     check(slate_history_count(counter_history()) == 18, "18 changes");
-    card_at(UI_CARD_HISTORY, 2);
+    card_at(UI_CARD_HISTORY, SEAT_NEAR_4P);
     return render_save("13-history-card") && !s_failed;
 }
 
@@ -686,7 +708,7 @@ static bool scene_history_portrait(void)
         change_at((uint8_t)(i % 2), (int16_t)(i % 3 == 0 ? -1 : 2 + i % 4), (unsigned)(i * 2), (unsigned)(i * 7 % 60), t0);
     }
     ui_up();
-    card_at(UI_CARD_HISTORY, 1);
+    card_at(UI_CARD_HISTORY, SEAT_NEAR_2P);
     return render_save("history-portrait") && !s_failed;
 }
 
@@ -694,7 +716,7 @@ static bool scene_history_empty(void)
 {
     game_begin(4);
     ui_up();
-    card_at(UI_CARD_HISTORY, 2);
+    card_at(UI_CARD_HISTORY, SEAT_NEAR_4P);
     return render_save("history-empty") && !s_failed;
 }
 
@@ -719,7 +741,7 @@ static bool scene_history_scrolled(void)
     check(slate_history_count(counter_history()) == 200, "200 entries");
     struct timespec t0;
     clock_gettime(CLOCK_MONOTONIC, &t0);
-    card_at(UI_CARD_HISTORY, 2);
+    card_at(UI_CARD_HISTORY, SEAT_NEAR_4P);
     printf("history card with 200 entries: opened in %.2f ms (includes 100 ms of simulated time)\n", ms_since(&t0));
     // Drag up by 3 rows plus a bit: a slow drag, so no momentum to speak of.
     touch_down(240, 250);
@@ -733,25 +755,25 @@ static bool scene_history_scrolled(void)
     return render_save("history-scrolled") && !s_failed;
 }
 
-// Bix (P4) as in the design: yellow text, heroism then vigilance, name Bix.
+// Bix (P2) as in the design: yellow text, heroism then vigilance, name Bix.
 static void bix_setup(void)
 {
     game_begin(4);
     edit_t edit;
     four_player_setup(&edit);
     edit_begin(&edit, 4);
-    set_name(&edit, 3, "Bix");
-    set_icons(&edit, 3, SLATE_ICON_HEROISM, SLATE_ICON_VIGILANCE, SLATE_ICON_NONE);
-    set_color(&edit, 3, SLATE_PRESET_YELLOW_TEXT);
+    set_name(&edit, SEAT_BIX, "Bix");
+    set_icons(&edit, SEAT_BIX, SLATE_ICON_HEROISM, SLATE_ICON_VIGILANCE, SLATE_ICON_NONE);
+    set_color(&edit, SEAT_BIX, SLATE_PRESET_YELLOW_TEXT);
     edit_commit(&edit);
-    counter_adjust(3, 4, render_now());
+    counter_adjust(SEAT_BIX, 4, render_now());
     ui_up();
 }
 
 static bool scene_player_card(void)
 {
     bix_setup();
-    card_at(UI_CARD_PLAYERS, 3);
+    card_at(UI_CARD_PLAYERS, SEAT_BIX);
     return render_save("11-player-card") && !s_failed;
 }
 
@@ -760,17 +782,17 @@ static bool scene_player_portrait(void)
     game_begin(2);
     edit_t edit;
     edit_begin(&edit, 2);
-    set_color(&edit, 1, SLATE_PRESET_BLUE_BG);
+    set_color(&edit, SEAT_NEAR_2P, SLATE_PRESET_BLUE_BG);
     edit_commit(&edit);
     ui_up();
-    card_at(UI_CARD_PLAYERS, 1);
+    card_at(UI_CARD_PLAYERS, SEAT_NEAR_2P);
     return render_save("player-portrait") && !s_failed;
 }
 
 static bool scene_keyboard(void)
 {
     bix_setup();
-    card_at(UI_CARD_PLAYERS, 3);
+    card_at(UI_CARD_PLAYERS, SEAT_BIX);
     touch_tap(418, 92, 150);   // Edit name
     check(ui_card_top() && strcmp(ui_card_top()->def->name, "keyboard") == 0, "keyboard open");
     return render_save("15-keyboard") && !s_failed;
@@ -780,7 +802,7 @@ static bool scene_keyboard_portrait(void)
 {
     game_begin(2);
     ui_up();
-    card_at(UI_CARD_PLAYERS, 1);
+    card_at(UI_CARD_PLAYERS, SEAT_NEAR_2P);
     touch_tap(250, 92, 150);   // Edit name
     check(ui_card_top() && strcmp(ui_card_top()->def->name, "keyboard") == 0, "keyboard open");
     touch_tap(21, 90, 150);    // Q
@@ -791,7 +813,7 @@ static bool scene_keyboard_portrait(void)
 static bool scene_keyboard_123(void)
 {
     bix_setup();
-    card_at(UI_CARD_PLAYERS, 3);
+    card_at(UI_CARD_PLAYERS, SEAT_BIX);
     touch_tap(418, 92, 150);
     touch_tap(56, 258, 150);   // 123
     touch_tap(124, 90, 150);   // 3
@@ -804,10 +826,10 @@ static bool scene_custom_color(void)
     bix_setup();
     edit_t edit;
     edit_begin(&edit, 4);
-    edit.preset->players[3].bg = 0x108583;
-    edit.preset->players[3].text = 0xE8C04A;
+    edit.preset->players[SEAT_BIX].bg = 0x108583;
+    edit.preset->players[SEAT_BIX].text = 0xE8C04A;
     edit_commit(&edit);
-    card_at(UI_CARD_PLAYERS, 3);
+    card_at(UI_CARD_PLAYERS, SEAT_BIX);
     touch_tap(436, 236, 150);   // +
     check(ui_card_top() && strcmp(ui_card_top()->def->name, "custom color") == 0, "custom color open");
     return render_save("16-custom-color") && !s_failed;
@@ -818,11 +840,11 @@ static bool scene_custom_color_portrait(void)
     game_begin(2);
     edit_t edit;
     edit_begin(&edit, 2);
-    edit.preset->players[1].bg = 0x108583;
-    edit.preset->players[1].text = 0xE8C04A;
+    edit.preset->players[SEAT_NEAR_2P].bg = 0x108583;
+    edit.preset->players[SEAT_NEAR_2P].text = 0xE8C04A;
     edit_commit(&edit);
     ui_up();
-    card_at(UI_CARD_PLAYERS, 1);
+    card_at(UI_CARD_PLAYERS, SEAT_NEAR_2P);
     touch_tap(284, 370, 150);   // + (the last circle, second row)
     check(ui_card_top() && strcmp(ui_card_top()->def->name, "custom color") == 0, "custom color open");
     return render_save("custom-color-portrait") && !s_failed;
@@ -835,19 +857,19 @@ static bool scene_player_name_e2e(void)
     edit_t edit;
     four_player_setup(&edit);
     ui_up();
-    touch_hold(120, 142, 700, 250);   // P1's name (far left, turned)
+    touch_hold(120, 142, 700, 250);   // Dedra's name (far left, turned)
     check(ui_card_is_open() && strcmp(ui_card_top()->def->name, "player") == 0, "player card open");
-    check(ui_card_top()->opener == 0, "for P1");
+    check(ui_card_top()->opener == SEAT_DEDRA, "for Dedra");
     touch_tap(418, 92, 150);    // Edit name
     touch_tap(101, 202, 120);   // Z (the first letter is a capital)
     touch_tap(124, 90, 120);    // e
     touch_tap(147, 146, 120);   // d
     touch_tap(440, 32, 250);    // Done (keyboard)
     check(strcmp(ui_card_top()->def->name, "player") == 0, "back on the player card");
-    check(strcmp(counter_player(0)->name, "") == 0, "not saved yet");
+    check(strcmp(counter_player(SEAT_DEDRA)->name, "") == 0, "not saved yet");
     touch_tap(421, 32, 300);    // Done (player card)
     check(!ui_card_is_open(), "back on the board");
-    check(strcmp(counter_player(0)->name, "Zed") == 0, "name Zed");
+    check(strcmp(counter_player(SEAT_DEDRA)->name, "Zed") == 0, "name Zed");
     return render_save("player-name-e2e") && !s_failed;
 }
 
@@ -857,9 +879,9 @@ static bool scene_player_pick_e2e(void)
 {
     game_begin(4);
     edit_t edit;
-    four_player_setup(&edit);   // P1: villainy, command
+    four_player_setup(&edit);   // Dedra: command, villainy
     ui_up();
-    card_at(UI_CARD_PLAYERS, 0);
+    card_at(UI_CARD_PLAYERS, SEAT_DEDRA);
     touch_tap(418, 92, 150);    // Edit name
     touch_tap(124, 90, 120);    // E
     touch_tap(30, 32, 250);     // back: cancel
@@ -870,7 +892,7 @@ static bool scene_player_pick_e2e(void)
     touch_tap(81, 236, 150);    // Blue background
     touch_tap(421, 32, 300);    // Done
     check(!ui_card_is_open(), "back on the board");
-    const slate_player_t *p = counter_player(0);
+    const slate_player_t *p = counter_player(SEAT_DEDRA);
     check(p->icons[0] == SLATE_ICON_COMMAND && p->icons[1] == SLATE_ICON_CUNNING && p->icons[2] == SLATE_ICON_NONE,
           "icons command, cunning");
     check(p->bg == SLATE_COLOR_PRESETS[SLATE_PRESET_BLUE_BG].background, "blue background");
@@ -883,7 +905,7 @@ static bool scene_custom_color_e2e(void)
 {
     game_begin(4);
     ui_up();
-    card_at(UI_CARD_PLAYERS, 2);
+    card_at(UI_CARD_PLAYERS, SEAT_NEAR_4P);
     touch_tap(436, 236, 150);   // +
     touch_tap(290, 194, 150);   // swatch: mid teal (row 2, column 6) as the background
     touch_tap(360, 88, 150);    // Text toggle
@@ -893,8 +915,8 @@ static bool scene_custom_color_e2e(void)
     bool ok = render_save("custom-color-used");
     touch_tap(421, 32, 300);    // Done
     check(!ui_card_is_open(), "back on the board");
-    check(counter_player(2)->bg == SLATE_COLOR_SWATCHES[SLATE_COLOR_SWATCH_COLS * 1 + 5], "mid teal background");
-    check(slate_color_find_preset(counter_player(2)->bg, counter_player(2)->text) < 0, "a custom pair");
+    check(counter_player(SEAT_NEAR_4P)->bg == SLATE_COLOR_SWATCHES[SLATE_COLOR_SWATCH_COLS * 1 + 5], "mid teal background");
+    check(slate_color_find_preset(counter_player(SEAT_NEAR_4P)->bg, counter_player(SEAT_NEAR_4P)->text) < 0, "a custom pair");
     return render_save("custom-color-board") && ok && !s_failed;
 }
 
@@ -939,7 +961,7 @@ static bool scene_persist_settings(void)
 {
     game_begin(4);
     ui_up();
-    card_at(UI_CARD_SETTINGS, 2);
+    card_at(UI_CARD_SETTINGS, SEAT_NEAR_4P);
     touch_tap(204, 111, 150);   // brightness +
     touch_tap(124, 187, 150);   // battery: Icon
     touch_tap(410, 187, 150);   // hold step 5
@@ -952,7 +974,7 @@ static bool scene_persist_settings(void)
     power_cycle();
     check(same_settings(counter_settings(), &before), "settings survive");
     check(s_brightness == 70, "brightness applied at start");
-    card_at(UI_CARD_SETTINGS, 2);
+    card_at(UI_CARD_SETTINGS, SEAT_NEAR_4P);
     return render_save("persist-settings") && !s_failed;
 }
 
@@ -1056,7 +1078,7 @@ static bool scene_persist_reset(void)
     check(same_settings(counter_settings(), &kept), "settings kept");
     check(counter_settings()->brightness == 80, "brightness kept");
     check(strcmp(counter_player(1)->name, "Kit") == 0, "names kept");
-    check(counter_player(0)->icons[0] == SLATE_ICON_VILLAINY, "icons kept");
+    check(counter_player(SEAT_CASSIAN)->icons[0] == SLATE_ICON_HEROISM, "icons kept");
     return render_save("persist-reset") && !s_failed;
 }
 
@@ -1165,6 +1187,7 @@ static const scene_t SCENES[] = {
     { "01-boot", scene_boot },
     { "02-counter-1p", scene_counter_1p },
     { "03-counter-2p", scene_counter_2p },
+    { "counter-2p-defaults", scene_counter_2p_defaults },
     { "05-counter-4p", scene_counter_4p },
     { "counter-3p", scene_counter_3p },
     { "hub-overtime", scene_hub_overtime },

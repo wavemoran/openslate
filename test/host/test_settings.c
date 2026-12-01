@@ -169,8 +169,8 @@ static void test_encode_decode_round_trip(void)
     TEST_ASSERT_EQUAL_UINT8(90, buf[10]);
     TEST_ASSERT_EQUAL_UINT8(3, buf[12]);
     TEST_ASSERT_EQUAL_UINT8(SLATE_COUNT_LEFT_RIGHT, buf[13]);
-    TEST_ASSERT_EQUAL_UINT8(SLATE_ICON_COMMAND, buf[14 + 12]);      // P1 first icon
-    TEST_ASSERT_EQUAL_HEX8(0x00, buf[14 + 15]);                     // P1 bg R
+    TEST_ASSERT_EQUAL_UINT8(SLATE_ICON_HEROISM, buf[14 + 12]);      // P1 first icon
+    TEST_ASSERT_EQUAL_HEX8(0xC8, buf[14 + 15]);                     // P1 bg R
     TEST_ASSERT_EQUAL_HEX8(0xFF, buf[14 + 18]);                     // P1 text R
 }
 
@@ -233,7 +233,7 @@ static void test_decode_rejects_bad_magic_and_wrong_versions(void)
     copy[0] = 'X';
     TEST_ASSERT_EQUAL(SLATE_STATE_ERR_MAGIC, decode(copy, n));
     for (int v = 0; v < 256; v++) {
-        if (v == 1) {
+        if (v == 2) {   // SETTINGS_VERSION; version 1 (old per-seat defaults) is rejected
             continue;
         }
         memcpy(copy, buf, n);

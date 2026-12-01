@@ -29,11 +29,11 @@ static void test_icon_names(void)
 
 static void test_default_names(void)
 {
-    TEST_ASSERT_EQUAL_STRING("Dedra", slate_player_default_name(0));
-    TEST_ASSERT_EQUAL_STRING("Syril", slate_player_default_name(1));
-    TEST_ASSERT_EQUAL_STRING("Cassian", slate_player_default_name(2));
-    TEST_ASSERT_EQUAL_STRING("Bix", slate_player_default_name(3));
-    TEST_ASSERT_EQUAL_STRING("Dedra", slate_player_default_name(4));
+    TEST_ASSERT_EQUAL_STRING("Cassian", slate_player_default_name(0));
+    TEST_ASSERT_EQUAL_STRING("Bix", slate_player_default_name(1));
+    TEST_ASSERT_EQUAL_STRING("Dedra", slate_player_default_name(2));
+    TEST_ASSERT_EQUAL_STRING("Syril", slate_player_default_name(3));
+    TEST_ASSERT_EQUAL_STRING("Cassian", slate_player_default_name(4));
 }
 
 static void expect_icons(const slate_player_t *p, uint8_t a, uint8_t b, uint8_t c)
@@ -51,12 +51,12 @@ static void test_default_profiles(void)
         TEST_ASSERT_EQUAL_STRING("", d[i].name);
         TEST_ASSERT_TRUE(slate_player_is_valid(&d[i]));
     }
-    expect_icons(&d[0], SLATE_ICON_COMMAND, SLATE_ICON_VILLAINY, SLATE_ICON_NONE);
-    expect_icons(&d[1], SLATE_ICON_VIGILANCE, SLATE_ICON_VILLAINY, SLATE_ICON_NONE);
-    expect_icons(&d[2], SLATE_ICON_HEROISM, SLATE_ICON_CUNNING, SLATE_ICON_AGGRESSION);
-    expect_icons(&d[3], SLATE_ICON_HEROISM, SLATE_ICON_NONE, SLATE_ICON_NONE);
-    const int presets[SLATE_MAX_PLAYERS] = { SLATE_PRESET_DEFAULT, SLATE_PRESET_BLUE_BG,
-                                             SLATE_PRESET_RED_BG, SLATE_PRESET_YELLOW_TEXT };
+    expect_icons(&d[0], SLATE_ICON_HEROISM, SLATE_ICON_CUNNING, SLATE_ICON_AGGRESSION);
+    expect_icons(&d[1], SLATE_ICON_HEROISM, SLATE_ICON_NONE, SLATE_ICON_NONE);
+    expect_icons(&d[2], SLATE_ICON_COMMAND, SLATE_ICON_VILLAINY, SLATE_ICON_NONE);
+    expect_icons(&d[3], SLATE_ICON_VIGILANCE, SLATE_ICON_VILLAINY, SLATE_ICON_NONE);
+    const int presets[SLATE_MAX_PLAYERS] = { SLATE_PRESET_RED_BG, SLATE_PRESET_YELLOW_TEXT,
+                                             SLATE_PRESET_GREEN_BG, SLATE_PRESET_BLUE_BG };
     for (int i = 0; i < SLATE_MAX_PLAYERS; i++) {
         TEST_ASSERT_EQUAL_HEX32(SLATE_COLOR_PRESETS[presets[i]].background, d[i].bg);
         TEST_ASSERT_EQUAL_HEX32(SLATE_COLOR_PRESETS[presets[i]].text, d[i].text);
@@ -126,12 +126,12 @@ static void test_trim(void)
 static void test_display_name(void)
 {
     char buf[SLATE_DISPLAY_NAME_MAX];
-    TEST_ASSERT_EQUAL(5, slate_player_display_name(&pl, 0, buf, sizeof(buf)));
-    TEST_ASSERT_EQUAL_STRING("Dedra", buf);
-    TEST_ASSERT_EQUAL(3, slate_player_display_name(&pl, 3, buf, sizeof(buf)));
+    TEST_ASSERT_EQUAL(7, slate_player_display_name(&pl, 0, buf, sizeof(buf)));
+    TEST_ASSERT_EQUAL_STRING("Cassian", buf);
+    TEST_ASSERT_EQUAL(3, slate_player_display_name(&pl, 1, buf, sizeof(buf)));
     TEST_ASSERT_EQUAL_STRING("Bix", buf);
     slate_player_display_name(&pl, 200, buf, sizeof(buf));
-    TEST_ASSERT_EQUAL_STRING("Dedra", buf);
+    TEST_ASSERT_EQUAL_STRING("Cassian", buf);
     strcpy(pl.name, "Jaina");
     TEST_ASSERT_EQUAL(5, slate_player_display_name(&pl, 0, buf, sizeof(buf)));
     TEST_ASSERT_EQUAL_STRING("Jaina", buf);
@@ -140,8 +140,8 @@ static void test_display_name(void)
 static void test_display_name_small_buffer(void)
 {
     char buf[8];
-    TEST_ASSERT_EQUAL(0, slate_player_display_name(&pl, 0, buf, 5));    // "Dedra" needs 6
-    TEST_ASSERT_EQUAL(5, slate_player_display_name(&pl, 0, buf, 6));
+    TEST_ASSERT_EQUAL(0, slate_player_display_name(&pl, 0, buf, 7));    // "Cassian" needs 8
+    TEST_ASSERT_EQUAL(7, slate_player_display_name(&pl, 0, buf, 8));
     strcpy(pl.name, "Jaina");
     TEST_ASSERT_EQUAL(0, slate_player_display_name(&pl, 0, buf, 5));
     TEST_ASSERT_EQUAL(5, slate_player_display_name(&pl, 0, buf, 6));
@@ -208,7 +208,7 @@ static void test_icon_rank(void)
 
 static void test_is_valid(void)
 {
-    slate_player_default(&pl, 1);
+    slate_player_default(&pl, 3);
     TEST_ASSERT_TRUE(slate_player_is_valid(&pl));
     expect_icons(&pl, SLATE_ICON_VIGILANCE, SLATE_ICON_VILLAINY, SLATE_ICON_NONE);
     memset(pl.icons, SLATE_ICON_NONE, sizeof(pl.icons));

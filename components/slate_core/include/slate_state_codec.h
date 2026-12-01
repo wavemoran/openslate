@@ -20,7 +20,7 @@
 extern "C" {
 #endif
 
-#define SLATE_STATE_VERSION   1
+#define SLATE_STATE_VERSION   2
 #define SLATE_STATE_SIZE      14
 
 typedef enum {

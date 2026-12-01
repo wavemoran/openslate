@@ -55,8 +55,8 @@ static void test_two_players(void)
     compute(2);
     TEST_ASSERT_EQUAL_INT16(320, L.width);
     TEST_ASSERT_EQUAL_INT16(480, L.height);
-    expect_panel(0, 0, 0, 320, 239, 180);
-    expect_panel(1, 0, 241, 320, 239, 0);
+    expect_panel(0, 0, 241, 320, 239, 0);     // P1 near (bottom)
+    expect_panel(1, 0, 0, 320, 239, 180);     // P2 far (top)
     TEST_ASSERT_TRUE(L.hub_valid);
     expect_rect(&L.hub, 118, 218, 84, 44);
     TEST_ASSERT_FALSE(L.menu_valid);
@@ -70,10 +70,10 @@ static void test_four_players(void)
     compute(4);
     TEST_ASSERT_EQUAL_INT16(480, L.width);
     TEST_ASSERT_EQUAL_INT16(320, L.height);
-    expect_panel(0, 0, 0, 239, 159, 180);
-    expect_panel(1, 241, 0, 239, 159, 180);
-    expect_panel(2, 241, 161, 239, 159, 0);
-    expect_panel(3, 0, 161, 239, 159, 0);
+    expect_panel(0, 0, 161, 239, 159, 0);       // P1 near-left
+    expect_panel(1, 241, 161, 239, 159, 0);     // P2 near-right
+    expect_panel(2, 0, 0, 239, 159, 180);       // P3 far-left
+    expect_panel(3, 241, 0, 239, 159, 180);     // P4 far-right
     TEST_ASSERT_TRUE(L.hub_valid);
     expect_rect(&L.hub, 198, 138, 84, 44);
     TEST_ASSERT_FALSE(L.empty_valid);
@@ -86,12 +86,12 @@ static void test_three_players_use_the_4p_board_with_an_empty_seat(void)
 {
     compute(3);
     TEST_ASSERT_EQUAL_UINT8(3, L.player_count);
-    expect_panel(0, 0, 0, 239, 159, 180);
-    expect_panel(1, 241, 0, 239, 159, 180);
-    expect_panel(2, 241, 161, 239, 159, 0);
+    expect_panel(0, 0, 161, 239, 159, 0);
+    expect_panel(1, 241, 161, 239, 159, 0);
+    expect_panel(2, 0, 0, 239, 159, 180);
     expect_rect(&L.hub, 198, 138, 84, 44);
     TEST_ASSERT_TRUE(L.empty_valid);
-    expect_rect(&L.empty, 0, 161, 239, 159);
+    expect_rect(&L.empty, 241, 0, 239, 159);   // far-right is empty
     TEST_ASSERT_EQUAL_UINT8(2, L.seam_count);
     expect_rect(&L.seam[0], 239, 0, 2, 320);
     expect_rect(&L.seam[1], 0, 159, 480, 2);
@@ -128,13 +128,13 @@ static void test_panels_stay_on_the_board_and_do_not_overlap(void)
 static void test_hit_finds_players(void)
 {
     compute(4);
-    TEST_ASSERT_EQUAL_INT(0, slate_layout_hit(&L, 0, 0));
-    TEST_ASSERT_EQUAL_INT(0, slate_layout_hit(&L, 197, 158));
-    TEST_ASSERT_EQUAL_INT(1, slate_layout_hit(&L, 241, 0));
-    TEST_ASSERT_EQUAL_INT(1, slate_layout_hit(&L, 479, 158));
-    TEST_ASSERT_EQUAL_INT(2, slate_layout_hit(&L, 479, 319));
-    TEST_ASSERT_EQUAL_INT(3, slate_layout_hit(&L, 0, 319));
-    TEST_ASSERT_EQUAL_INT(3, slate_layout_hit(&L, 100, 250));
+    TEST_ASSERT_EQUAL_INT(2, slate_layout_hit(&L, 0, 0));
+    TEST_ASSERT_EQUAL_INT(2, slate_layout_hit(&L, 197, 158));
+    TEST_ASSERT_EQUAL_INT(3, slate_layout_hit(&L, 241, 0));
+    TEST_ASSERT_EQUAL_INT(3, slate_layout_hit(&L, 479, 158));
+    TEST_ASSERT_EQUAL_INT(1, slate_layout_hit(&L, 479, 319));
+    TEST_ASSERT_EQUAL_INT(0, slate_layout_hit(&L, 0, 319));
+    TEST_ASSERT_EQUAL_INT(0, slate_layout_hit(&L, 100, 250));
 }
 
 static void test_hit_misses_seams_hub_and_outside(void)
@@ -146,8 +146,8 @@ static void test_hit_misses_seams_hub_and_outside(void)
     TEST_ASSERT_EQUAL_INT(-1, slate_layout_hit(&L, 400, 160));
     TEST_ASSERT_EQUAL_INT(-1, slate_layout_hit(&L, 198, 138));     // hub corners
     TEST_ASSERT_EQUAL_INT(-1, slate_layout_hit(&L, 281, 181));
-    TEST_ASSERT_EQUAL_INT(0, slate_layout_hit(&L, 197, 137));      // just outside the hub
-    TEST_ASSERT_EQUAL_INT(2, slate_layout_hit(&L, 282, 182));
+    TEST_ASSERT_EQUAL_INT(2, slate_layout_hit(&L, 197, 137));      // just outside the hub
+    TEST_ASSERT_EQUAL_INT(1, slate_layout_hit(&L, 282, 182));
     TEST_ASSERT_EQUAL_INT(-1, slate_layout_hit(&L, -1, 0));
     TEST_ASSERT_EQUAL_INT(-1, slate_layout_hit(&L, 480, 0));
     TEST_ASSERT_EQUAL_INT(-1, slate_layout_hit(&L, 0, 320));
@@ -156,14 +156,14 @@ static void test_hit_misses_seams_hub_and_outside(void)
 static void test_hit_two_players(void)
 {
     compute(2);
-    TEST_ASSERT_EQUAL_INT(0, slate_layout_hit(&L, 10, 10));
-    TEST_ASSERT_EQUAL_INT(0, slate_layout_hit(&L, 319, 238));
+    TEST_ASSERT_EQUAL_INT(1, slate_layout_hit(&L, 10, 10));
+    TEST_ASSERT_EQUAL_INT(1, slate_layout_hit(&L, 319, 238));
     TEST_ASSERT_EQUAL_INT(-1, slate_layout_hit(&L, 10, 239));
     TEST_ASSERT_EQUAL_INT(-1, slate_layout_hit(&L, 10, 240));
-    TEST_ASSERT_EQUAL_INT(1, slate_layout_hit(&L, 10, 241));
+    TEST_ASSERT_EQUAL_INT(0, slate_layout_hit(&L, 10, 241));
     TEST_ASSERT_EQUAL_INT(-1, slate_layout_hit(&L, 160, 240));     // hub
     TEST_ASSERT_EQUAL_INT(-1, slate_layout_hit(&L, 160, 220));
-    TEST_ASSERT_EQUAL_INT(1, slate_layout_hit(&L, 160, 262));
+    TEST_ASSERT_EQUAL_INT(0, slate_layout_hit(&L, 160, 262));
 }
 
 static void test_hit_one_player_menu_button(void)
@@ -180,69 +180,108 @@ static void test_hit_one_player_menu_button(void)
 static void test_hit_three_players_empty_seat_is_not_a_target(void)
 {
     compute(3);
-    TEST_ASSERT_EQUAL_INT(-1, slate_layout_hit(&L, 100, 250));
-    TEST_ASSERT_EQUAL_INT(-1, slate_layout_hit(&L, 0, 161));
-    TEST_ASSERT_EQUAL_INT(-1, slate_layout_hit(&L, 238, 319));
-    TEST_ASSERT_EQUAL_INT(2, slate_layout_hit(&L, 300, 250));
-    TEST_ASSERT_EQUAL_INT(0, slate_layout_hit(&L, 100, 50));
+    TEST_ASSERT_EQUAL_INT(-1, slate_layout_hit(&L, 350, 50));
+    TEST_ASSERT_EQUAL_INT(-1, slate_layout_hit(&L, 241, 0));
+    TEST_ASSERT_EQUAL_INT(-1, slate_layout_hit(&L, 479, 158));
+    TEST_ASSERT_EQUAL_INT(1, slate_layout_hit(&L, 300, 250));
+    TEST_ASSERT_EQUAL_INT(2, slate_layout_hit(&L, 100, 50));
+    TEST_ASSERT_EQUAL_INT(0, slate_layout_hit(&L, 100, 250));
 }
 
-static void test_hit_ignoring_hub_sees_the_panel_under_the_hub(void)
+// Hub is x 198..281, y 138..181; its far third is y < 138 + 44/3 = 152; center x is 240.
+static void test_hub_opener_4p_far_third_is_the_far_side(void)
 {
     compute(4);
-    // Inside the hub, inside a panel.
-    TEST_ASSERT_EQUAL_INT(0, slate_layout_hit_ignoring_hub(&L, 200, 140));
-    TEST_ASSERT_EQUAL_INT(1, slate_layout_hit_ignoring_hub(&L, 280, 140));
-    TEST_ASSERT_EQUAL_INT(2, slate_layout_hit_ignoring_hub(&L, 280, 180));
-    TEST_ASSERT_EQUAL_INT(3, slate_layout_hit_ignoring_hub(&L, 200, 180));
-    // Outside the hub it behaves like slate_layout_hit.
-    TEST_ASSERT_EQUAL_INT(0, slate_layout_hit_ignoring_hub(&L, 10, 10));
-    TEST_ASSERT_EQUAL_INT(-1, slate_layout_hit_ignoring_hub(&L, 239, 50));   // seam outside the hub
-    TEST_ASSERT_EQUAL_INT(-1, slate_layout_hit_ignoring_hub(&L, 481, 0));
+    TEST_ASSERT_EQUAL_INT(2, slate_layout_hub_opener(&L, 200, 138));   // far-left
+    TEST_ASSERT_EQUAL_INT(2, slate_layout_hub_opener(&L, 239, 151));
+    TEST_ASSERT_EQUAL_INT(3, slate_layout_hub_opener(&L, 240, 138));   // far-right
+    TEST_ASSERT_EQUAL_INT(3, slate_layout_hub_opener(&L, 281, 151));
 }
 
-static void test_hit_ignoring_hub_on_a_seam_in_the_hub_picks_the_nearest_panel(void)
+static void test_hub_opener_4p_middle_and_near_side_are_near(void)
 {
     compute(4);
-    // On the vertical seam, above the horizontal one: P1 (x 239) vs P2 (x 241) tie -> lower index.
-    TEST_ASSERT_EQUAL_INT(0, slate_layout_hit_ignoring_hub(&L, 239, 145));
-    TEST_ASSERT_EQUAL_INT(1, slate_layout_hit_ignoring_hub(&L, 240, 145));   // closer to P2's x 241
-    // On the horizontal seam, left and right of the center.
-    TEST_ASSERT_EQUAL_INT(0, slate_layout_hit_ignoring_hub(&L, 215, 159));
-    TEST_ASSERT_EQUAL_INT(1, slate_layout_hit_ignoring_hub(&L, 265, 159));
-    TEST_ASSERT_EQUAL_INT(2, slate_layout_hit_ignoring_hub(&L, 265, 160));
-    TEST_ASSERT_EQUAL_INT(3, slate_layout_hit_ignoring_hub(&L, 215, 160));
-    // The crossing itself: all four are equally near, lowest index wins.
-    TEST_ASSERT_EQUAL_INT(0, slate_layout_hit_ignoring_hub(&L, 239, 159));
+    // 14 px above the hub center (y 160 - 14 = 146) is still the far side; the center row is near.
+    TEST_ASSERT_EQUAL_INT(2, slate_layout_hub_opener(&L, 200, 146));
+    TEST_ASSERT_EQUAL_INT(0, slate_layout_hub_opener(&L, 200, 152));   // first row past the far third
+    TEST_ASSERT_EQUAL_INT(1, slate_layout_hub_opener(&L, 280, 152));
+    TEST_ASSERT_EQUAL_INT(0, slate_layout_hub_opener(&L, 239, 160));   // center, left of 240
+    TEST_ASSERT_EQUAL_INT(1, slate_layout_hub_opener(&L, 240, 160));
+    TEST_ASSERT_EQUAL_INT(0, slate_layout_hub_opener(&L, 198, 181));
+    TEST_ASSERT_EQUAL_INT(1, slate_layout_hub_opener(&L, 281, 181));
 }
 
-static void test_hit_ignoring_hub_in_two_and_three_players(void)
+static void test_hub_opener_outside_the_hub_is_the_panel_under_the_point(void)
 {
-    compute(2);
-    TEST_ASSERT_EQUAL_INT(0, slate_layout_hit_ignoring_hub(&L, 160, 235));
-    TEST_ASSERT_EQUAL_INT(1, slate_layout_hit_ignoring_hub(&L, 160, 245));
-    TEST_ASSERT_EQUAL_INT(0, slate_layout_hit_ignoring_hub(&L, 160, 239));   // seam: tie -> lower
-    TEST_ASSERT_EQUAL_INT(1, slate_layout_hit_ignoring_hub(&L, 160, 240));
+    compute(4);
+    TEST_ASSERT_EQUAL_INT(2, slate_layout_hub_opener(&L, 10, 10));
+    TEST_ASSERT_EQUAL_INT(0, slate_layout_hub_opener(&L, 197, 182));
+    TEST_ASSERT_EQUAL_INT(2, slate_layout_hub_opener(&L, 197, 137));
+    TEST_ASSERT_EQUAL_INT(-1, slate_layout_hub_opener(&L, 239, 50));   // seam outside the hub
+    TEST_ASSERT_EQUAL_INT(-1, slate_layout_hub_opener(&L, 50, 159));
+    TEST_ASSERT_EQUAL_INT(-1, slate_layout_hub_opener(&L, 481, 0));
+}
+
+static void test_hub_opener_on_the_seams_inside_the_hub_follows_the_rule(void)
+{
+    compute(4);
+    TEST_ASSERT_EQUAL_INT(2, slate_layout_hub_opener(&L, 239, 145));   // vertical seam, far third, left
+    TEST_ASSERT_EQUAL_INT(3, slate_layout_hub_opener(&L, 240, 145));
+    TEST_ASSERT_EQUAL_INT(0, slate_layout_hub_opener(&L, 239, 159));   // the crossing is near
+    TEST_ASSERT_EQUAL_INT(1, slate_layout_hub_opener(&L, 265, 160));   // horizontal seam
+    TEST_ASSERT_EQUAL_INT(0, slate_layout_hub_opener(&L, 215, 159));
+}
+
+static void test_hub_opener_two_players(void)
+{
+    compute(2);   // hub y 218..261, far third y < 218 + 14 = 232; P2 is the far (top) seat
+    TEST_ASSERT_EQUAL_INT(1, slate_layout_hub_opener(&L, 160, 218));
+    TEST_ASSERT_EQUAL_INT(1, slate_layout_hub_opener(&L, 120, 231));
+    TEST_ASSERT_EQUAL_INT(0, slate_layout_hub_opener(&L, 120, 232));
+    TEST_ASSERT_EQUAL_INT(0, slate_layout_hub_opener(&L, 160, 239));   // seam
+    TEST_ASSERT_EQUAL_INT(0, slate_layout_hub_opener(&L, 160, 261));
+    TEST_ASSERT_EQUAL_INT(1, slate_layout_hub_opener(&L, 160, 100));   // outside the hub
+    TEST_ASSERT_EQUAL_INT(0, slate_layout_hub_opener(&L, 160, 300));
+}
+
+static void test_hub_opener_three_players_empty_far_right_uses_the_nearest_panel(void)
+{
     compute(3);
-    // The empty seat's corner of the hub belongs to the nearest real panel.
-    TEST_ASSERT_EQUAL_INT(0, slate_layout_hit_ignoring_hub(&L, 200, 175));
-    TEST_ASSERT_EQUAL_INT(2, slate_layout_hit_ignoring_hub(&L, 275, 175));
+    TEST_ASSERT_EQUAL_INT(2, slate_layout_hub_opener(&L, 200, 140));   // far-left exists
+    TEST_ASSERT_EQUAL_INT(1, slate_layout_hub_opener(&L, 280, 140));   // far-right is empty: near-right is closest
+    TEST_ASSERT_EQUAL_INT(2, slate_layout_hub_opener(&L, 241, 151));   // far-right is empty; far-left is nearer than near-right
+    TEST_ASSERT_EQUAL_INT(0, slate_layout_hub_opener(&L, 200, 175));
+    TEST_ASSERT_EQUAL_INT(1, slate_layout_hub_opener(&L, 275, 175));
     // Outside the hub the empty seat is still nobody.
-    TEST_ASSERT_EQUAL_INT(-1, slate_layout_hit_ignoring_hub(&L, 100, 250));
+    TEST_ASSERT_EQUAL_INT(-1, slate_layout_hub_opener(&L, 350, 50));
+}
+
+static void test_hub_opener_empty_seat_fallback_measures_distance_on_every_side(void)
+{
+    compute(3);
+    // A hub moved over the lower left, in the near-left seat's area: a far-side right press
+    // finds the far-right seat empty, so it picks the nearest panel, which is the one it is in.
+    L.hub = (slate_rect_t){ 10, 170, 84, 44 };
+    TEST_ASSERT_EQUAL_INT(0, slate_layout_hub_opener(&L, 80, 172));
+}
+
+static void test_hub_opener_one_player_has_no_hub(void)
+{
     compute(1);
-    TEST_ASSERT_EQUAL_INT(0, slate_layout_hit_ignoring_hub(&L, 440, 280));   // menu button
+    TEST_ASSERT_EQUAL_INT(0, slate_layout_hub_opener(&L, 240, 160));
+    TEST_ASSERT_EQUAL_INT(0, slate_layout_hub_opener(&L, 440, 280));   // menu button: panel under it
 }
 
 static void test_to_local_upright_panel(void)
 {
     compute(4);
     int16_t lx, ly, lw, lh;
-    TEST_ASSERT_TRUE(slate_layout_to_local(&L, 2, 241, 161, &lx, &ly, &lw, &lh));
+    TEST_ASSERT_TRUE(slate_layout_to_local(&L, 1, 241, 161, &lx, &ly, &lw, &lh));
     TEST_ASSERT_EQUAL_INT16(0, lx);
     TEST_ASSERT_EQUAL_INT16(0, ly);
     TEST_ASSERT_EQUAL_INT16(239, lw);
     TEST_ASSERT_EQUAL_INT16(159, lh);
-    TEST_ASSERT_TRUE(slate_layout_to_local(&L, 3, 100, 200, &lx, &ly, &lw, &lh));
+    TEST_ASSERT_TRUE(slate_layout_to_local(&L, 0, 100, 200, &lx, &ly, &lw, &lh));
     TEST_ASSERT_EQUAL_INT16(100, lx);
     TEST_ASSERT_EQUAL_INT16(39, ly);
 }
@@ -251,16 +290,16 @@ static void test_to_local_rotated_panel(void)
 {
     compute(4);
     int16_t lx, ly, lw, lh;
-    TEST_ASSERT_TRUE(slate_layout_to_local(&L, 0, 0, 0, &lx, &ly, &lw, &lh));
+    TEST_ASSERT_TRUE(slate_layout_to_local(&L, 2, 0, 0, &lx, &ly, &lw, &lh));
     TEST_ASSERT_EQUAL_INT16(238, lx);
     TEST_ASSERT_EQUAL_INT16(158, ly);
-    TEST_ASSERT_TRUE(slate_layout_to_local(&L, 1, 241 + 10, 20, &lx, &ly, &lw, &lh));
+    TEST_ASSERT_TRUE(slate_layout_to_local(&L, 3, 241 + 10, 20, &lx, &ly, &lw, &lh));
     TEST_ASSERT_EQUAL_INT16(228, lx);
     TEST_ASSERT_EQUAL_INT16(138, ly);
     TEST_ASSERT_EQUAL_INT16(239, lw);
     TEST_ASSERT_EQUAL_INT16(159, lh);
     compute(2);
-    TEST_ASSERT_TRUE(slate_layout_to_local(&L, 0, 319, 238, &lx, &ly, &lw, &lh));
+    TEST_ASSERT_TRUE(slate_layout_to_local(&L, 1, 319, 238, &lx, &ly, &lw, &lh));
     TEST_ASSERT_EQUAL_INT16(0, lx);
     TEST_ASSERT_EQUAL_INT16(0, ly);
     TEST_ASSERT_EQUAL_INT16(320, lw);
@@ -271,10 +310,10 @@ static void test_to_local_allows_points_outside_the_panel(void)
 {
     compute(2);
     int16_t lx, ly, lw, lh;
-    TEST_ASSERT_TRUE(slate_layout_to_local(&L, 1, -5, 500, &lx, &ly, &lw, &lh));
+    TEST_ASSERT_TRUE(slate_layout_to_local(&L, 0, -5, 500, &lx, &ly, &lw, &lh));
     TEST_ASSERT_EQUAL_INT16(-5, lx);
     TEST_ASSERT_EQUAL_INT16(259, ly);
-    TEST_ASSERT_TRUE(slate_layout_to_local(&L, 0, -5, 500, &lx, &ly, &lw, &lh));
+    TEST_ASSERT_TRUE(slate_layout_to_local(&L, 1, -5, 500, &lx, &ly, &lw, &lh));
     TEST_ASSERT_EQUAL_INT16(324, lx);
     TEST_ASSERT_EQUAL_INT16(-262, ly);
 }
@@ -301,7 +340,7 @@ static slate_placement_t place(uint8_t n, uint8_t player, uint8_t icons)
 
 static void test_icons_go_right_where_the_hub_covers_the_top_left_4p(void)
 {
-    const slate_icon_side_t want[4] = { SLATE_ICONS_RIGHT, SLATE_ICONS_LEFT,
+    const slate_icon_side_t want[4] = { SLATE_ICONS_LEFT, SLATE_ICONS_RIGHT,
                                         SLATE_ICONS_RIGHT, SLATE_ICONS_LEFT };
     for (uint8_t p = 0; p < 4; p++) {
         // The count of icons changes the stack height, not the side, in the real layouts.
@@ -314,7 +353,7 @@ static void test_icons_go_right_where_the_hub_covers_the_top_left_4p(void)
 
 static void test_icons_same_sides_in_3p(void)
 {
-    const slate_icon_side_t want[3] = { SLATE_ICONS_RIGHT, SLATE_ICONS_LEFT, SLATE_ICONS_RIGHT };
+    const slate_icon_side_t want[3] = { SLATE_ICONS_LEFT, SLATE_ICONS_RIGHT, SLATE_ICONS_RIGHT };
     for (uint8_t p = 0; p < 3; p++) {
         TEST_ASSERT_EQUAL_UINT8(want[p], place(3, p, 3).icon_side);
     }
@@ -329,7 +368,7 @@ static void test_icons_stay_left_in_2p_and_1p(void)
 
 static void test_small_frame_metrics(void)
 {
-    slate_placement_t pl = place(4, 1, 3);       // P2, icons on the left
+    slate_placement_t pl = place(4, 0, 3);       // P1, icons on the left
     TEST_ASSERT_EQUAL_INT16(239, pl.frame_w);
     TEST_ASSERT_EQUAL_INT16(159, pl.frame_h);
     TEST_ASSERT_EQUAL_INT16(16, pl.icon_w);
@@ -347,10 +386,10 @@ static void test_small_frame_metrics(void)
 
 static void test_mirrored_icons_sit_at_the_right_margin(void)
 {
-    slate_placement_t pl = place(4, 0, 2);       // P1: icons right
+    slate_placement_t pl = place(4, 1, 2);       // P2: icons right
     TEST_ASSERT_EQUAL_UINT8(SLATE_ICONS_RIGHT, pl.icon_side);
     expect_rect(&pl.icons, 239 - 10 - 16, 10, 16, 2 * 18 + 3);
-    pl = place(4, 2, 1);                         // P3
+    pl = place(4, 2, 1);                         // P3 (far-left)
     expect_rect(&pl.icons, 239 - 10 - 16, 10, 16, 18);
 }
 
@@ -401,7 +440,7 @@ static void test_no_icons_gives_an_empty_stack(void)
 
 static void test_icon_count_above_three_is_treated_as_three(void)
 {
-    TEST_ASSERT_EQUAL_INT16(3 * 18 + 2 * 3, place(4, 1, 9).icons.h);
+    TEST_ASSERT_EQUAL_INT16(3 * 18 + 2 * 3, place(4, 0, 9).icons.h);
 }
 
 static void test_no_real_layout_moves_the_name(void)
@@ -419,14 +458,14 @@ static void test_no_real_layout_moves_the_name(void)
 static void test_a_hub_over_the_name_pushes_the_name_and_damage_area_down(void)
 {
     compute(4);
-    // Move the hub so it covers the top center of P3's frame (screen y near the top of P3).
+    // Move the hub so it covers the top center of P2's frame (screen y near the top of P2).
     L.hub.x = 241 + 70;
     L.hub.y = 161 + 5;
     L.hub.w = 84;
     L.hub.h = 44;
     slate_placement_t pl;
-    TEST_ASSERT_TRUE(slate_layout_panel_placement(&L, 2, 1, &pl));
-    // Hub in P3's frame spans y 5..49; the name moves to 49 + 2.
+    TEST_ASSERT_TRUE(slate_layout_panel_placement(&L, 1, 1, &pl));
+    // Hub in P2's frame spans y 5..49; the name moves to 49 + 2.
     TEST_ASSERT_EQUAL_INT16(51, pl.name.y);
     TEST_ASSERT_EQUAL_INT16(30 + 41, pl.change_top);
     TEST_ASSERT_EQUAL_INT16(30 + 41, pl.area_top);
@@ -437,13 +476,13 @@ static void test_a_hub_over_the_name_pushes_the_name_and_damage_area_down(void)
 static void test_hub_rect_is_mapped_into_a_rotated_frame(void)
 {
     compute(4);
-    // Same trick for P1 (180 degrees): a hub near the panel's bottom center is at the top of its frame.
+    // Same trick for P3 (180 degrees): a hub near the panel's bottom center is at the top of its frame.
     L.hub.x = 70;
     L.hub.y = 159 - 5 - 44;
     L.hub.w = 84;
     L.hub.h = 44;
     slate_placement_t pl;
-    TEST_ASSERT_TRUE(slate_layout_panel_placement(&L, 0, 1, &pl));
+    TEST_ASSERT_TRUE(slate_layout_panel_placement(&L, 2, 1, &pl));
     TEST_ASSERT_EQUAL_INT16(51, pl.name.y);
 }
 
@@ -474,9 +513,14 @@ int main(void)
     RUN_TEST(test_hit_two_players);
     RUN_TEST(test_hit_one_player_menu_button);
     RUN_TEST(test_hit_three_players_empty_seat_is_not_a_target);
-    RUN_TEST(test_hit_ignoring_hub_sees_the_panel_under_the_hub);
-    RUN_TEST(test_hit_ignoring_hub_on_a_seam_in_the_hub_picks_the_nearest_panel);
-    RUN_TEST(test_hit_ignoring_hub_in_two_and_three_players);
+    RUN_TEST(test_hub_opener_4p_far_third_is_the_far_side);
+    RUN_TEST(test_hub_opener_4p_middle_and_near_side_are_near);
+    RUN_TEST(test_hub_opener_outside_the_hub_is_the_panel_under_the_point);
+    RUN_TEST(test_hub_opener_on_the_seams_inside_the_hub_follows_the_rule);
+    RUN_TEST(test_hub_opener_two_players);
+    RUN_TEST(test_hub_opener_three_players_empty_far_right_uses_the_nearest_panel);
+    RUN_TEST(test_hub_opener_empty_seat_fallback_measures_distance_on_every_side);
+    RUN_TEST(test_hub_opener_one_player_has_no_hub);
     RUN_TEST(test_to_local_upright_panel);
     RUN_TEST(test_to_local_rotated_panel);
     RUN_TEST(test_to_local_allows_points_outside_the_panel);

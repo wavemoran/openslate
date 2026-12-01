@@ -37,8 +37,8 @@ bool slate_layout_compute(slate_layout_t *layout, uint8_t player_count)
     } else if (player_count == 2) {
         l.width = SCREEN_SHORT;
         l.height = SCREEN_LONG;
-        l.panel[0] = panel(0, 0, SCREEN_SHORT, BIG_H, 180);
-        l.panel[1] = panel(0, BIG_H + SLATE_SEAM_PX, SCREEN_SHORT, BIG_H, 0);
+        l.panel[0] = panel(0, BIG_H + SLATE_SEAM_PX, SCREEN_SHORT, BIG_H, 0);   // P1 near (bottom)
+        l.panel[1] = panel(0, 0, SCREEN_SHORT, BIG_H, 180);                      // P2 far (top)
         l.hub_valid = true;
         l.hub = rect(118, 218, 84, 44);
         l.seam_count = 1;
@@ -46,14 +46,14 @@ bool slate_layout_compute(slate_layout_t *layout, uint8_t player_count)
     } else {
         l.width = SCREEN_LONG;
         l.height = SCREEN_SHORT;
-        l.panel[0] = panel(0, 0, SMALL_W, SMALL_H, 180);
-        l.panel[1] = panel(SMALL_W + SLATE_SEAM_PX, 0, SMALL_W, SMALL_H, 180);
-        l.panel[2] = panel(SMALL_W + SLATE_SEAM_PX, SMALL_H + SLATE_SEAM_PX, SMALL_W, SMALL_H, 0);
+        l.panel[0] = panel(0, SMALL_H + SLATE_SEAM_PX, SMALL_W, SMALL_H, 0);                  // P1 near-left
+        l.panel[1] = panel(SMALL_W + SLATE_SEAM_PX, SMALL_H + SLATE_SEAM_PX, SMALL_W, SMALL_H, 0);  // P2 near-right
+        l.panel[2] = panel(0, 0, SMALL_W, SMALL_H, 180);                                      // P3 far-left
         if (player_count == 4) {
-            l.panel[3] = panel(0, SMALL_H + SLATE_SEAM_PX, SMALL_W, SMALL_H, 0);
+            l.panel[3] = panel(SMALL_W + SLATE_SEAM_PX, 0, SMALL_W, SMALL_H, 180);            // P4 far-right
         } else {
             l.empty_valid = true;
-            l.empty = rect(0, SMALL_H + SLATE_SEAM_PX, SMALL_W, SMALL_H);
+            l.empty = rect(SMALL_W + SLATE_SEAM_PX, 0, SMALL_W, SMALL_H);                     // far-right is empty
         }
         l.hub_valid = true;
         l.hub = rect(198, 138, 84, 44);
@@ -112,12 +112,8 @@ static int32_t distance_sq(const slate_panel_t *p, int16_t x, int16_t y)
     return dx * dx + dy * dy;
 }
 
-int slate_layout_hit_ignoring_hub(const slate_layout_t *layout, int16_t x, int16_t y)
+static int nearest_panel(const slate_layout_t *layout, int16_t x, int16_t y)
 {
-    const int hit = panel_at(layout, x, y);
-    if (hit >= 0 || !layout->hub_valid || !in_rect(&layout->hub, x, y)) {
-        return hit;
-    }
     int best = 0;
     int32_t best_d = distance_sq(&layout->panel[0], x, y);
     for (uint8_t i = 1; i < layout->player_count; i++) {
@@ -128,6 +124,27 @@ int slate_layout_hit_ignoring_hub(const slate_layout_t *layout, int16_t x, int16
         }
     }
     return best;
+}
+
+int slate_layout_hub_opener(const slate_layout_t *layout, int16_t x, int16_t y)
+{
+    if (!layout->hub_valid || !in_rect(&layout->hub, x, y)) {
+        return panel_at(layout, x, y);
+    }
+    // Far side = top (smaller y): only the hub's top third. Near seats are the
+    // panels in the bottom half; seats are picked by x within a side.
+    const bool far_side = y < layout->hub.y + layout->hub.h / 3;
+    const bool right = x >= layout->hub.x + layout->hub.w / 2;
+    int seat = -1;
+    for (uint8_t i = 0; i < layout->player_count; i++) {
+        const slate_panel_t *p = &layout->panel[i];
+        const bool p_far = p->rotation == 180;
+        const bool p_right = layout->player_count > 2 && p->x > 0;
+        if (p_far == far_side && (layout->player_count == 2 || p_right == right)) {
+            seat = i;
+        }
+    }
+    return seat >= 0 ? seat : nearest_panel(layout, x, y);
 }
 
 bool slate_layout_to_local(const slate_layout_t *layout, uint8_t player, int16_t x, int16_t y,

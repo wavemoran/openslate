@@ -68,13 +68,13 @@ static void diagram_draw(lv_event_t *e)
     outline(layer, edge, x, y, x + DIAGRAM_W - 1, y + DIAGRAM_H - 1);
     if (count == 3) {
         // TODO(design): 3P tile diagram. The PNG still shows the old T. This is
-        // the 4P board with the near-left seat (bottom left) drawn empty: that
-        // quadrant has no outline.
+        // the 4P board with the far-right seat (top right) drawn empty: that
+        // quadrant has no outline (owner decision 2026-11-30, SPEC section 3).
         lv_draw_rect_dsc_t clear;
         lv_draw_rect_dsc_init(&clear);
         clear.bg_color = lv_obj_get_style_bg_color(lv_obj_get_parent(obj), 0);
         clear.bg_opa = LV_OPA_COVER;
-        const lv_area_t hole = { x, y + 19, x + 25, y + DIAGRAM_H - 1 };
+        const lv_area_t hole = { x + 27, y, x + DIAGRAM_W - 1, y + 15 };
         lv_draw_rect(layer, &clear, &hole);
     }
     if (count >= 3) {

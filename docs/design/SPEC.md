@@ -59,16 +59,18 @@ On a panel that isn't the default, all of that panel's chrome (name, −/+ hints
 
 ## 3. Seating and panel geometry
 
-Seams are 2 px AMBER. Player order runs clockwise. Each panel is laid out in **its player's own frame** (as if upright for them), then rotated into place.
+Seams are 2 px AMBER. Seat order: see the owner decision below. Each panel is laid out in **its player's own frame** (as if upright for them), then rotated into place.
 
 | Players | Board | Panels (screen coords) | Player frame |
 | --- | --- | --- | --- |
 | 1 | Landscape 480 × 320 | One panel, upright | 480 × 320 |
-| 2 | Portrait 320 × 480 | P1 top `0,0 320×239` at 180°; P2 bottom `0,241 320×239` upright | 320 × 239 |
-| 3 | Landscape, the 4P board with one empty seat | P1 far-left and P2 far-right at 180°, P3 near-right upright; the near-left panel is empty (black, not a counting target) | 239 × 159 |
-| 4 | Landscape 2 × 2 | P1 far-left 180°, P2 far-right 180°, P3 near-right upright, P4 near-left upright; each 239 × 159 | 239 × 159 |
+| 2 | Portrait 320 × 480 | P1 near (bottom) `0,241 320×239` upright; P2 far (top) `0,0 320×239` at 180° | 320 × 239 |
+| 3 | Landscape, the 4P board with one empty seat | P1 near-left and P2 near-right upright, P3 far-left at 180°; the far-right seat is empty (black, not a counting target) | 239 × 159 |
+| 4 | Landscape 2 × 2 | P1 near-left upright, P2 near-right upright, P3 far-left 180°, P4 far-right 180°; each 239 × 159 | 239 × 159 |
 
-**Owner decision (2026-11-21):** the T-shaped 3P layout and its 90° end seat were dropped. Three players use the 4P board with the near-left seat empty, so no panel, card or menu is ever drawn at 90°. Everything below that mentions the 3P end seat (big-frame rules for it, the `07` ring, portrait end-seat cards, the "3P end seat" setting) no longer applies. The firmware uses LVGL 9.6, like OpenPuck.
+**Owner decision (2026-11-21):** the T-shaped 3P layout and its 90° end seat were dropped. Three players use the 4P board with one seat empty, so no panel, card or menu is ever drawn at 90°. Everything below that mentions the 3P end seat (big-frame rules for it, the `07` ring, portrait end-seat cards, the "3P end seat" setting) no longer applies. The firmware uses LVGL 9.6, like OpenPuck.
+
+**Owner decision (2026-11-30): seat order.** The seats are numbered from the near side (the bottom half, rotation 0) and then the far side (the top half, rotation 180), left to right as seen from the near side. 4P: P1 near-left, P2 near-right, P3 far-left, P4 far-right. 3P: the same board with the far-right seat empty. 2P: P1 near (bottom, upright), P2 far (top, 180°). 1P is unchanged. This replaces the clockwise order shown in the reference PNGs (`03`, `04`, `05`, `06`, `07` and anything else that shows a board), and the default names and colors below (§7) replace theirs too: the PNGs in `docs/design/screens` predate these decisions and still show the old order. `tools/golden.py` lists the scenes that deviate for this reason.
 
 ## 4. Counter panel
 
@@ -84,7 +86,7 @@ Coordinates are in the player's frame. "Small" = 239 × 159, "big" = 320 × 239 
 
 Placement rules (these came out of review, so follow them):
 
-1. **Icons sit top left.** They move to the **top right** only where the center hub would cover them. Today that's 3P P3 (near), 4P P1 (far-left) and 4P P3 (near-right). Compute it from the hub's rectangle, don't hard-code it.
+1. **Icons sit top left.** They move to the **top right** only where the center hub would cover them. Today that's P2 (near-right) and P3 (far-left), the same in 3P and 4P. Compute it from the hub's rectangle, don't hard-code it.
 2. **The name is centered at the top.** If the hub would cover it, push the name down below the hub and shift the damage area down to match. Today that's the 3P end seat: name top 52, damage area from top 72.
 3. **In 2P the names sit top right** (right 12), because the hub sits on the seam at the center of both frames' top edges.
 4. **2P battery** (when enabled) sits on the seam at the far right: right 6, vertically centered on the seam, BG behind it, 13 px MUTED "80%" plus a battery glyph.
@@ -109,7 +111,7 @@ Rejected alternatives (pictures included for context only): B, lower-right corne
 
 ## 6. Ring menu (`06`, `07`)
 
-The board dims (numbers DIM_NUMBER, seams DIM_SEAM). A 300 px ring opens centered on the screen (`90,10`), with 6 sectors separated by LINE_STRONG lines and a 46 px-radius center. **Facing:** the ring and every card face the player whose panel the finger was in when the hold started: 0° or 180°, or 90° for the 3P end seat. The center shows the mark (32 px) and "Close", and closes the ring. A pressed sector fills with VIOLET_PRESSED.
+The board dims (numbers DIM_NUMBER, seams DIM_SEAM). A 300 px ring opens centered on the screen (`90,10`), with 6 sectors separated by LINE_STRONG lines and a 46 px-radius center. **Facing:** the ring and every card face the player whose panel the finger was in when the hold started: 0° or 180°. **Hub hold (owner decision 2026-11-30):** the hub sits over all the panels, so the near seats are favored. Only a press in the hub's far third (the top third, `y < hub.y + hub.h/3`) counts as the far side; the middle and near two-thirds count as the near side. Left or right follows x (left of the hub's center is the left seat). In 3P, a far-right press (whose seat is empty) goes to the nearest existing panel. In 2P there is one seat per side. A press outside the hub faces the panel under it (`slate_layout_hub_opener`). The center shows the mark (32 px) and "Close", and closes the ring. A pressed sector fills with VIOLET_PRESSED.
 
 Sectors, clockwise from the top. Each has a 17 px label and a 13 px MUTED value line.
 
@@ -132,7 +134,7 @@ Common: padding 12/16, gaps 12, buttons ≥ 44 px tall. Primary button VIOLET wi
 
 - **08 Reset:** "Start this game over?" (28 px). It lists what resets (damage to 0 for all players, timer back to its length and paused, history cleared) and what stays (players, names, icons, colors). Buttons: Cancel, and **Reset game** (primary, 2:1 width).
 - **09/10 Game setup:** Start button (top right, "Start · 4 players"). Player count 1–4 as tiles, each with a small seating diagram (AMBER seams). Counting mode: "− left · right +" / "− bottom · top +". Footnote: damage starts at 0, up to 99; saved as that player count's default.
-- **11 Player card:** back ("Player 4") and Done. A name row (current icons + name in the player's text color, "Edit name" opens the keyboard). Six aspect tiles: **pick up to 3**; a numbered VIOLET badge shows the pick order, and the panel shows them in that order. Then a row of 10 color circles (40 px drawn, 44 px targets): default, 4 backgrounds, 4 text colors, and + (custom). The selected one gets a VIOLET ring. Default names: **Dedra, Syril, Cassian, Bix** (P1–P4).
+- **11 Player card:** back ("Player N", N the seat number; `11` shows Bix as "Player 4", Bix is now P2) and Done. A name row (current icons + name in the player's text color, "Edit name" opens the keyboard). Six aspect tiles: **pick up to 3**; a numbered VIOLET badge shows the pick order, and the panel shows them in that order. Then a row of 10 color circles (40 px drawn, 44 px targets): default, 4 backgrounds, 4 text colors, and + (custom). The selected one gets a VIOLET ring. Default names and colors (owner decision 2026-11-30, in seat order): **Cassian** (red background), **Bix** (yellow text), **Dedra** (green background), **Syril** (blue background) for P1–P4. Each keeps the default icons it had before (Cassian heroism, cunning, aggression; Bix heroism; Dedra command, villainy; Syril vigilance, villainy).
 - **12 Timer:** counts down. The big time (64 px, "41:08", "left of 55 min"), length stepper −5 / value / +5 (5–180 min, **default 55**), then Pause/Start (primary), Reset and Timer off. Overtime counts up in OVERTIME.
 - **13 History:** up to 200 changes, newest first. Rows (40 px, LINE bottom border): first aspect icon + name · change ("+3") · new total ("→ 7", MUTED) · game time (13 px, MUTED, right aligned). **Touch-scroll** the list; a thin LINE track with a VIOLET_LINE thumb at the right edge. No filters, no page buttons.
 - **14 Settings:** one card, no scrolling, a 2 × 3 grid. Brightness (−/value/+), Auto-off (−/value/+), Battery (Off / Icon / Icon + %), Hold step (±1 / ±5), 3P end seat (Left end / Right end), About (mark + "OpenSlate v0.1.0").
