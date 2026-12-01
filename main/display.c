@@ -29,9 +29,12 @@ static const char *TAG = "display";
 #define BACKLIGHT_LEDC_CHANNEL  LEDC_CHANNEL_0
 #define BACKLIGHT_DUTY_MAX      1023                 // 10 bit
 #define TOUCH_POLL_MS           16                   // about 60 Hz while active
-// The AXS15231B drops a held finger for a read or two now and then (seen on the
-// first board, often while a full frame is going out). Only this many empty
-// reads in a row count as a lift (3 x 16 ms, still far quicker than a re-tap).
+// The AXS15231B garbles a read now and then while a finger is held (a point
+// count over 2; seen on the first board, often while a full frame is going out).
+// A real lift always comes as an explicit lift event and releases at once; only
+// this many garbled or empty reads in a row also count as a lift (3 x 16 ms).
+// The point read right after a garbled one can jump 15 px or more and come
+// back, which made a tap look like a swipe, so that one point is not used.
 #define TOUCH_RELEASE_READS     3
 #define TOUCH_I2C_TIMEOUT_MS    20
 #define STRIP_BUFFERS           2
@@ -295,24 +298,34 @@ static void touch_read_cb(lv_indev_t *indev, lv_indev_data_t *data)
     static const uint8_t command[11] = { 0xb5, 0xab, 0xa5, 0x5a, 0, 0, 0, 0x0e, 0, 0, 0 };
     uint8_t buf[14] = { 0 };
     bool pressed = false;
-    if (i2c_master_transmit_receive(s_touch_dev, command, sizeof(command), buf, sizeof(buf),
-                                    TOUCH_I2C_TIMEOUT_MS) == ESP_OK &&
-        buf[0] != 0xff && buf[1] > 0 && buf[1] <= 2) {
+    bool lifted = false;   // the controller said the finger came up
+    static bool after_garbled;   // the previous read was garbled while a finger was held
+    const esp_err_t err = i2c_master_transmit_receive(s_touch_dev, command, sizeof(command), buf, sizeof(buf),
+                                                      TOUCH_I2C_TIMEOUT_MS);
+    if (err == ESP_OK && buf[0] != 0xff && buf[1] > 0 && buf[1] <= 2) {
         const int x = ((buf[2] & 0x0f) << 8) | buf[3];
         const int y = ((buf[4] & 0x0f) << 8) | buf[5];
         const int event = buf[2] >> 6;   // 1 = lift up
-        if (event != 1 && x < BOARD_LCD_H_RES && y < BOARD_LCD_V_RES) {
-            last.x = x;
-            last.y = y;
+        if (event == 1) {
+            lifted = true;
+        } else if (x < BOARD_LCD_H_RES && y < BOARD_LCD_V_RES) {
+            if (!after_garbled) {   // the first point after a garbled read can be off by 15 px or more
+                last.x = x;
+                last.y = y;
+            }
             pressed = true;
         }
     }
+    const bool garbled = !pressed && !lifted;
     static int empty_reads = TOUCH_RELEASE_READS;
     if (pressed) {
         empty_reads = 0;
+    } else if (lifted) {
+        empty_reads = TOUCH_RELEASE_READS;   // a real lift: release now, ready for the next tap
     } else if (empty_reads < TOUCH_RELEASE_READS && ++empty_reads < TOUCH_RELEASE_READS) {
-        pressed = true;   // a dropout, not a lift: keep the finger where it was
+        pressed = true;   // a garbled read, not a lift: keep the finger where it was
     }
+    after_garbled = garbled && pressed;   // only while a finger is held, never before a new press
     data->point = last;   // native portrait coordinates; LVGL rotates them
     data->state = pressed ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
 }
