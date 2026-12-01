@@ -10,13 +10,15 @@ static const uint8_t MAGIC[4] = { 'O', 'S', 'S', 'T' };
 #define HEADER_SIZE      5   // magic + version
 #define CRC_SIZE         4
 #define GLOBAL_BYTES     8
-#define PROFILE_BYTES    21  // name (12) + 3 icons + 2 RGB colors
+#define PROFILE_BYTES    (SLATE_NAME_MAX + SLATE_ICON_PICKS + 6)  // name + icons + 2 RGB colors
+#define ICONS_OFFSET     SLATE_NAME_MAX
+#define BG_OFFSET        (ICONS_OFFSET + SLATE_ICON_PICKS)
+#define TEXT_OFFSET      (BG_OFFSET + 3)
 #define PRESET_BYTES     (1 + SLATE_MAX_PLAYERS * PROFILE_BYTES)
 #define V1_SIZE          (HEADER_SIZE + GLOBAL_BYTES + SLATE_MAX_PLAYERS * PRESET_BYTES + CRC_SIZE)
 #define MIN_ENCODED_SIZE (HEADER_SIZE + CRC_SIZE)
 
 _Static_assert(V1_SIZE <= SLATE_SETTINGS_ENCODED_MAX, "SLATE_SETTINGS_ENCODED_MAX too small");
-_Static_assert(SLATE_NAME_MAX == 12, "profile layout assumes 12-byte names");
 
 static const uint8_t AUTO_OFF_CHOICES[] = { 1, 2, 5, 10, 15, 20, 30, 45, 60 };
 #define AUTO_OFF_COUNT (sizeof(AUTO_OFF_CHOICES) / sizeof(AUTO_OFF_CHOICES[0]))
@@ -197,9 +199,9 @@ size_t slate_settings_encode(const slate_settings_t *settings, uint8_t *buf, siz
             const slate_player_t *pl = &preset->players[j];
             memset(p, 0, SLATE_NAME_MAX);
             memcpy(p, pl->name, strnlen(pl->name, SLATE_NAME_MAX));
-            memcpy(p + 12, pl->icons, SLATE_ICON_PICKS);
-            put_rgb(p + 15, pl->bg);
-            put_rgb(p + 18, pl->text);
+            memcpy(p + ICONS_OFFSET, pl->icons, SLATE_ICON_PICKS);
+            put_rgb(p + BG_OFFSET, pl->bg);
+            put_rgb(p + TEXT_OFFSET, pl->text);
             p += PROFILE_BYTES;
         }
     }
@@ -221,9 +223,9 @@ static bool decode_profile(const uint8_t *p, slate_player_t *pl)
         }
     }
     memcpy(pl->name, p, len);
-    memcpy(pl->icons, p + 12, SLATE_ICON_PICKS);
-    pl->bg = get_rgb(p + 15);
-    pl->text = get_rgb(p + 18);
+    memcpy(pl->icons, p + ICONS_OFFSET, SLATE_ICON_PICKS);
+    pl->bg = get_rgb(p + BG_OFFSET);
+    pl->text = get_rgb(p + TEXT_OFFSET);
     return true;
 }
 

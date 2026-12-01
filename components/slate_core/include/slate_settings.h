@@ -83,10 +83,10 @@ uint8_t slate_settings_step_brightness(uint8_t percent, int dir);
 //   version 1: header (5), then 8 global bytes: brightness, auto_off_enabled,
 //              auto_off_minutes, battery_display, repeat_step, timer_minutes,
 //              timer_enabled, player_count; then for each preset: counting_mode
-//              and 4 profiles of name (12 bytes, NUL padded), 3 icon bytes,
-//              background R, G, B, text R, G, B (21 bytes each); crc32.
+//              and 4 profiles of name (16 bytes, NUL padded), 3 icon bytes,
+//              background R, G, B, text R, G, B (25 bytes each); crc32.
 // Returns bytes written, or 0 if cap is too small.
-#define SLATE_SETTINGS_ENCODED_MAX 360
+#define SLATE_SETTINGS_ENCODED_MAX 424
 size_t slate_settings_encode(const slate_settings_t *settings, uint8_t *buf, size_t cap);
 // *settings is untouched on error (caller falls back to defaults).
 slate_state_result_t slate_settings_decode(const uint8_t *buf, size_t len, slate_settings_t *settings);

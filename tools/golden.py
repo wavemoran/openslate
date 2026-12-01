@@ -61,17 +61,18 @@ SCENE_MAX = {
 
 # Scenes that deviate from their reference PNG on purpose. The references
 # (docs/design/screens) predate the owner's 2026-11-30 seat-order decision
-# (SPEC section 3): seats now run P1 near-left, P2 near-right, P3 far-left,
+# (SPEC section 3) and the default players: seats now run P1 near-left, P2 near-right, P3 far-left,
 # P4 far-right (2P: P1 bottom, P2 top) with the default names and colors
-# Cassian (red), Bix (yellow text), Dedra (green), Syril (blue). A scene is
+# Rey (blue), Kylo Ren (green text), Osha (yellow text), Darth Sidious (red). A scene is
 # listed only if its board shows that order, names and colors and cannot be
 # scripted to match the reference. They are reported as "deviates (seat
-# order)", never fail, and keep their limit only for information. Scenes whose
+# order, default players)", never fail, and keep their limit only for information. Scenes whose
 # reference can still be met (the 1P and 2P counters are scripted with the
 # design's names and colors; the ring's board is dimmed and passes) are not here.
 # Remove an entry when its reference PNG is re-rendered.
-DEVIATES_SEAT_ORDER = {
+DEVIATES_DEFAULTS = {
     "05-counter-4p",
+    "13-history-card",
 }
 
 
@@ -122,8 +123,8 @@ def main():
             continue
         img.save(os.path.join(diff_dir, name + ".png"))
         limit = SCENE_MAX.get(name, args.max)
-        if name in DEVIATES_SEAT_ORDER:
-            print("%-24s %6.2f %% differ  deviates (seat order)" % (name, pct))
+        if name in DEVIATES_DEFAULTS:
+            print("%-24s %6.2f %% differ  deviates (seat order, default players)" % (name, pct))
             continue
         over = pct > limit
         failed |= over

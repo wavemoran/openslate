@@ -141,7 +141,7 @@ static void customize(void)
     s.timer_enabled = false;
     s.player_count = 3;
     s.presets[3].counting_mode = SLATE_COUNT_BOTTOM_TOP;
-    strcpy(s.presets[3].players[2].name, "Twelve chars!");   // truncated below
+    strcpy(s.presets[3].players[2].name, "Seventeen chars!!");   // truncated below
     s.presets[3].players[2].name[SLATE_NAME_MAX] = '\0';
     memset(s.presets[3].players[2].icons, SLATE_ICON_NONE, SLATE_ICON_PICKS);
     s.presets[3].players[2].bg = 0x123456;
@@ -156,7 +156,7 @@ static void test_encode_decode_round_trip(void)
     TEST_ASSERT_TRUE(slate_settings_is_valid(&s));
     uint8_t buf[SLATE_SETTINGS_ENCODED_MAX];
     size_t n = slate_settings_encode(&s, buf, sizeof(buf));
-    TEST_ASSERT_EQUAL(357, n);
+    TEST_ASSERT_EQUAL(421, n);
     TEST_ASSERT_EQUAL_MEMORY("OSST", buf, 4);
     slate_settings_t out;
     TEST_ASSERT_EQUAL(SLATE_STATE_OK, slate_settings_decode(buf, n, &out));
@@ -169,9 +169,9 @@ static void test_encode_decode_round_trip(void)
     TEST_ASSERT_EQUAL_UINT8(90, buf[10]);
     TEST_ASSERT_EQUAL_UINT8(3, buf[12]);
     TEST_ASSERT_EQUAL_UINT8(SLATE_COUNT_LEFT_RIGHT, buf[13]);
-    TEST_ASSERT_EQUAL_UINT8(SLATE_ICON_HEROISM, buf[14 + 12]);      // P1 first icon
-    TEST_ASSERT_EQUAL_HEX8(0xC8, buf[14 + 15]);                     // P1 bg R
-    TEST_ASSERT_EQUAL_HEX8(0xFF, buf[14 + 18]);                     // P1 text R
+    TEST_ASSERT_EQUAL_UINT8(SLATE_ICON_VIGILANCE, buf[14 + 16]);      // P1 first icon
+    TEST_ASSERT_EQUAL_HEX8(0x3B, buf[14 + 19]);                     // P1 bg R
+    TEST_ASSERT_EQUAL_HEX8(0xFF, buf[14 + 22]);                     // P1 text R
 }
 
 static void test_defaults_round_trip(void)
@@ -187,7 +187,7 @@ static void test_defaults_round_trip(void)
 static void test_encode_rejects_small_buffer(void)
 {
     uint8_t buf[SLATE_SETTINGS_ENCODED_MAX];
-    TEST_ASSERT_EQUAL(0, slate_settings_encode(&s, buf, 356));
+    TEST_ASSERT_EQUAL(0, slate_settings_encode(&s, buf, 420));
 }
 
 static slate_state_result_t decode(const uint8_t *buf, size_t len)
@@ -278,16 +278,16 @@ static void test_decode_rejects_invalid_fields_with_a_valid_crc(void)
     expect_invalid_with_byte(12, 0);    // player_count
     expect_invalid_with_byte(13, 2);                // counting mode of preset 0
     expect_invalid_with_byte(14, ' ');              // leading space in a name
-    expect_invalid_with_byte(14 + 12, 6);           // icon out of range
-    expect_invalid_with_byte(14 + 12, SLATE_ICON_NONE);   // first pick empty but the second is set
-    expect_invalid_with_byte(14 + 21 * 2 + 3, '\n');      // control char in a name
+    expect_invalid_with_byte(14 + 16, 6);           // icon out of range
+    expect_invalid_with_byte(14 + 16, SLATE_ICON_NONE);   // first pick empty but the second is set
+    expect_invalid_with_byte(14 + 25 * 2 + 3, '\n');      // control char in a name
 }
 
 static void test_decode_rejects_repeated_icons(void)
 {
     uint8_t buf[SLATE_SETTINGS_ENCODED_MAX];
     size_t n = slate_settings_encode(&s, buf, sizeof(buf));
-    buf[14 + 13] = buf[14 + 12];    // P1 picks the same icon twice
+    buf[14 + 17] = buf[14 + 16];    // P1 picks the same icon twice
     reseal(buf, n);
     TEST_ASSERT_EQUAL(SLATE_STATE_ERR_INVALID, decode(buf, n));
 }
@@ -304,12 +304,12 @@ static void test_decode_rejects_dirty_name_padding(void)
 
 static void test_full_length_name_round_trips(void)
 {
-    memcpy(s.presets[0].players[0].name, "abcdefghijkl", 12);
+    memcpy(s.presets[0].players[0].name, "abcdefghijklmnop", 16);
     uint8_t buf[SLATE_SETTINGS_ENCODED_MAX];
     size_t n = slate_settings_encode(&s, buf, sizeof(buf));
     slate_settings_t out;
     TEST_ASSERT_EQUAL(SLATE_STATE_OK, slate_settings_decode(buf, n, &out));
-    TEST_ASSERT_EQUAL_STRING("abcdefghijkl", out.presets[0].players[0].name);
+    TEST_ASSERT_EQUAL_STRING("abcdefghijklmnop", out.presets[0].players[0].name);
 }
 
 int main(void)

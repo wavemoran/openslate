@@ -10,7 +10,7 @@
 extern "C" {
 #endif
 
-#define SLATE_NAME_MAX    12      // bytes, not counting the NUL
+#define SLATE_NAME_MAX    16      // bytes, not counting the NUL
 #define SLATE_ICON_COUNT  6
 #define SLATE_ICON_NONE   0xFF
 #define SLATE_ICON_PICKS  3       // most icons one player can pick
@@ -29,7 +29,7 @@ typedef enum {
 
 typedef struct {
     // Printable ASCII (0x20-0x7E) only, no leading or trailing space. Empty
-    // means "show the seat's default name" (Dedra, Syril, Cassian, Bix).
+    // means "show the seat's default name" (Rey, Kylo Ren, Osha, Darth Sidious).
     char name[SLATE_NAME_MAX + 1];
     // Picks in the order they were made, packed at the front; unused slots are
     // SLATE_ICON_NONE. No icon appears twice.
@@ -41,15 +41,15 @@ typedef struct {
 // "Vigilance" etc., or "" if icon is out of range (including SLATE_ICON_NONE).
 const char *slate_icon_name(slate_icon_t icon);
 
-// Default name of a seat (0-based): "Dedra", "Syril", "Cassian", "Bix". Seats
+// Default name of a seat (0-based): "Rey", "Kylo Ren", "Osha", "Darth Sidious". Seats
 // beyond the fourth fall back to seat 0.
 const char *slate_player_default_name(uint8_t index);
 
 // Default profile for a seat: empty name (so the seat default shows), and
-//   P1 command, villainy; Default colors
-//   P2 vigilance, villainy; Blue background
-//   P3 heroism, cunning, aggression; Red background
-//   P4 heroism; Yellow text
+//   P1 vigilance, heroism; Blue background
+//   P2 command, villainy; Green text on black
+//   P3 cunning, heroism; Yellow text on black
+//   P4 aggression, villainy; Red background
 // Seats beyond the fourth fall back to seat 0.
 void slate_player_default(slate_player_t *player, uint8_t index);
 
