@@ -383,6 +383,7 @@ void ui_ring_open(lv_obj_t *screen, const slate_layout_t *layout, uint8_t opener
     // The center: the mark and "Close". The mark is point-symmetric, so a far ring
     // needs no turn, only the mirrored position.
     lv_obj_t *mark = logo_create(s_disc, LOGO_WIDTH_RING);
+    lv_obj_update_layout(mark);   // a new object's height reads 0 until laid out
     const int32_t mh = lv_obj_get_height(mark);
     lv_obj_set_pos(mark, turn_x(RING_SIZE / 2 - LOGO_WIDTH_RING / 2 + (s_far ? LOGO_WIDTH_RING : 0)),
                    turn_y(MARK_TOP + (s_far ? mh : 0)));
