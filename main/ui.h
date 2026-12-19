@@ -36,8 +36,8 @@ void ui_rebuild(void);
 // the press started in: the ring opens facing that seat (ui_ring.c).
 void ui_open_ring(uint8_t opener_player);
 
-// Back one step: pops the topmost card (the last one returns to the board), or
-// closes the ring. Returns false if nothing is open. The power key's short
+// Back one step: pops the topmost card (the last one returns to the ring menu
+// if it was opened there, else to the board), or closes the ring. Returns false if nothing is open. The power key's short
 // press calls it (power.c).
 bool ui_back(void);
 

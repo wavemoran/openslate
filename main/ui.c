@@ -179,6 +179,18 @@ bool ui_back(void)
     return false;
 }
 
+// Open a first card in place of the ring (if it is open), and remember that it
+// came from there.
+static void open_first_card(const ui_card_def_t *def, uint8_t opener, void *arg)
+{
+    const bool from_ring = ui_ring_is_open();
+    ui_ring_close();
+    ui_card_ctx_t *card = ui_card_push(def, opener, arg);
+    if (card) {
+        card->from_ring = from_ring;
+    }
+}
+
 void ui_open_card(ui_card_t card, uint8_t opener_player)
 {
     ESP_LOGI(TAG, "card %d requested by player %d", (int)card, opener_player + 1);
@@ -192,14 +204,12 @@ void ui_open_card(ui_card_t card, uint8_t opener_player)
     case UI_CARD_PLAYERS:    ui_open_player_card(opener_player); return;
     }
     if (def) {
-        ui_ring_close();   // the card replaces the ring
-        ui_card_push(def, opener_player, NULL);
+        open_first_card(def, opener_player, NULL);
     }
 }
 
 void ui_open_player_card(uint8_t player)
 {
     ESP_LOGI(TAG, "player card requested for player %d", player + 1);
-    ui_ring_close();
-    ui_card_push(&UI_CARD_DEF_PLAYER, player, (void *)(uintptr_t)player);
+    open_first_card(&UI_CARD_DEF_PLAYER, player, (void *)(uintptr_t)player);
 }

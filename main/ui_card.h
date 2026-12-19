@@ -1,7 +1,7 @@
 // The card framework (SPEC section 7). A card is a full-screen page that faces
 // the player who opened it. Cards live in a stack: the ring menu (or a parent
 // card) pushes one, ui_back() / the header's back button pops it, and popping
-// the last one returns to the board.
+// the last one returns to the ring menu if it was opened there, else the board.
 //
 // Writing a card:
 //   1. Define a ui_card_def_t with a build function (and optionally tick and
@@ -15,7 +15,8 @@
 //   3. Keep a card's state in file-scope statics (one instance of a card is
 //      open at a time) and reset it in build. Free anything in destroy.
 //   4. A card that opens another card calls ui_card_push_child (same facing);
-//      one that finishes calls ui_card_pop (or ui_card_close_all).
+//      one that is cancelled calls ui_card_pop, and one that finishes
+//      calls ui_card_close_all (a child card: ui_card_pop).
 //
 // Facing: near seats use BOARD_LANDSCAPE_ROTATION, far seats the opposite
 // landscape rotation; on the 2P board the near seat (P1, bottom) uses portrait 0
@@ -47,6 +48,7 @@ struct ui_card {
     bool portrait;                  // true for a card facing a 2P player
     bool far;                       // opened by a far seat (display turned 180 from the near one)
     uint8_t opener;                 // 0-based seat that opened it
+    bool from_ring;                 // opened from the ring menu: back returns there
     lv_display_rotation_t rotation; // the display rotation the card uses
     void *arg;                      // what the opener passed to push
 };
@@ -58,7 +60,7 @@ ui_card_ctx_t *ui_card_push(const ui_card_def_t *def, uint8_t opener, void *arg)
 // Open a card on top of the top one, facing the same way (no turn).
 ui_card_ctx_t *ui_card_push_child(const ui_card_def_t *def, void *arg);
 // Close the top card. The last one returns to the board (rebuilt, with the
-// board's own rotation). Returns false if no card is open.
+// board's own rotation), with the ring menu open if the card came from it. Returns false if no card is open.
 bool ui_card_pop(void);
 // Close every card and rebuild the board (use after changing the game).
 void ui_card_close_all(void);

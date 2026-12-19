@@ -103,7 +103,7 @@ static void done_cb(lv_event_t *e)
 {
     (void)e;
     counter_set_player(s.seat, &s.work, lv_tick_get());
-    ui_card_pop();   // the last card: back to the board, rebuilt with the new profile
+    ui_card_close_all();   // done: the board, rebuilt with the new profile
 }
 
 // ---- Layout ----

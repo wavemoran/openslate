@@ -98,7 +98,12 @@ bool ui_card_pop(void)
         return false;
     }
     if (s_depth == 1) {
+        const bool from_ring = s_stack[0].from_ring;
+        const uint8_t opener = s_stack[0].opener;
         ui_rebuild();   // the board's rotation and a fresh board; discards the card
+        if (from_ring) {
+            ui_open_ring(opener);   // one step back is the menu
+        }
         return true;
     }
     lv_obj_t *parent = s_stack[s_depth - 2].screen;

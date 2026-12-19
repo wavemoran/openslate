@@ -426,7 +426,9 @@ static bool scene_ring_far(void)
     ring_board_4p();
     open_ring_for(SEAT_P3);
     touch_tap(240, 270, 100);   // the ring's History sector is at the bottom now: opens the History placeholder card (the ring closes)
-    check(ui_back(), "the card is open");
+    check(ui_card_is_open(), "the card is open");
+    check(ui_back() && !ui_card_is_open(), "back closes the card");
+    check(ui_back(), "back was on the ring menu");
     check(!ui_back(), "back is on the board, nothing left");
     open_ring_for(SEAT_P3);
     touch_down(240, 275);   // the far ring's History, at the bottom
@@ -466,6 +468,21 @@ static bool scene_ring_pressed(void)
     open_ring_at(HUB_NEAR_4P);
     touch_tap(20, 20, 100);     // outside the ring closes
     check(!ui_back(), "outside closed the ring");
+    // The header's back goes to the ring too; Done on the player card does not.
+    open_ring_at(HUB_NEAR_4P);
+    touch_tap(330, 100, 100);   // Timer
+    check(ui_card_is_open(), "the timer card opened");
+    touch_tap(30, 34, 100);     // the header's back
+    check(!ui_card_is_open(), "the header's back closed the card");
+    check(ui_back() && !ui_back(), "the header's back went to the ring");
+    open_ring_at(HUB_NEAR_4P);
+    touch_tap(150, 210, 100);   // Players
+    check(ui_card_is_open(), "the player card opened");
+    touch_tap(440, 34, 100);    // Done
+    check(!ui_card_is_open() && !ui_back(), "Done went to the board");
+    // A card opened by holding a name (no ring) goes back to the board.
+    ui_open_player_card(SEAT_P1);
+    check(ui_back() && !ui_back(), "back from a name's card is the board");
     return ok && !s_failed;
 }
 

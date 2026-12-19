@@ -124,7 +124,7 @@ Sectors, clockwise from the top. Each has a 17 px label and a 13 px MUTED value 
 | Lower left | Players | "names · icons" | Player picker (not yet designed), then the player card |
 | Upper left | Reset | "start over" | Reset card |
 
-**Back:** a short press of power always goes back one step. Every card also has an on-screen back: a VIOLET chevron plus the title, 44 px tall, top left.
+**Back:** a short press of power always goes back one step. Every card also has an on-screen back: a VIOLET chevron plus the title, 44 px tall, top left. From a card opened in the ring menu, both go back to the ring menu, and from there to the counter (owner, 2026-12-19, after trying the board). A card opened by holding a name goes back to the counter. Finishing a card (Done on the player card, Start, Reset game) goes straight to the counter.
 
 ## 7. Cards
 
