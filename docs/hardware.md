@@ -124,5 +124,6 @@ board.
   from its top edge to its middle (about ±10 px), so a hub hold can't tell the
   near and far sides apart. It always faces the near seats.
 - **Still to check:** multi-touch, the PWR key through the AXP2101 (short press
-  and hold), battery level and charging, charging while off, light sleep and
-  current draw.
+  and hold; the handling is implemented in `main/power.c` and `main/pmic.c`
+  but unverified on the board), battery level and charging, charging while
+  off, light sleep and current draw.

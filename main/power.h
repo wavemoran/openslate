@@ -1,32 +1,37 @@
-// The power key. The AXP2101 owns the key, so a short press reaches the app
-// through the PMIC (see docs/hardware.md): a short press means "back".
+// The power key. The AXP2101 owns the key's power-on and its long-press
+// backstop; the app watches the key level itself (see docs/hardware.md): a
+// short press means "back", a hold of 0.5 s shows the power-off screen, and a
+// hold of 2 s saves, turns the backlight off and cuts power once the key is
+// let go.
 #pragma once
 
 #include <stdbool.h>
 
-// Start watching the power key. Stub for now.
-// TODO(device): poll the AXP2101 over I2C (the TCA9554 INT and the PMIC IRQ are
-// not wired to the ESP32, so there is no interrupt to wait on). Read the IRQ
-// status registers (or EXIO6, high while the key is pressed) a few times a
-// second from a low-priority task, clear the "short press" bit and call
-// power_short_press() for each one. Long press is handled by the PMIC itself.
+// Start the AXP2101 and a low-priority task that polls the key (EXIO6, high
+// while pressed) every 20 ms: the TCA9554 INT and the PMIC IRQ are not wired
+// to the ESP32, so there is no interrupt to wait on. The task calls
+// power_short_press, power_hold_progress and power_prepare_off, then writes
+// the PMIC power-off bit. If the PMIC is missing the app still runs, but it
+// cannot switch itself off.
 void power_start(void);
 
 // A short press of the power key was seen. Callable from any task: it takes the
-// LVGL lock and calls ui_back() on the LVGL task. The AXP2101 poll calls this.
+// LVGL lock (waits for it) and calls ui_back() on the LVGL task.
 void power_short_press(void);
 
 // Save everything unsaved (the game, history, timer and settings) before the
 // device powers off. Callable from any task; it writes on the calling task and
-// returns when the data is in flash. power_hold_progress calls it when a hold
-// begins; call it again from the real power-off sequence.
-// TODO(device): wire it into the AXP2101 power-off sequence.
+// returns when the data is in flash. It waits about a second for the LVGL
+// lock, then gives up without saving so a hung UI cannot stop the power-off.
+// power_hold_progress calls it when a hold begins, and the power task calls it
+// again when the hold is done.
 void power_prepare_off(void);
 
-// The AXP2101 poll reports how far the power key has been held (0..1, where 1
-// means the PMIC powers off); 0 or less means it was let go. Callable from any
-// task: it takes the LVGL lock and shows or hides the power-off screen.
-// TODO(device): call it from the AXP2101 poll task.
+// How far the power key has been held (0..1, where 1 means power off); 0 or
+// less means it was let go. Callable from any task: it takes the LVGL lock and
+// shows or hides the power-off screen. Showing is dropped if the lock is busy
+// (the next call shows it); hiding waits for the lock. The save at the start of
+// a hold runs once per hold.
 void power_hold_progress(float progress);
 
 // Show (or update) the charging screen while the device is off and plugged in,

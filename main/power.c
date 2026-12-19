@@ -1,18 +1,146 @@
 #include "power.h"
 
-#include "esp_log.h"
+#include <math.h>
+
+#include "board.h"
 #include "counter.h"
+#include "display.h"
+#include "esp_io_expander.h"
+#include "esp_log.h"
 #include "esp_lvgl_port.h"
+#include "esp_timer.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "pmic.h"
+#include "slate_power_key.h"
 #include "ui.h"
 
-#define LVGL_LOCK_MS 100
+#define LVGL_LOCK_MS    100   // charging screen
+#define SHOW_LOCK_MS    20    // the ring may be dropped: the next update shows it
+#define SAVE_LOCK_MS    1000  // a hung UI must not stop the device from switching off
+
+#define POLL_MS         20    // the key is read this often
+#define RING_MS         40    // the ring is redrawn this often at most
+#define OFF_TRIES       3
+#define OFF_WAIT_MS     500   // the board should be off this long after the write
+#define OFF_RETRY_MS    100   // pause after a failed write
+
+#define TASK_STACK      8192  // it builds the power-off screen and writes NVS; same as the LVGL task
+#define TASK_PRIORITY   3     // below the LVGL task (4)
+
+_Static_assert(pdMS_TO_TICKS(POLL_MS) > 0, "the tick rate is too low for the key poll");
 
 static const char *TAG = "power";
 
+// Read the key level. On failure it returns false and keeps the old level:
+// the caller must not feed a guess.
+static bool read_key(bool *pressed)
+{
+    static bool s_failing;
+    uint32_t level = 0;
+    const esp_err_t err = esp_io_expander_get_level(display_io_expander(), 1u << BOARD_EXIO_POWER_KEY, &level);
+    if (err != ESP_OK) {
+        if (!s_failing) {
+            ESP_LOGW(TAG, "cannot read the power key: %s", esp_err_to_name(err));
+        }
+        s_failing = true;
+        return false;
+    }
+    s_failing = false;
+    *pressed = (level & (1u << BOARD_EXIO_POWER_KEY)) != 0;
+    return true;
+}
+
+// The key is up and the hold is done. Cut power. This only returns if the
+// board is still running, so give up cleanly: light the screen again.
+static void power_off_or_recover(void)
+{
+    for (int i = 0; i < OFF_TRIES; i++) {
+        const esp_err_t err = pmic_power_off();
+        if (err != ESP_OK) {
+            ESP_LOGW(TAG, "power-off write failed: %s", esp_err_to_name(err));
+            vTaskDelay(pdMS_TO_TICKS(OFF_RETRY_MS));
+        } else {
+            vTaskDelay(pdMS_TO_TICKS(OFF_WAIT_MS));   // power should go within this time
+        }
+    }
+    ESP_LOGE(TAG, "the board did not power off; going on");
+    display_set_brightness(counter_settings()->brightness);
+    power_hold_progress(0);
+}
+
+static uint32_t now_ms(void)
+{
+    return (uint32_t)(esp_timer_get_time() / 1000);
+}
+
+static void power_task(void *arg)
+{
+    (void)arg;
+    slate_power_key_config_t cfg;
+    slate_power_key_config_defaults(&cfg);
+    slate_power_key_t key;
+    slate_power_key_init(&key, &cfg);
+
+    bool have_level = false;
+    bool pressed = false;
+    bool ring_started = false;
+    uint32_t last_ring_ms = 0;
+
+    for (;;) {
+        // Not vTaskDelayUntil: after a slow save it would catch up with a burst of
+        // reads, and the debounce needs them spaced out.
+        vTaskDelay(pdMS_TO_TICKS(POLL_MS));
+        if (read_key(&pressed)) {
+            have_level = true;
+        }
+        if (!have_level) {
+            continue;
+        }
+        const uint32_t now = now_ms();
+        const slate_power_key_event_t ev = slate_power_key_feed(&key, pressed, now);
+        switch (ev.type) {
+        case SLATE_POWER_KEY_SHORT_PRESS:
+            power_short_press();
+            break;
+        case SLATE_POWER_KEY_HOLD:
+            if (!ring_started || now - last_ring_ms >= RING_MS) {
+                ring_started = true;
+                last_ring_ms = now;
+                // 0 would mean "hide", so never pass exactly 0.
+                power_hold_progress(fmaxf(ev.progress, 0.001f));
+            }
+            break;
+        case SLATE_POWER_KEY_CANCEL:
+            ring_started = false;
+            power_hold_progress(0);
+            break;
+        case SLATE_POWER_KEY_HOLD_DONE:
+            power_hold_progress(1);
+            power_prepare_off();
+            display_set_brightness(0);   // dark means it is done: let go
+            break;
+        case SLATE_POWER_KEY_RELEASED_AFTER_DONE:
+            power_off_or_recover();      // returns only if it failed
+            ring_started = false;
+            slate_power_key_init(&key, &cfg);
+            have_level = false;
+            break;
+        case SLATE_POWER_KEY_NONE:
+            break;
+        }
+    }
+}
+
 void power_start(void)
 {
-    // TODO(device): create the AXP2101 polling task here (see power.h).
-    ESP_LOGI(TAG, "power key polling not implemented yet");
+    const esp_err_t err = pmic_init(display_i2c_bus());
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "PMIC not available (%s): the device cannot switch itself off", esp_err_to_name(err));
+    }
+    if (xTaskCreate(power_task, "power", TASK_STACK, NULL, TASK_PRIORITY, NULL) != pdPASS) {
+        ESP_LOGE(TAG, "cannot start the power key task");
+    }
 }
 
 static void back_async(void *arg)
@@ -23,39 +151,43 @@ static void back_async(void *arg)
 
 void power_short_press(void)
 {
-    if (lvgl_port_lock(LVGL_LOCK_MS)) {
-        lv_async_call(back_async, NULL);
-        lvgl_port_unlock();
-    }
+    // Never dropped: wait for the lock.
+    lvgl_port_lock(0);
+    lv_async_call(back_async, NULL);
+    lvgl_port_unlock();
 }
 
 void power_prepare_off(void)
 {
-    // TODO(device): the real AXP2101 sequence goes around this: stop the
-    // polling task, flush, then let the PMIC cut power (or write its off bit).
     // The flush writes on this task, so the data is in flash on return.
-    if (lvgl_port_lock(LVGL_LOCK_MS)) {
+    if (lvgl_port_lock(SAVE_LOCK_MS)) {
         counter_flush(lv_tick_get());
         lvgl_port_unlock();
+    } else {
+        ESP_LOGW(TAG, "the UI is busy: not saving before power off");
     }
 }
 
 void power_hold_progress(float progress)
 {
     static bool s_holding;
-    if (progress > 0 && !s_holding) {
-        // The hold just began. The PMIC cuts power on its own timer after a few
-        // seconds, so save now rather than at the end of the hold. Only unsaved
-        // changes (and a running timer) are written, so a cancelled hold costs little.
-        power_prepare_off();
-    }
-    s_holding = progress > 0;
-    if (lvgl_port_lock(LVGL_LOCK_MS)) {
-        if (progress > 0) {
-            ui_power_off_show(progress);
-        } else {
-            ui_power_off_hide();
+    if (progress > 0) {
+        if (!s_holding) {
+            // The hold just began. Save now rather than at the end of the hold,
+            // so a cancelled hold costs little (only unsaved changes are written).
+            s_holding = true;
+            power_prepare_off();
         }
+        // Showing may be dropped when the UI is busy; the next update shows it.
+        if (lvgl_port_lock(SHOW_LOCK_MS)) {
+            ui_power_off_show(progress);
+            lvgl_port_unlock();
+        }
+    } else {
+        s_holding = false;
+        // Hiding is never dropped: wait for the lock.
+        lvgl_port_lock(0);
+        ui_power_off_hide();
         lvgl_port_unlock();
     }
 }

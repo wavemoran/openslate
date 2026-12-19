@@ -5,6 +5,7 @@ set(SLATE_CORE_SRCS
     src/player.c
     src/layout.c
     src/gesture.c
+    src/power_key.c
     src/counting.c
     src/save_policy.c
     src/state_codec.c

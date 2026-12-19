@@ -15,6 +15,7 @@
 #define BOARD_I2C_FREQ_HZ           400000
 #define BOARD_I2C_ADDR_TCA9554      0x20   // A0..A2 low
 #define BOARD_I2C_ADDR_TOUCH        0x3B   // the AXS15231B's touch part
+#define BOARD_I2C_ADDR_AXP2101      0x34   // the PMIC: charger, fuel gauge, power key
 
 // ---- TCA9554 expander (EXIO pin numbers; masks are 1 << n) ----
 #define BOARD_EXIO_CAM_PWDN         0      // out: keep high (camera powered down)

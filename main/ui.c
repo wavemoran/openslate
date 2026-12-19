@@ -163,6 +163,11 @@ void ui_open_ring(uint8_t opener_player)
 
 bool ui_back(void)
 {
+    // An overlay (power-off or charging screen) is up: the screens under it must
+    // stay as they are, or ending the overlay would load a deleted screen.
+    if (s_overlay_prev) {
+        return false;
+    }
     // Topmost first: the cards, then the ring.
     if (ui_card_pop()) {
         return true;
