@@ -149,6 +149,19 @@ board.
   presses, the AXP2101 answers with id `0x4A` and has its long-press shutoff
   on, and writing bit 0 of register `0x10` after the key is released switches
   the board off even with USB power. PWR switches it on again.
-- **Still to check:** switching off and on with the battery alone, multi-touch,
-  battery level and charging, charging while off, light sleep and current
-  draw.
+- **PWR key on battery alone (2026-12-19):** switches off, stays off, and PWR
+  switches it on again.
+- **Battery and charger (2026-12-19, on USB, battery full):** registers read,
+  none written.
+  - Battery 4154 mV, gauge (`0xA4`) 100 %, charger state 4 (done), so the
+    status bits and the gauge work.
+  - Charger: 200 mA (`0x62` = `08`) to 4.2 V (`0x64` = `03`), precharge 125 mA
+    (`0x61` = `05`), stops at 125 mA (`0x63` = `15`). USB input limit 1.5 A
+    (`0x16` = `04`). Gauge and charging are enabled (`0x18` = `0A`).
+  - The temperature sensor input is ignored (`0x50` = `12`), so a pack without
+    a sensor charges, but nothing stops charging when the pack is hot or cold.
+  - Waveshare's factory code sets other values (4.1 V, precharge 50 mA, stop at
+    25 mA), so these look like the chip's own defaults. The firmware
+    sets none of them.
+- **Still to check:** the gauge while discharging and charging, multi-touch,
+  charging while off, light sleep and current draw.
