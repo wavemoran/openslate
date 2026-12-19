@@ -13,11 +13,14 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "pmic.h"
+#include "slate_auto_off.h"
 #include "slate_power_key.h"
+#include "slate_timer.h"
 #include "ui.h"
 
 #define LVGL_LOCK_MS    100   // charging screen
 #define SHOW_LOCK_MS    20    // the ring may be dropped: the next update shows it
+#define CHECK_LOCK_MS   20    // auto-off reads the settings: skip the check when the UI is busy
 #define SAVE_LOCK_MS    1000  // a hung UI must not stop the device from switching off
 
 #define POLL_MS         20    // the key is read this often
@@ -27,6 +30,7 @@
 // 20 ms poll, 16 of 509 without it. A press is still seen within this time,
 // then the 20 ms poll confirms and times it (from the first sample).
 #define POLL_TOUCH_MS   100
+#define AUTO_OFF_CHECK_MS 1000 // auto-off is checked this often, when the key is idle and no finger is down
 #define BATTERY_MS      10000 // the battery is read this often, when the bus is idle
 #define RING_MS         40    // the ring is redrawn this often at most
 #define OFF_TRIES       3
@@ -60,8 +64,10 @@ static bool read_key(bool *pressed)
     return true;
 }
 
-// The key is up and the hold is done. Cut power. This only returns if the
-// board is still running, so give up cleanly: light the screen again.
+// The key is up and the hold is done (or auto-off is due). Cut power. This only
+// returns if the board is still running, so give up cleanly: light the screen
+// again. The hide call is harmless when no power-off screen is showing
+// (auto-off).
 static void power_off_or_recover(void)
 {
     for (int i = 0; i < OFF_TRIES; i++) {
@@ -81,6 +87,43 @@ static void power_off_or_recover(void)
 static uint32_t now_ms(void)
 {
     return (uint32_t)(esp_timer_get_time() / 1000);
+}
+
+// Read the auto-off setting and whether the timer runs, on the LVGL task's data.
+// False if the UI is busy: skip this check.
+static bool read_auto_off_inputs(bool *enabled, uint8_t *minutes, bool *timer_running)
+{
+    if (!lvgl_port_lock(CHECK_LOCK_MS)) {
+        return false;
+    }
+    *enabled = counter_settings()->auto_off_enabled;
+    *minutes = counter_settings()->auto_off_minutes;
+    *timer_running = slate_timer_running(counter_timer());   // true in overtime too
+    lvgl_port_unlock();
+    return true;
+}
+
+// Once a second. A touch (also a quick tap between polls) or a key press is
+// activity; a running timer holds the board on. When it is time, save, turn the
+// screen off and cut power, like a hold of the key that is let go.
+static void auto_off_step(slate_auto_off_t *idle, uint32_t now)
+{
+    bool enabled, timer_running;
+    uint8_t minutes;
+    if (!read_auto_off_inputs(&enabled, &minutes, &timer_running) ||
+        !slate_auto_off_check(idle, enabled, minutes, timer_running, now)) {
+        return;
+    }
+    // A tap at the last moment is not lost: look again before switching off.
+    slate_auto_off_note_activity(idle, display_last_touch_ms());
+    if (display_touch_active() || !slate_auto_off_check(idle, enabled, minutes, timer_running, now)) {
+        return;
+    }
+    ESP_LOGI(TAG, "auto-off: idle for %u min, switching off", (unsigned)minutes);
+    power_prepare_off();
+    display_set_brightness(0);
+    power_off_or_recover();   // returns only if it failed
+    slate_auto_off_note_activity(idle, now_ms());   // do not retry every second
 }
 
 // Read the PMIC fuel gauge into battery.c. Silent: a failure only ages the old value.
@@ -107,6 +150,9 @@ static void power_task(void *arg)
     bool ring_started = false;
     uint32_t last_ring_ms = 0;
     uint32_t next_battery_ms = now_ms() + BATTERY_MS;   // power_start did the first read
+    slate_auto_off_t idle;
+    slate_auto_off_init(&idle, now_ms());
+    uint32_t next_auto_off_ms = now_ms() + AUTO_OFF_CHECK_MS;
 
     for (;;) {
         // Not vTaskDelayUntil: after a slow save it would catch up with a burst of
@@ -129,6 +175,15 @@ static void power_task(void *arg)
             !key.pending && !display_touch_active()) {
             read_battery();
             next_battery_ms = now_ms() + BATTERY_MS;
+        }
+        if (pressed) {
+            slate_auto_off_note_activity(&idle, now);
+        }
+        slate_auto_off_note_activity(&idle, display_last_touch_ms());
+        if ((int32_t)(now - next_auto_off_ms) >= 0 && !pressed && key.state == SLATE_POWER_KEY_STATE_IDLE &&
+            !key.pending && !display_touch_active()) {
+            next_auto_off_ms = now + AUTO_OFF_CHECK_MS;
+            auto_off_step(&idle, now);
         }
         const slate_power_key_event_t ev = slate_power_key_feed(&key, pressed, now);
         switch (ev.type) {

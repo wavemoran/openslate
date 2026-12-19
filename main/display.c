@@ -44,6 +44,7 @@ static lv_display_t *s_disp;
 static i2c_master_dev_handle_t s_touch_dev;
 static slate_touch_t s_touch;                // LVGL task only
 static volatile bool s_touch_active;         // written on the LVGL task, read from any task
+static volatile uint32_t s_last_touch_ms;    // time of the last pressed read; same writer and readers
 
 static uint16_t *s_strip[STRIP_BUFFERS];   // internal DMA RAM
 static SemaphoreHandle_t s_strip_free;     // counts free strip buffers
@@ -302,12 +303,17 @@ static void touch_read_cb(lv_indev_t *indev, lv_indev_data_t *data)
                                                       TOUCH_I2C_TIMEOUT_MS);
     const slate_touch_state_t st = slate_touch_feed(&s_touch, buf, sizeof(buf), err == ESP_OK);
     s_touch_active = st.pressed;
+    if (st.pressed) {
+        s_last_touch_ms = (uint32_t)(esp_timer_get_time() / 1000);
+    }
     data->point.x = st.x;   // native portrait coordinates; LVGL rotates them
     data->point.y = st.y;
     data->state = st.pressed ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
 }
 
 bool display_touch_active(void) { return s_touch_active; }
+
+uint32_t display_last_touch_ms(void) { return s_last_touch_ms; }
 
 static lv_indev_t *touch_init(lv_display_t *disp)
 {

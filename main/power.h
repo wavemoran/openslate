@@ -11,7 +11,10 @@
 // while pressed) every 20 ms: the TCA9554 INT and the PMIC IRQ are not wired
 // to the ESP32, so there is no interrupt to wait on. The task calls
 // power_short_press, power_hold_progress and power_prepare_off, then writes
-// the PMIC power-off bit. If the PMIC is missing the app still runs, but it
+// the PMIC power-off bit. About once a second, while the key is idle and no
+// finger is down, it also checks auto-off (slate_auto_off): after the saved idle
+// time with no touch or key press, and no running game timer, it saves and
+// switches off like a hold. If the PMIC is missing the app still runs, but it
 // cannot switch itself off.
 void power_start(void);
 

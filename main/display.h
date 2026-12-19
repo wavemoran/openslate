@@ -36,3 +36,10 @@ esp_io_expander_handle_t display_io_expander(void);
 // task, safe to read from any task. The power task polls the key less often
 // while it is true, because that poll garbles touch reads.
 bool display_touch_active(void);
+
+// The time (ms, the same clock as power.c's now_ms: esp_timer in ms, wraps at
+// 2^32) of the last touch read that saw a finger down; 0 before the first
+// touch. Written on the LVGL task, safe to read from any task. Unlike
+// display_touch_active() it catches a quick tap between two polls. A reader
+// can see a time slightly newer than a `now` it read just before.
+uint32_t display_last_touch_ms(void);

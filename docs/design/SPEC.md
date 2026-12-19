@@ -149,6 +149,7 @@ Saved across power cycles:
 
 - **Per player count:** counting mode, and each seat's name, icons (ordered, up to 3) and colors.
 - **Settings:** brightness, auto-off, battery display, timer length and on/off.
+- **Auto-off (owner decision 2026-12-19):** when on (default 10 min, 1 to 60), the board saves and switches itself off after that long with no touch and no press of PWR. Until then the screen stays at the set brightness: no dimming, no dark idle state, and every touch counts as normal. A running game timer, overtime included, keeps the board on until it is paused, reset or turned off; then the full idle time starts again. Changing the setting also starts the idle time again. It works the same on USB power and on battery. PWR switches the board on again.
 - **Timer length:** default 55 min.
 
 Reset keeps everything above and clears damage, history and the timer state.
