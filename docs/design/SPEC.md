@@ -19,7 +19,7 @@ Design canvas (owner only): https://claude.ai/artifact/W6n323AqBjNia2H3a18prZ ·
 | Screen | 3.5" IPS, 320 × 480 native (portrait), ~165 ppi | 1 px ≈ 0.15 mm. Touch targets ≥ 44 × 44 px (~7 mm). |
 | Color | RGB565 | No alpha blending in the design: every tint is a solid, pre-blended color. No gradients (they band). |
 | Display bus | QSPI, ~40 MHz, **no hardware rotation** | A full-screen redraw costs ~15 ms to send plus drawing (to be measured). Redraw only what changed (one panel's number, the hub's time). No full-screen animated transitions. |
-| Touch | Capacitive, polled over I2C | Generous targets. Expect a short delay on the first touch after the screen sleeps. Multi-touch is unverified: never need two fingers or two players at once. |
+| Touch | Capacitive, polled over I2C | Generous targets. Expect a short delay on the first touch after the screen sleeps. Multi-touch: two fingers are supported (the controller reports two with stable ids), so two players can tap at the same moment and both count; three or more are not tested. |
 | Buttons | Power (hold 0.5 s shows the power-off screen, hold 2 s = off, short press = **back**), BOOT, reset, all on one long edge | Every screen still needs an on-screen way back. |
 | Fonts | One family, Atkinson Hyperlegible Next **Bold**, pre-rendered at fixed sizes | Six sizes (below). The 128 and 88 px sizes only need digits and `+ −`. |
 

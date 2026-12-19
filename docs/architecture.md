@@ -27,7 +27,7 @@ only `slate_core` for now.
 | `slate_gesture` | Touch state machine with two events, both at the press point: a tap (released before the long-press time) and a single long press. Movement is ignored. A lost-release timeout ends a stuck press. |
 | `slate_power_key` | Power key state machine fed debounced-by-two samples of the key level: a short press (released before 0.5 s), a hold with progress (0.5 s to 2 s), a cancel (released in between), then HOLD_DONE at 2 s and RELEASED_AFTER_DONE once the key is up. Presses and releases are timed from their first sample; a key already down at the first sample is ignored until released. Also picks the next poll delay: 50 ms idle, 20 ms once a sample differs or a press is in progress, 100 ms while a finger is down. |
 | `slate_auto_off` | Tells when the board has been idle long enough to switch itself off: activity times in, a once-a-second check with the setting and whether the timer runs. Inhibited, disabled and changed settings restart the idle time; a time slightly newer than now is not idle. |
-| `slate_touch` | Decides finger down or up from each AXS15231B touch read: an explicit lift releases at once, garbled reads keep a held press (6 in a row release it) and never start one, the point after a garbled read is skipped, and frames missing their first 1 or 2 bytes are recognized while a finger is held (contact or lift, in range, within 20 px of the last point). Also picks the next touch poll period: 16 ms while pressed and for 5 s after, then 33 ms. |
+| `slate_touch` | Decides which fingers are down from each AXS15231B touch read: two fingers followed by id (0 and 1, not slot). An explicit lift releases that finger at once, garbled reads keep a held press (6 in a row release it) and never start one, the point after a garbled read is skipped, and frames missing their first 1 or 2 bytes are recognized while a finger is held (contact or lift, matched by id, in range, within 20 px of the last point). A second point counts only with a valid, different id and a sane position (the controller sometimes sends a bogus one); a held finger missing from 2 clean reads in a row is released. Also picks the next touch poll period: 16 ms while any finger is pressed and for 5 s after, then 33 ms. |
 | `slate_counting` | Turns a gesture (in the player's frame) into a damage delta for the left/right (default) or bottom/top counting mode: a tap is ±1, a long press ±5 once, by the half where the finger went down. |
 | `slate_history` | Ring buffer of 200 changes (player, delta, new total, game time), with combining of quick bursts. Versioned, CRC-protected save format. |
 | `slate_settings` | Global settings (brightness, auto-off, battery display, timer length and on/off, last player count) plus one preset per player count (counting mode and four player profiles). Step helpers and a versioned, CRC-protected save format. |
@@ -54,8 +54,12 @@ seat empty (black, not a player and not a counting target).
    menu button, the seams and the empty seat); `slate_layout_to_local` converts
    the point into that player's frame. To find who opened the ring menu, use
    `slate_layout_hub_opener` on the hold's start point.
-3. Each player has a `slate_gesture_t` fed local coordinates, and the app
-   calls `slate_gesture_poll` regularly so the long press fires while the finger is still.
+3. Each finger (touch device 0 or 1) has a `slate_gesture_t` fed the local
+   coordinates of the panel it went down on, and the app calls
+   `slate_gesture_poll` regularly so the long press fires while the finger is
+   still. One I2C read per period feeds both fingers (`display.c`: one timer
+   reads, then `lv_indev_read` on two event-mode devices). Code with press state
+   of its own (hub, ring) follows the finger that started the press.
 4. `slate_counting_delta` maps the event to a damage delta,
    `slate_game_adjust` applies it (clamped to 0..99), and `slate_history_record`
    logs the applied delta.

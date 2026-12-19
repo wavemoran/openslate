@@ -6,6 +6,7 @@
 #include <stdint.h>
 
 #include "lvgl.h"
+#include "slate_touch.h"
 
 // Turns the display to one of the four rotations (LV_DISPLAY_ROTATION_0 and
 // _180 are portrait, _90 and _270 landscape; BOARD_LANDSCAPE_ROTATION in
@@ -19,10 +20,15 @@ typedef void (*ui_brightness_fn_t)(int percent);
 // ui_start. Without it brightness changes only change the stored setting.
 void ui_set_brightness_fn(ui_brightness_fn_t fn);
 
+// The touch input devices, one per finger (id 0 and 1 of the touch controller).
+#define UI_TOUCH_COUNT SLATE_TOUCH_FINGERS
+
 // Build the counter for the game's current player count and make it the active
 // screen (the boot screen is deleted). Call after counter_init, on the LVGL
 // task or under the LVGL lock.
-void ui_start(lv_indev_t *touch, ui_rotate_fn_t rotate);
+// touch[i] is the device of finger i; all of them get the hold time. A press is
+// followed per device, so two fingers act on their own.
+void ui_start(lv_indev_t *const touch[UI_TOUCH_COUNT], ui_rotate_fn_t rotate);
 
 // Tear the UI down (the opposite of ui_start): deletes the board and any card,
 // ring or timer. Used by the host harness to simulate a power cycle; the

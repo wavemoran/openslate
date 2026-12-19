@@ -34,6 +34,7 @@ static const char *TAG = "display";
 #define STRIP_BYTES             (BOARD_LCD_H_RES * BOARD_LCD_STRIP_ROWS * (int)sizeof(uint16_t))
 #define FRAME_BYTES             (BOARD_LCD_H_RES * BOARD_LCD_V_RES * (int)sizeof(uint16_t))
 #define STRIP_TIMEOUT_MS        1000
+#define TOUCH_OWN_TIMER_MS      (60 * 1000)   // an event-mode indev's own read timer: never needed
 
 static i2c_master_bus_handle_t s_i2c;
 static esp_io_expander_handle_t s_expander;
@@ -43,8 +44,10 @@ static lv_display_t *s_disp;
 static i2c_master_dev_handle_t s_touch_dev;
 static slate_touch_t s_touch;                // LVGL task only
 static slate_touch_poll_t s_touch_poll;      // LVGL task only
-static uint32_t s_touch_period_ms;           // the indev timer's period now; LVGL task only
-static volatile bool s_touch_active;         // written on the LVGL task, read from any task
+static uint32_t s_touch_period_ms;           // its period now; LVGL task only
+static lv_indev_t *s_indev[DISPLAY_TOUCH_COUNT];
+static slate_touch_result_t s_touch_result;  // what the last read said; LVGL task only
+static volatile bool s_touch_active;         // any finger; written on the LVGL task, read from any task
 static volatile uint32_t s_last_touch_ms;    // time of the last pressed read; same writer and readers
 
 static uint16_t *s_strip[STRIP_BUFFERS];   // internal DMA RAM
@@ -290,40 +293,60 @@ void display_set_rotation(lv_display_rotation_t rotation)
 // (esp_lcd_touch_new_i2c_axs15231b) keeps the last point when the finger lifts,
 // which would leave LVGL with a stuck press, so this reads it directly.
 //
-// The decisions (garbled reads, shifted frames, the release limit) are in
-// slate_touch; docs/hardware.md "Touch reads" has the measurements. In short:
-// the controller garbles a read now and then while a finger is held (often
-// while a frame goes out, and 30 % of the time while the power task polls the
-// key on the same bus), most often by dropping the first bytes of the frame.
+// The decisions (garbled reads, shifted frames, the release limit, the two
+// fingers) are in slate_touch; docs/hardware.md "Touch reads" has the
+// measurements. In short: the controller garbles a read now and then while a
+// finger is held (often while a frame goes out, and 30 % of the time while the
+// power task polls the key on the same bus), most often by dropping the first
+// bytes of the frame.
+//
+// One read serves two LVGL pointer devices, one per finger (id 0 and 1). The
+// devices are in event mode: an lv_timer reads the controller once, stores the
+// two fingers, and calls lv_indev_read() for each device in turn, which only
+// hands LVGL the stored point (touch_read_cb). So there is one I2C transfer
+// per period, no nested processing, and the same latency as a timer-mode
+// device. LVGL still resumes a pressed device's own read timer in event mode;
+// that timer is set to a very long period (the reads come from ours every
+// 16 ms), so it never fires while a finger is down.
 static void touch_read_cb(lv_indev_t *indev, lv_indev_data_t *data)
+{
+    const int finger = (int)(intptr_t)lv_indev_get_user_data(indev);
+    const slate_touch_state_t *st = &s_touch_result.finger[finger];
+    data->point.x = st->x;   // native portrait coordinates; LVGL rotates them
+    data->point.y = st->y;
+    data->state = st->pressed ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
+}
+
+static void touch_timer_cb(lv_timer_t *timer)
 {
     static const uint8_t command[11] = { 0xb5, 0xab, 0xa5, 0x5a, 0, 0, 0, 0x0e, 0, 0, 0 };
     uint8_t buf[14] = { 0 };
     const esp_err_t err = i2c_master_transmit_receive(s_touch_dev, command, sizeof(command), buf, sizeof(buf),
                                                       TOUCH_I2C_TIMEOUT_MS);
-    const slate_touch_state_t st = slate_touch_feed(&s_touch, buf, sizeof(buf), err == ESP_OK);
-    s_touch_active = st.pressed;
+    s_touch_result = slate_touch_feed(&s_touch, buf, sizeof(buf), err == ESP_OK);
+    const bool pressed = slate_touch_any_pressed(&s_touch_result);
+    s_touch_active = pressed;
     const uint32_t now = (uint32_t)(esp_timer_get_time() / 1000);
-    if (st.pressed) {
+    if (pressed) {
         s_last_touch_ms = now;
     }
     // Fast while touched and for a few seconds after, slow when idle. A pressed
     // read switches back to fast on this very read.
-    const uint32_t period = slate_touch_poll_next(&s_touch_poll, st.pressed, now);
+    const uint32_t period = slate_touch_poll_next(&s_touch_poll, pressed, now);
     if (period != s_touch_period_ms) {
         s_touch_period_ms = period;
-        lv_timer_set_period(lv_indev_get_read_timer(indev), period);
+        lv_timer_set_period(timer, period);
     }
-    data->point.x = st.x;   // native portrait coordinates; LVGL rotates them
-    data->point.y = st.y;
-    data->state = st.pressed ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
+    for (int i = 0; i < DISPLAY_TOUCH_COUNT; i++) {
+        lv_indev_read(s_indev[i]);
+    }
 }
 
 bool display_touch_active(void) { return s_touch_active; }
 
 uint32_t display_last_touch_ms(void) { return s_last_touch_ms; }
 
-static lv_indev_t *touch_init(lv_display_t *disp)
+static void touch_init(lv_display_t *disp, lv_indev_t *indev_out[DISPLAY_TOUCH_COUNT])
 {
     const i2c_device_config_t dev = {
         .dev_addr_length = I2C_ADDR_BIT_LEN_7,
@@ -335,13 +358,19 @@ static lv_indev_t *touch_init(lv_display_t *disp)
     slate_touch_poll_init(&s_touch_poll, (uint32_t)(esp_timer_get_time() / 1000));
 
     // No interrupt line reaches the ESP32 (docs/hardware.md): LVGL polls this.
-    lv_indev_t *indev = lv_indev_create();
-    lv_indev_set_type(indev, LV_INDEV_TYPE_POINTER);
-    lv_indev_set_read_cb(indev, touch_read_cb);
-    lv_indev_set_display(indev, disp);
+    for (int i = 0; i < DISPLAY_TOUCH_COUNT; i++) {
+        lv_indev_t *indev = lv_indev_create();
+        lv_indev_set_type(indev, LV_INDEV_TYPE_POINTER);
+        lv_indev_set_read_cb(indev, touch_read_cb);
+        lv_indev_set_user_data(indev, (void *)(intptr_t)i);
+        lv_indev_set_display(indev, disp);
+        lv_indev_set_mode(indev, LV_INDEV_MODE_EVENT);
+        lv_timer_set_period(lv_indev_get_read_timer(indev), TOUCH_OWN_TIMER_MS);
+        s_indev[i] = indev;
+        indev_out[i] = indev;
+    }
     s_touch_period_ms = SLATE_TOUCH_POLL_FAST_MS;
-    lv_timer_set_period(lv_indev_get_read_timer(indev), s_touch_period_ms);
-    return indev;
+    lv_timer_create(touch_timer_cb, s_touch_period_ms, NULL);   // reads the controller, then both indevs
 }
 
 // ---- LVGL ----
@@ -353,7 +382,7 @@ static uint32_t tick_get_ms(void)
     return (uint32_t)(esp_timer_get_time() / 1000);
 }
 
-lv_indev_t *display_init(void)
+void display_init(lv_indev_t *touch[DISPLAY_TOUCH_COUNT])
 {
     backlight_init();
     i2c_init();
@@ -381,11 +410,10 @@ lv_indev_t *display_init(void)
     // with the turned panels, measured on the first board), which starved touch.
     lv_display_set_buffers(s_disp, frame, NULL, FRAME_BYTES, LV_DISPLAY_RENDER_MODE_DIRECT);
     lv_display_set_flush_cb(s_disp, flush_cb);
-    lv_indev_t *touch = touch_init(s_disp);
+    touch_init(s_disp, touch);
     lvgl_port_unlock();
 
     ESP_LOGI(TAG, "AXS15231B %dx%d QSPI at %d MHz, full frame in PSRAM, %d x %d-row DMA strips",
              BOARD_LCD_H_RES, BOARD_LCD_V_RES, BOARD_LCD_PCLK_HZ / 1000000, STRIP_BUFFERS,
              BOARD_LCD_STRIP_ROWS);
-    return touch;
 }

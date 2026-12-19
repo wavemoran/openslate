@@ -66,6 +66,7 @@ static bool s_far;
 static uint8_t s_opener;
 static int s_press = REG_NONE;         // region the finger went down in
 static int s_hot = REG_NONE;           // region it is in now
+static ui_owner_t s_owner;             // the finger that is pressing the ring
 #define VALUE_MAX       32
 static char s_timer_text[VALUE_MAX];
 
@@ -301,10 +302,21 @@ static void set_hot(int region)
     }
 }
 
+// Only the finger that pressed on the ring counts. A finger that was already
+// down when the ring opened (the one that held the hub) gets no PRESSED, so its
+// moves and its release never reach the ring; and the other finger's press is
+// not disturbed by it.
 static void blocker_event(lv_event_t *e)
 {
     lv_point_t p;
     const lv_event_code_t code = lv_event_get_code(e);
+    if (code == LV_EVENT_PRESSED) {
+        if (!ui_owner_take(&s_owner)) {
+            return;   // the other finger is pressing a sector
+        }
+    } else if (!ui_owner_is(&s_owner)) {
+        return;
+    }
     switch (code) {
     case LV_EVENT_PRESSED:
         lv_indev_get_point(lv_indev_active(), &p);
@@ -317,6 +329,7 @@ static void blocker_event(lv_event_t *e)
         set_hot(region_at(p.x, p.y));
         break;
     case LV_EVENT_PRESS_LOST:
+        ui_owner_drop(&s_owner);
         set_hot(REG_NONE);
         s_press = REG_NONE;
         break;
@@ -324,6 +337,7 @@ static void blocker_event(lv_event_t *e)
         lv_indev_get_point(lv_indev_active(), &p);
         const int region = region_at(p.x, p.y);
         const int pressed = s_press;
+        ui_owner_drop(&s_owner);
         set_hot(REG_NONE);
         s_press = REG_NONE;
         if (pressed != REG_NONE && region == pressed) {
@@ -349,6 +363,7 @@ void ui_ring_open(lv_obj_t *screen, const slate_layout_t *layout, uint8_t opener
     s_origin.x = (layout->width - RING_SIZE) / 2;
     s_origin.y = (layout->height - RING_SIZE) / 2;
     s_press = s_hot = REG_NONE;
+    ui_owner_drop(&s_owner);
 
     ui_counter_set_dim(true);
     ui_hub_set_dim(true);
@@ -400,6 +415,7 @@ void ui_ring_close(void)
     s_blocker = s_disc = NULL;
     memset(s_value, 0, sizeof(s_value));
     s_press = s_hot = REG_NONE;
+    ui_owner_drop(&s_owner);
     ui_counter_set_dim(false);
     ui_hub_set_dim(false);
 }
@@ -427,4 +443,5 @@ void ui_ring_destroy(void)
     s_blocker = s_disc = NULL;
     memset(s_value, 0, sizeof(s_value));
     s_press = s_hot = REG_NONE;
+    ui_owner_drop(&s_owner);
 }

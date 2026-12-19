@@ -48,14 +48,20 @@ typedef struct {
     lv_timer_t *change_timer;
     bool burst_active;
     int16_t burst_net;
-    slate_gesture_t gesture;
     lv_color_t flash_peak;
 } seat_t;
 
+// One recognizer per finger (touch device), whichever panel it is on: two
+// fingers on different panels or on the same one each count on their own.
+typedef struct {
+    int seat;                  // the panel it went down on, or -1
+    slate_gesture_t gesture;
+} finger_t;
+
 static const slate_layout_t *s_layout;
 static seat_t s_seat[SLATE_MAX_PLAYERS];
-static int s_active = -1;            // seat being touched, or -1
-static lv_timer_t *s_poll;
+static finger_t s_finger[UI_TOUCH_COUNT];
+static lv_timer_t *s_poll;               // runs while any finger is down on a panel
 static lv_obj_t *s_seam_obj[SLATE_LAYOUT_MAX_SEAMS];
 
 // ---- Frame to screen ----
@@ -341,59 +347,83 @@ static void handle(uint8_t index, const slate_gesture_event_t *ev)
     }
 }
 
-static void feed(uint8_t index, bool pressed, const lv_point_t *p)
+static void feed(finger_t *finger, bool pressed, const lv_point_t *p)
 {
     int16_t lx, ly, lw, lh;
-    if (!slate_layout_to_local(s_layout, index, (int16_t)p->x, (int16_t)p->y, &lx, &ly, &lw, &lh)) {
+    if (!slate_layout_to_local(s_layout, (uint8_t)finger->seat, (int16_t)p->x, (int16_t)p->y, &lx, &ly, &lw, &lh)) {
         return;
     }
-    const slate_gesture_event_t ev = slate_gesture_feed(&s_seat[index].gesture, pressed, lx, ly, lv_tick_get());
-    handle(index, &ev);
+    const slate_gesture_event_t ev = slate_gesture_feed(&finger->gesture, pressed, lx, ly, lv_tick_get());
+    handle((uint8_t)finger->seat, &ev);
+}
+
+static bool any_active(void)
+{
+    for (int i = 0; i < UI_TOUCH_COUNT; i++) {
+        if (s_finger[i].seat >= 0) {
+            return true;
+        }
+    }
+    return false;
 }
 
 static void poll_cb(lv_timer_t *timer)
 {
     (void)timer;
-    if (s_active >= 0) {
-        const slate_gesture_event_t ev = slate_gesture_poll(&s_seat[s_active].gesture, lv_tick_get());
-        handle((uint8_t)s_active, &ev);
+    for (int i = 0; i < UI_TOUCH_COUNT; i++) {
+        if (s_finger[i].seat >= 0) {
+            const slate_gesture_event_t ev = slate_gesture_poll(&s_finger[i].gesture, lv_tick_get());
+            handle((uint8_t)s_finger[i].seat, &ev);
+        }
     }
 }
 
-static void release(const lv_point_t *p)
+static void release(finger_t *finger, const lv_point_t *p)
 {
-    if (s_active >= 0) {
-        const uint8_t index = (uint8_t)s_active;
-        s_active = -1;
-        lv_timer_pause(s_poll);
-        feed(index, false, p);
+    if (finger->seat >= 0) {
+        feed(finger, false, p);   // the tap, or the hold if its time came between two polls
+        finger->seat = -1;
+        if (!any_active()) {
+            lv_timer_pause(s_poll);
+        }
     }
 }
 
 // The full-screen pad under everything: the hub, pill, menu button and names
-// are objects above it, so touches on them never reach it.
+// are objects above it, so touches on them never reach it. Both fingers (touch
+// devices) share it; each has its own recognizer.
 static void pad_event(lv_event_t *e)
 {
+    const int index = ui_finger_index();
+    if (index < 0) {
+        return;
+    }
+    finger_t *finger = &s_finger[index];
     lv_point_t p;
     lv_indev_get_point(lv_indev_active(), &p);
     switch (lv_event_get_code(e)) {
-    case LV_EVENT_PRESSED:
-        s_active = slate_layout_hit(s_layout, (int16_t)p.x, (int16_t)p.y);   // seams, empty seat: -1
-        if (s_active >= 0) {
-            slate_gesture_reset(&s_seat[s_active].gesture);
-            lv_timer_reset(s_poll);
+    case LV_EVENT_PRESSED: {
+        finger->seat = -1;   // a press that never got its release is dropped
+        const bool idle = !any_active();
+        finger->seat = slate_layout_hit(s_layout, (int16_t)p.x, (int16_t)p.y);   // seams, empty seat: -1
+        if (finger->seat >= 0) {
+            slate_gesture_reset(&finger->gesture);
+            if (idle) {
+                lv_timer_reset(s_poll);
+            }
             lv_timer_resume(s_poll);
-            feed((uint8_t)s_active, true, &p);
+            feed(finger, true, &p);
         }
         break;
+    }
     case LV_EVENT_PRESSING:
-        if (s_active >= 0) {
-            feed((uint8_t)s_active, true, &p);
+        if (finger->seat >= 0) {
+            feed(finger, true, &p);
         }
         break;
     case LV_EVENT_RELEASED:
     case LV_EVENT_PRESS_LOST:
-        release(&p);
+        release(finger, &p);
         break;
     default:
         break;
@@ -406,6 +436,9 @@ static void name_event(lv_event_t *e)
 {
     seat_t *seat = lv_event_get_user_data(e);
     const uint8_t index = (uint8_t)(seat - s_seat);
+    if (!ui_on_active_screen(seat->name_hit)) {
+        return;   // a card or the ring took the screen while this finger was down
+    }
     if (lv_event_get_code(e) == LV_EVENT_LONG_PRESSED) {
         ui_open_player_card(index);
     } else if (lv_event_get_code(e) == LV_EVENT_SHORT_CLICKED) {
@@ -466,17 +499,18 @@ static void build_seat(lv_obj_t *screen, uint8_t index)
 
     seat->change_timer = lv_timer_create(change_timer_cb, CHANGE_SHOW_MS, seat);
     lv_timer_pause(seat->change_timer);
-
-    slate_gesture_config_t cfg;
-    slate_gesture_config_defaults(&cfg);
-    cfg.long_press_ms = UI_HOLD_MS;
-    slate_gesture_init(&seat->gesture, &cfg);
 }
 
 void ui_counter_build(lv_obj_t *screen, const slate_layout_t *layout)
 {
     s_layout = layout;
-    s_active = -1;
+    slate_gesture_config_t cfg;
+    slate_gesture_config_defaults(&cfg);
+    cfg.long_press_ms = UI_HOLD_MS;
+    for (int i = 0; i < UI_TOUCH_COUNT; i++) {
+        s_finger[i].seat = -1;
+        slate_gesture_init(&s_finger[i].gesture, &cfg);
+    }
 
     // The pad is first, so it is under everything.
     lv_obj_t *pad = ui_plain(screen);
@@ -502,6 +536,17 @@ void ui_counter_build(lv_obj_t *screen, const slate_layout_t *layout)
 }
 
 // ---- Dim (behind the ring menu) ----
+
+// Forget every press in progress (nothing counts) and stop the poll.
+static void drop_fingers(void)
+{
+    for (int i = 0; i < UI_TOUCH_COUNT; i++) {
+        s_finger[i].seat = -1;
+    }
+    if (s_poll) {
+        lv_timer_pause(s_poll);
+    }
+}
 
 void ui_counter_set_dim(bool dim)
 {
@@ -529,7 +574,8 @@ void ui_counter_set_dim(bool dim)
     for (uint8_t i = 0; i < s_layout->seam_count; i++) {
         lv_obj_set_style_bg_color(s_seam_obj[i], dim ? UI_COLOR_DIM_SEAM : UI_COLOR_AMBER, 0);
     }
-    s_active = -1;
+    // A press in progress is dropped (not counted): its PRESS_LOST finds no seat.
+    drop_fingers();
 }
 
 void ui_counter_destroy(void)
@@ -546,5 +592,5 @@ void ui_counter_destroy(void)
         s_poll = NULL;
     }
     memset(s_seat, 0, sizeof(s_seat));
-    s_active = -1;
+    drop_fingers();
 }

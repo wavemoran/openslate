@@ -33,6 +33,7 @@ static lv_obj_t *s_hub_label;
 static lv_obj_t *s_hub_mark;
 static int32_t s_hub_progress;      // pixels of the outline filled so far
 static lv_point_t s_hub_press;
+static ui_owner_t s_hub_owner;      // the finger that is pressing the hub
 
 static lv_obj_t *s_pill;
 static lv_obj_t *s_pill_label;
@@ -385,7 +386,15 @@ static const slate_panel_t *opener_panel(int *index)
 
 static void hub_event(lv_event_t *e)
 {
-    switch (lv_event_get_code(e)) {
+    const lv_event_code_t code = lv_event_get_code(e);
+    if (code == LV_EVENT_PRESSED) {
+        if (!ui_owner_take(&s_hub_owner)) {
+            return;   // the other finger is holding the hub
+        }
+    } else if (!ui_owner_is(&s_hub_owner)) {
+        return;       // an event of the other finger
+    }
+    switch (code) {
     case LV_EVENT_PRESSED: {
         lv_indev_get_point(lv_indev_active(), &s_hub_press);
         lv_anim_t anim;
@@ -398,11 +407,18 @@ static void hub_event(lv_event_t *e)
         lv_anim_start(&anim);
         break;
     }
-    case LV_EVENT_RELEASED:
     case LV_EVENT_PRESS_LOST:
+        ui_owner_drop(&s_hub_owner);
+        hub_progress_stop();
+        break;
+    case LV_EVENT_RELEASED:
+        ui_owner_release(&s_hub_owner);   // it stays the owner for the click events that follow
         hub_progress_stop();
         break;
     case LV_EVENT_SHORT_CLICKED: {
+        if (!ui_on_active_screen(s_hub)) {
+            break;
+        }
         int index;
         const slate_panel_t *p = opener_panel(&index);
         const slate_rect_t *hub = &s_layout->hub;
@@ -416,6 +432,9 @@ static void hub_event(lv_event_t *e)
         break;
     }
     case LV_EVENT_LONG_PRESSED: {
+        if (!ui_on_active_screen(s_hub)) {
+            break;
+        }
         int index;
         opener_panel(&index);
         ui_open_ring((uint8_t)index);
@@ -486,7 +505,7 @@ static void glyph_draw(lv_event_t *e)
 
 static void pill_event(lv_event_t *e)
 {
-    if (lv_event_get_code(e) == LV_EVENT_SHORT_CLICKED) {
+    if (lv_event_get_code(e) == LV_EVENT_SHORT_CLICKED && ui_on_active_screen(s_pill)) {
         counter_timer_toggle(lv_tick_get());
         update_timer(lv_tick_get());
     }
@@ -494,6 +513,9 @@ static void pill_event(lv_event_t *e)
 
 static void menu_event(lv_event_t *e)
 {
+    if (!ui_on_active_screen(s_menu)) {
+        return;
+    }
     if (lv_event_get_code(e) == LV_EVENT_LONG_PRESSED) {
         ui_open_ring(0);
     } else if (lv_event_get_code(e) == LV_EVENT_SHORT_CLICKED) {
@@ -543,6 +565,7 @@ void ui_hub_build(lv_obj_t *screen, const slate_layout_t *layout)
     s_layout = layout;
     s_text_valid = false;
     s_hub_progress = 0;
+    ui_owner_drop(&s_hub_owner);
     if (layout->hub_valid) {
         build_hub(screen);
     }
@@ -580,6 +603,7 @@ void ui_hub_destroy(void)
     if (s_hub) {
         lv_anim_delete(s_hub, hub_progress_cb);
     }
+    ui_owner_drop(&s_hub_owner);
     s_hub = s_hub_label = s_hub_mark = NULL;
     s_pill = s_pill_label = s_pill_glyph = s_menu = NULL;
     s_battery = s_battery_label = s_battery_glyph = NULL;

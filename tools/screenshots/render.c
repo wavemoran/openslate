@@ -21,9 +21,12 @@ static lv_display_t *s_disp;
 static uint16_t s_buf[FRAME_NATIVE_W * FRAME_NATIVE_H];   // LVGL's full frame
 static uint16_t s_frame[FRAME_NATIVE_W * FRAME_NATIVE_H]; // copy taken in flush
 static char s_out_dir[512] = SCREENSHOT_OUT_DEFAULT;
-static lv_indev_t *s_indev;
-static bool s_pressed;
-static lv_point_t s_native;   // the touch, in the panel's native coordinates
+static lv_indev_t *s_indev[RENDER_FINGERS];
+static lv_timer_t *s_touch_timer;
+static struct {
+    bool pressed;
+    lv_point_t native;   // the touch, in the panel's native coordinates
+} s_finger[RENDER_FINGERS];
 
 static uint32_t tick_cb(void)
 {
@@ -39,15 +42,25 @@ static void flush_cb(lv_display_t *disp, const lv_area_t *area, uint8_t *px_map)
 
 static void indev_read_cb(lv_indev_t *indev, lv_indev_data_t *data)
 {
-    (void)indev;
-    data->point = s_native;   // native portrait, like the board's touch controller
-    data->state = s_pressed ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
+    const int finger = (int)(intptr_t)lv_indev_get_user_data(indev);
+    data->point = s_finger[finger].native;   // native portrait, like the board's touch controller
+    data->state = s_finger[finger].pressed ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
+}
+
+// Like the board (main/display.c): the devices are in event mode and one timer
+// reads them all, at the period LVGL's own indev timer had (LV_DEF_REFR_PERIOD).
+static void touch_timer_cb(lv_timer_t *timer)
+{
+    (void)timer;
+    for (int i = 0; i < RENDER_FINGERS; i++) {
+        lv_indev_read(s_indev[i]);
+    }
 }
 
 static void lvgl_up(void)
 {
     s_now = START_TIME_MS;
-    s_pressed = false;
+    memset(s_finger, 0, sizeof(s_finger));
     lv_init();
     lv_tick_set_cb(tick_cb);
 
@@ -56,10 +69,17 @@ static void lvgl_up(void)
     lv_display_set_buffers(s_disp, s_buf, NULL, sizeof(s_buf), LV_DISPLAY_RENDER_MODE_FULL);
     lv_display_set_flush_cb(s_disp, flush_cb);
 
-    s_indev = lv_indev_create();
-    lv_indev_set_type(s_indev, LV_INDEV_TYPE_POINTER);
-    lv_indev_set_read_cb(s_indev, indev_read_cb);
-    lv_indev_set_display(s_indev, s_disp);
+    for (int i = 0; i < RENDER_FINGERS; i++) {
+        lv_indev_t *indev = lv_indev_create();
+        lv_indev_set_type(indev, LV_INDEV_TYPE_POINTER);
+        lv_indev_set_read_cb(indev, indev_read_cb);
+        lv_indev_set_user_data(indev, (void *)(intptr_t)i);
+        lv_indev_set_display(indev, s_disp);
+        lv_indev_set_mode(indev, LV_INDEV_MODE_EVENT);
+        lv_timer_set_period(lv_indev_get_read_timer(indev), 60 * 1000);   // as on the board
+        s_indev[i] = indev;
+    }
+    s_touch_timer = lv_timer_create(touch_timer_cb, LV_DEF_REFR_PERIOD, NULL);
 }
 
 void render_begin(void)
@@ -75,7 +95,7 @@ void render_power_cycle(void)
     lvgl_up();   // storage stays, like flash
 }
 
-lv_indev_t *render_indev(void)
+lv_indev_t *const *render_indevs(void)
 {
     return s_indev;
 }
@@ -111,30 +131,46 @@ void render_jump(uint32_t ms)
 
 // Logical (as the UI sees the screen) to native panel coordinates: the inverse
 // of what LVGL does with a touch (and the mapping frame_pack_strip uses).
-static void to_native(int32_t x, int32_t y)
+static void to_native(int finger, int32_t x, int32_t y)
 {
+    lv_point_t *n = &s_finger[finger].native;
     switch (lv_display_get_rotation(s_disp)) {
-    case LV_DISPLAY_ROTATION_90:  s_native.x = y; s_native.y = FRAME_NATIVE_H - 1 - x; break;
-    case LV_DISPLAY_ROTATION_270: s_native.x = FRAME_NATIVE_W - 1 - y; s_native.y = x; break;
-    case LV_DISPLAY_ROTATION_180: s_native.x = FRAME_NATIVE_W - 1 - x; s_native.y = FRAME_NATIVE_H - 1 - y; break;
-    default: s_native.x = x; s_native.y = y; break;
+    case LV_DISPLAY_ROTATION_90:  n->x = y; n->y = FRAME_NATIVE_H - 1 - x; break;
+    case LV_DISPLAY_ROTATION_270: n->x = FRAME_NATIVE_W - 1 - y; n->y = x; break;
+    case LV_DISPLAY_ROTATION_180: n->x = FRAME_NATIVE_W - 1 - x; n->y = FRAME_NATIVE_H - 1 - y; break;
+    default: n->x = x; n->y = y; break;
     }
+}
+
+void touch_finger_down(int finger, int32_t x, int32_t y)
+{
+    to_native(finger, x, y);
+    s_finger[finger].pressed = true;
+}
+
+void touch_finger_move(int finger, int32_t x, int32_t y)
+{
+    to_native(finger, x, y);
+}
+
+void touch_finger_up(int finger)
+{
+    s_finger[finger].pressed = false;
 }
 
 void touch_down(int32_t x, int32_t y)
 {
-    to_native(x, y);
-    s_pressed = true;
+    touch_finger_down(0, x, y);
 }
 
 void touch_move(int32_t x, int32_t y)
 {
-    to_native(x, y);
+    touch_finger_move(0, x, y);
 }
 
 void touch_up(void)
 {
-    s_pressed = false;
+    touch_finger_up(0);
 }
 
 void touch_hold(int32_t x, int32_t y, uint32_t ms, uint32_t settle_ms)

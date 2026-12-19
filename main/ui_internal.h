@@ -20,6 +20,33 @@ const slate_layout_t *ui_board_layout(void);
 // Set the backlight through the hook (ui_set_brightness_fn); no-op without one.
 void ui_apply_brightness(int percent);
 
+// Fingers. Each touch device (ui_start) is one finger. Code that keeps press
+// state in a static (the hub's hold, the ring's press) must follow the one
+// finger that started the press and ignore the other until it lets go:
+//   PRESSED:  if (!ui_owner_take(&owner)) return;   // the other finger holds it
+//   others:   if (!ui_owner_is(&owner)) return;
+//   RELEASED: ui_owner_release(&owner) if click events (SHORT_CLICKED, ...) follow
+//             that must still count, else ui_owner_drop.
+//   PRESS_LOST, build and destroy: ui_owner_drop(&owner).
+// A finger that is dragged onto the object gets no PRESSED (LVGL), so it never
+// owns the press.
+typedef struct {
+    lv_indev_t *indev;
+    bool released;   // its RELEASED came: the click events after it still count, but it no longer blocks
+} ui_owner_t;
+bool ui_owner_take(ui_owner_t *owner);
+bool ui_owner_is(const ui_owner_t *owner);
+void ui_owner_release(ui_owner_t *owner);
+void ui_owner_drop(ui_owner_t *owner);
+// Objects are press-locked: a finger that went down on one stays on it even
+// after a card or the ring took the screen, and its hold or click still fires.
+// Handlers of long presses and clicks check that their object is still on the
+// screen the player sees, so the second finger cannot open a second card.
+bool ui_on_active_screen(lv_obj_t *obj);
+// 0 or 1: the finger whose device LVGL is processing now (inside an event
+// callback); -1 if it is none of the board's devices.
+int ui_finger_index(void);
+
 // Overlay screens (power-off, charging): a new empty screen in the given
 // rotation, remembering the screen and rotation to come back to. ui_overlay_show
 // loads it; ui_overlay_end restores the previous screen and rotation and

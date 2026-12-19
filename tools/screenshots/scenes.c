@@ -18,6 +18,7 @@
 #include "slate_timer.h"
 #include "ui.h"
 #include "ui_card.h"
+#include "ui_internal.h"
 #include "ui_boot.h"
 
 typedef struct {
@@ -119,7 +120,7 @@ static void game_begin(uint8_t players)
 static void ui_up(void)
 {
     ui_set_brightness_fn(brightness_hook);
-    ui_start(render_indev(), rotate);
+    ui_start(render_indevs(), rotate);
     render_advance(100);
 }
 
@@ -484,6 +485,232 @@ static bool scene_ring_pressed(void)
     ui_open_player_card(SEAT_P1);
     check(ui_back() && !ui_back(), "back from a name's card is the board");
     return ok && !s_failed;
+}
+
+// ---- Two fingers ----
+//
+// Finger 1 is the second touch device (the board reads two fingers by id). No
+// design reference: these scenes are checks, and their PNGs are for a look.
+
+static void taps2(int32_t x0, int32_t y0, int32_t x1, int32_t y1)
+{
+    touch_finger_down(0, x0, y0);
+    touch_finger_down(1, x1, y1);
+    render_advance(60);
+    touch_finger_up(0);
+    touch_finger_up(1);
+    render_advance(150);
+}
+
+static void tap_finger(int finger, int32_t x, int32_t y)
+{
+    touch_finger_down(finger, x, y);
+    render_advance(60);
+    touch_finger_up(finger);
+    render_advance(100);
+}
+
+// 4P board, every seat at 10. The plus halves are: near seats the right, far
+// seats the left of their panel (the 4P taps above).
+#define P1_PLUS   200, 260
+#define P1_PLUS_B 180, 300
+#define P1_MINUS  40, 260
+#define P2_PLUS   440, 260
+#define P4_PLUS   290, 100
+
+static void board_4p_at_10(void)
+{
+    game_begin(4);
+    edit_t edit;
+    four_player_setup(&edit);
+    for (uint8_t i = 0; i < 4; i++) {
+        counter_adjust(i, 10, render_now());
+    }
+    ui_up();
+    render_advance(300);
+}
+
+static bool damage_of(const uint8_t *d, int p1, int p2, int p3, int p4)
+{
+    return d[SEAT_P1] == p1 && d[SEAT_P2] == p2 && d[SEAT_P3] == p3 && d[SEAT_P4] == p4;
+}
+
+// Both taps at the same moment count; so do overlapping and staggered ones, a
+// hold on one finger while the other taps, and two fingers on one panel.
+static bool scene_multitouch_counting(void)
+{
+    board_4p_at_10();
+    const uint8_t *d = counter_game()->damage;
+
+    taps2(P1_PLUS, P4_PLUS);   // down in the same read
+    check(damage_of(d, 11, 10, 10, 11), "both taps at once count");
+
+    touch_finger_down(0, P1_PLUS);   // staggered: 0 down, 1 down, 0 up, 1 up
+    render_advance(40);
+    touch_finger_down(1, P2_PLUS);
+    render_advance(40);
+    touch_finger_up(0);
+    render_advance(40);
+    touch_finger_up(1);
+    render_advance(200);
+    check(damage_of(d, 12, 11, 10, 11), "staggered overlapping taps count");
+
+    for (int i = 0; i < 5; i++) {   // quick taps by both, again and again
+        taps2(P1_PLUS, P2_PLUS);
+    }
+    check(damage_of(d, 17, 16, 10, 11), "5 + 5 quick taps by two fingers");
+
+    // Finger 0 holds (+5 once), finger 1 taps another panel meanwhile.
+    touch_finger_down(0, P1_PLUS);
+    render_advance(100);
+    for (int i = 0; i < 3; i++) {
+        tap_finger(1, P2_PLUS);
+    }
+    render_advance(300);   // 700 ms down
+    check(damage_of(d, 22, 19, 10, 11), "hold +5 on one finger, 3 taps by the other");
+    const bool ok = render_save("multitouch-counting");
+    render_advance(1000);
+    touch_finger_up(0);
+    render_advance(200);
+    check(damage_of(d, 22, 19, 10, 11), "no repeat, nothing on release");
+
+    taps2(P1_PLUS, P1_PLUS_B);   // two fingers on one panel
+    check(damage_of(d, 24, 19, 10, 11), "two fingers on one panel: +2");
+
+    touch_finger_down(0, P1_PLUS);   // one holds, the other taps the same panel's minus half
+    render_advance(100);
+    tap_finger(1, P1_MINUS);
+    render_advance(400);
+    touch_finger_up(0);
+    render_advance(200);
+    check(damage_of(d, 28, 19, 10, 11), "hold +5 and a minus tap on one panel");
+
+    tap_finger(0, P1_PLUS);   // nothing stuck: a single finger still counts
+    tap_finger(1, P4_PLUS);
+    check(damage_of(d, 29, 19, 10, 12), "single fingers still count");
+    return ok && !s_failed;
+}
+
+// The ring opened by one finger's hold stays open when the other finger lifts,
+// and only the finger that pressed a sector can trigger it.
+static bool scene_multitouch_ring(void)
+{
+    ring_board_4p();
+    touch_finger_down(0, 260, 164);   // hold the hub; finger 0 stays down
+    render_advance(600);
+    check(ui_ring_is_open(), "the hold opened the ring");
+
+    touch_finger_down(1, 330, 100);   // Timer
+    render_advance(100);
+    const bool ok = render_save("multitouch-ring");
+    touch_finger_move(0, 330, 100);   // finger 0 slides onto the same sector and lifts there
+    render_advance(60);
+    touch_finger_up(0);
+    render_advance(100);
+    check(ui_ring_is_open() && !ui_card_is_open(), "finger 0's release did not trigger the sector");
+    touch_finger_up(1);
+    render_advance(100);
+    check(ui_card_is_open(), "finger 1's release opened the Timer card");
+    check(ui_back() && !ui_card_is_open() && ui_ring_is_open(), "back goes to the ring");
+
+    // Finger 1 holds Players; finger 0 taps the center, which would close the ring.
+    touch_finger_down(1, 150, 210);
+    render_advance(100);
+    tap_finger(0, 240, 160);
+    check(ui_ring_is_open() && !ui_card_is_open(), "the other finger's center tap did not close the ring");
+    touch_finger_up(1);
+    render_advance(100);
+    check(ui_card_is_open(), "finger 1 opened the Players card");
+    check(ui_back() && ui_back() && !ui_back(), "back to the board");
+
+    // A finger that is down outside when the other one lifts: still open.
+    open_ring_at(HUB_NEAR_4P);
+    touch_finger_down(0, 20, 20);   // outside the ring: closes on release
+    render_advance(60);
+    touch_finger_down(1, 330, 100);
+    render_advance(60);
+    touch_finger_up(1);   // finger 1 pressed second: refused, nothing happens
+    render_advance(100);
+    check(ui_ring_is_open(), "the second finger's release changed nothing");
+    touch_finger_up(0);
+    render_advance(100);
+    check(!ui_ring_is_open(), "the first finger's release outside closed it");
+    return ok && !s_failed;
+}
+
+// Presses in progress when things open, close or are rebuilt.
+static bool scene_multitouch_objects(void)
+{
+    board_4p_at_10();
+    const uint8_t *d = counter_game()->damage;
+
+    // Both fingers on the hub: the second one's release does not cancel the hold.
+    const slate_rect_t hub = ui_board_layout()->hub;
+    touch_finger_down(0, hub.x + hub.w / 4, hub.y + hub.h / 2);
+    render_advance(200);
+    touch_finger_down(1, hub.x + hub.w * 3 / 4, hub.y + hub.h / 2);
+    render_advance(60);
+    touch_finger_up(1);
+    render_advance(400);
+    check(ui_ring_is_open(), "the hub hold ran on after the other finger came and went");
+    touch_finger_up(0);
+    render_advance(100);
+    check(ui_ring_is_open() && ui_back() && !ui_ring_is_open(), "ring closes");
+
+    // A panel press is in progress when the ring opens: dropped, nothing stuck.
+    touch_finger_down(0, hub.x + hub.w / 2, hub.y + hub.h / 2);
+    render_advance(300);
+    touch_finger_down(1, P1_PLUS);   // the ring opens 150 ms later, before this press is a hold
+    render_advance(400);
+    check(ui_ring_is_open(), "ring opened with a panel pressed");
+    touch_finger_up(1);
+    render_advance(100);
+    check(ui_ring_is_open(), "the panel finger's release did not close it");
+    touch_finger_up(0);
+    render_advance(100);
+    check(ui_back() && !ui_ring_is_open(), "ring closes");
+    check(damage_of(d, 10, 10, 10, 10), "the dropped press counted nothing");
+    tap_finger(1, P1_PLUS);
+    tap_finger(0, P4_PLUS);
+    check(damage_of(d, 11, 10, 10, 11), "the board counts again");
+
+    // Both names held at once: one card opens, nothing else happens.
+    touch_finger_down(0, 120, 142);   // Osha
+    touch_finger_down(1, 360, 142);   // Darth Sidious
+    render_advance(700);
+    check(ui_card_is_open(), "a name hold opened a card");
+    touch_finger_up(0);
+    touch_finger_up(1);
+    render_advance(200);
+    check(ui_back() && !ui_card_is_open() && !ui_back(), "back to the board");
+
+    // A card is popped under a finger that presses on it.
+    ui_open_card(UI_CARD_TIMER, SEAT_P2);
+    render_advance(100);
+    touch_finger_down(1, 240, 200);
+    render_advance(100);
+    check(ui_back() && !ui_card_is_open(), "card popped");
+    touch_finger_down(0, P1_PLUS);
+    render_advance(100);
+    touch_finger_up(1);
+    touch_finger_up(0);
+    render_advance(200);
+    tap_finger(0, P1_PLUS);
+
+    // The board is rebuilt under two presses (game setup start).
+    touch_finger_down(0, P1_PLUS);
+    touch_finger_down(1, P4_PLUS);
+    render_advance(100);
+    counter_new_game(2, render_now());
+    ui_rebuild();
+    render_advance(300);
+    touch_finger_up(0);
+    touch_finger_up(1);
+    render_advance(300);
+    const uint8_t before = counter_game()->damage[0];
+    tap_finger(1, 260, 380);   // the 2P board (portrait): near seat, plus half
+    check(counter_game()->damage[0] == before + 1, "the new board counts");
+    return render_save("multitouch-objects") && !s_failed;
 }
 
 // ---- Cards ----
@@ -1279,6 +1506,9 @@ static const scene_t SCENES[] = {
     { "ring-far", scene_ring_far },
     { "ring-2p", scene_ring_2p },
     { "ring-pressed", scene_ring_pressed },
+    { "multitouch-counting", scene_multitouch_counting },
+    { "multitouch-ring", scene_multitouch_ring },
+    { "multitouch-objects", scene_multitouch_objects },
 };
 
 #define SCENE_COUNT (sizeof(SCENES) / sizeof(SCENES[0]))

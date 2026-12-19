@@ -75,10 +75,9 @@ schematic and the BSP in Waveshare's
   no usable hardware rotation. LVGL draws in the layout's logical orientation
   (`lv_display_set_rotation`) into one full frame in PSRAM, and the flush
   rotates it in software while packing DMA strips (`main/display.c`).
-- **Multi-touch is unverified.** Waveshare's driver reports one point. If the
-  AXS15231B only reports one touch, two players tapping at the same moment
-  will interfere. Test this early: it decides whether simultaneous counting in
-  3P and 4P works.
+- **Two fingers (verified 2026-12-19).** Waveshare's driver reports one point,
+  but the vendor read has room for two, with stable ids 0 and 1 (see "Touch
+  reads"). Three or more fingers were not tested.
 - **Unused parts to keep off:** camera (hold CAM_PWDN high), speaker
   amplifier (PA_CTRL low), codec, IMU and SD card, unless a feature needs
   them. Measure the idle current with each one off.
@@ -136,6 +135,36 @@ board.
   - 6 garbled reads in a row (about 100 ms) release the press. That is only
     the fallback for a lost lift. With 3, the garbling below released a held
     finger about once a second.
+  - 2026-12-19, two fingers (raw 14-byte reads): the read is `00 NN`, then up
+    to two 6-byte points, NN = 1 or 2. A point is `EX XX IY YY tt tt`: event in
+    the top 2 bits of `E`, x 12 bit, finger id in the high nibble of byte 2
+    (`I`), y 12 bit, the last 2 bytes are not used. Ids are stable: 0 and 1.
+    The two fingers are followed by id, not by slot:
+    - Held: `00 02 81 03 01 bd 16 17 01 13 10 1b 17 18` (id 0 contact at
+      (259, 445), id 1 down at (275, 27)), then id 1 as `81 ...`.
+    - First lifts, second stays: `00 02 40 fa 01 35 47 48 80 f5 10 2a 48 49`,
+      then id 1 alone in the FIRST slot: `00 01 80 fa 11 29 32 33 ff ...`, and
+      its lift `00 01 40 fe 11 2f 67 68 ff ...`.
+    - Second finger taps while the first is held: id 1 down, contact, then
+      `... 41 02 10 2a 3e 3f` (lift), then `00 01 81 0a 01 bf 3f 40 ff ...`.
+    - Both down or both lifting in the same read are normal.
+    - Shifted frames with two fingers are common
+      (`81 06 01 b7 3b 3c 81 0f 10 21 3c 3d f2 0c`).
+    - Frames that restart in the middle give a bogus second point, for example
+      `00 02 81 00 00 33 00 02 81 00 00 33 1e 1f` and
+      `00 02 81 02 00 00 02 81 02 00 21 1b 1c 81`. Their ids were 8, 6, 2, 3,
+      b, c, or the first point's own id (also with another event). Also
+      `00 01 00 fe 00 3c 26 27 ff ff 00 00 02 80`.
+    - A finger's lift is sometimes lost: with two fingers, id 0 lifts and later
+      reads just don't list id 1.
+    - Rules in `slate_touch`: a second point counts only with id 0 or 1, not
+      the first point's id, in range, and not at the first point's position. A
+      bad second point never creates or moves a press and does not spoil the
+      first. A held finger missing from 2 clean reads in a row is released.
+      Shifted frames keep or lift each finger they list, by id. A lone finger
+      with id 1 works like one with id 0.
+    - Three or more fingers were not tested: the read has room for two points,
+      and the firmware follows two.
   - Polling the PWR key over the same I2C bus every 20 ms garbles touch reads
     (2026-12-19, finger held): 187 of 630 reads garbled (30 %) with the poll
     on, 16 of 509 (3 %) with it off. No I2C errors. So the power task polls
@@ -165,8 +194,9 @@ board.
     25 mA), so these look like the chip's own defaults. The firmware
     sets none of them.
 - **Gauge on battery (2026-12-19):** the percent slowly drops, as it should.
-- **Still to check:** the gauge while charging, multi-touch, charging while
-  off and the current draw.
+- **Still to check:** the gauge while charging, charging while off and the
+  current draw. Two fingers on the board (the counting, the hold and the ring
+  with the second finger) work on the host; the board test is still to do.
 
 ## Power plan
 

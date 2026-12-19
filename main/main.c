@@ -21,7 +21,8 @@ void app_main(void)
 {
     ESP_LOGI(TAG, "OpenSlate %s", esp_app_get_description()->version);
 
-    lv_indev_t *touch = display_init();
+    lv_indev_t *touch[DISPLAY_TOUCH_COUNT];
+    display_init(touch);
     display_set_rotation(BOARD_LANDSCAPE_ROTATION);   // the boot screen is landscape
 
     lvgl_port_lock(0);

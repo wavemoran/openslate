@@ -23,8 +23,10 @@ void render_set_rotation(lv_display_rotation_t rotation);
 // Portrait (rotation 0) or the normal landscape.
 void render_set_landscape(bool landscape);
 
-// The scripted touch device (set up by render_begin).
-lv_indev_t *render_indev(void);
+// The scripted touch devices, one per finger (set up by render_begin); pass
+// them to ui_start. Like the board they are in event mode, read by one timer.
+#define RENDER_FINGERS 2
+lv_indev_t *const *render_indevs(void);
 
 // Simulated time, in ms (what lv_tick_get returns).
 uint32_t render_now(void);
@@ -46,6 +48,10 @@ void render_jump(uint32_t ms);
 void touch_down(int32_t x, int32_t y);
 void touch_move(int32_t x, int32_t y);
 void touch_up(void);
+// The same for finger 0 or 1 (the second finger is touch device 1).
+void touch_finger_down(int finger, int32_t x, int32_t y);
+void touch_finger_move(int finger, int32_t x, int32_t y);
+void touch_finger_up(int finger);
 // Press, hold for ms, release, then let ms settle_ms pass.
 void touch_hold(int32_t x, int32_t y, uint32_t ms, uint32_t settle_ms);
 // A 60 ms press, then settle_ms.

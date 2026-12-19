@@ -10,8 +10,12 @@
 // through EXIO1), the AXS15231B QSPI panel, LVGL and the polled touch input.
 // The backlight stays off until display_set_brightness() is called, so the
 // first frame can be drawn before the screen lights up. The LVGL display is
-// 320x480 native portrait. Returns the LVGL touch input device.
-lv_indev_t *display_init(void);
+// 320x480 native portrait. Fills in the LVGL touch input devices, one per
+// finger (the controller reports two fingers, by id 0 and 1): touch[i] follows
+// finger i. They are in event mode, driven by one timer that reads the
+// controller once per period.
+#define DISPLAY_TOUCH_COUNT 2
+void display_init(lv_indev_t *touch[DISPLAY_TOUCH_COUNT]);
 
 // Backlight brightness, 0-100 %.
 void display_set_brightness(int percent);
@@ -32,7 +36,7 @@ i2c_master_bus_handle_t display_i2c_bus(void);
 // The TCA9554 expander (EXIO levels: power key, TP/RTC/AXP interrupts).
 esp_io_expander_handle_t display_io_expander(void);
 
-// True while a finger is down (as the touch logic sees it). Written on the LVGL
+// True while any finger is down (as the touch logic sees it). Written on the LVGL
 // task, safe to read from any task. The power task polls the key less often
 // while it is true, because that poll garbles touch reads.
 bool display_touch_active(void);

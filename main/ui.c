@@ -1,5 +1,7 @@
 #include "ui.h"
 
+#include <string.h>
+
 #include "counter.h"
 #include "esp_log.h"
 #include "orientation.h"
@@ -16,6 +18,7 @@ static lv_timer_t *s_tick;
 static slate_layout_t s_layout;
 static ui_brightness_fn_t s_brightness;
 static lv_display_rotation_t s_rotation = LV_DISPLAY_ROTATION_0;
+static lv_indev_t *s_touch[UI_TOUCH_COUNT];
 static lv_obj_t *s_overlay_prev;
 static lv_display_rotation_t s_overlay_prev_rotation;
 
@@ -129,10 +132,57 @@ void ui_rebuild(void)
     ui_card_discard_all();   // cards open over the old board are gone with it
 }
 
-void ui_start(lv_indev_t *touch, ui_rotate_fn_t rotate)
+int ui_finger_index(void)
+{
+    const lv_indev_t *active = lv_indev_active();
+    for (int i = 0; i < UI_TOUCH_COUNT; i++) {
+        if (active && s_touch[i] == active) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+bool ui_on_active_screen(lv_obj_t *obj)
+{
+    return obj && lv_obj_get_screen(obj) == lv_screen_active();
+}
+
+bool ui_owner_take(ui_owner_t *owner)
+{
+    lv_indev_t *active = lv_indev_active();
+    if (owner->indev && !owner->released && owner->indev != active &&
+        lv_indev_get_state(owner->indev) == LV_INDEV_STATE_PRESSED) {
+        return false;   // the other finger still holds it
+    }
+    owner->indev = active;
+    owner->released = false;
+    return true;
+}
+
+bool ui_owner_is(const ui_owner_t *owner)
+{
+    return owner->indev != NULL && owner->indev == lv_indev_active();
+}
+
+void ui_owner_release(ui_owner_t *owner)
+{
+    owner->released = true;
+}
+
+void ui_owner_drop(ui_owner_t *owner)
+{
+    owner->indev = NULL;
+    owner->released = false;
+}
+
+void ui_start(lv_indev_t *const touch[UI_TOUCH_COUNT], ui_rotate_fn_t rotate)
 {
     s_rotate = rotate;
-    lv_indev_set_long_press_time(touch, UI_HOLD_MS);
+    for (int i = 0; i < UI_TOUCH_COUNT; i++) {
+        s_touch[i] = touch[i];
+        lv_indev_set_long_press_time(touch[i], UI_HOLD_MS);
+    }
     s_tick = lv_timer_create(tick_cb, 1000, NULL);
     ui_apply_brightness(counter_settings()->brightness);
     ui_rebuild();
@@ -154,6 +204,7 @@ void ui_stop(void)
     }
     s_rotation = LV_DISPLAY_ROTATION_0;
     s_overlay_prev = NULL;
+    memset(s_touch, 0, sizeof(s_touch));
 }
 
 void ui_open_ring(uint8_t opener_player)
