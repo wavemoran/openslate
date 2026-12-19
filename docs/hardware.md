@@ -166,12 +166,14 @@ board.
     sets none of them.
 - **Gauge on battery (2026-12-19):** the percent slowly drops, as it should.
 - **Still to check:** the gauge while charging, multi-touch, charging while
-  off, light sleep and current draw (see "Power plan").
+  off and the current draw.
 
 ## Power plan
 
-Implemented, **unverified on the board**: nobody has measured the current or
-the sleep share yet. Goal: less battery use with no visible or touch change.
+Verified on the first board on battery (2026-12-19): idle, the chip is in light
+sleep 94 % of the time (stats build), with no flicker, no lost taps after a
+pause, 15 of 15 quick taps, and holds, PWR and power-off working. The current
+itself has not been measured. Goal: less battery use with no visible or touch change.
 The screen stays at the set brightness (no dimming), every touch counts, and
 there is no wake source for touch or key, so everything is polled and the chip
 wakes on the RTOS tick for the next poll.
@@ -193,8 +195,8 @@ wakes on the RTOS tick for the next poll.
   `LEDC_SLEEP_MODE_KEEP_ALIVE`, so it keeps its duty in sleep.
 - **Touch poll** (`slate_touch_poll_next`): 16 ms while active and for 5 s
   after the last pressed read, then 33 ms. A pressed read switches back to
-  16 ms on that same read. A tap shorter than 33 ms that falls between two idle
-  reads is not seen: check this on the board.
+  16 ms on that same read. A tap shorter than 33 ms can fall between two idle
+  reads; quick, light taps after a pause all counted on the board.
 - **Key poll** (`slate_power_key_poll_ms`): 50 ms when idle (key up, nothing
   pending, no finger), 20 ms as soon as a sample differs or a press is in
   progress, 100 ms while a finger is down. A press of 80 ms or more is still
@@ -211,7 +213,5 @@ wakes on the RTOS tick for the next poll.
   middle shows the light-sleep share over the last 5 s and since boot. Its own
   update redraws the screen, so it lowers the number a little. If many sleeps
   are rejected, raise `FREERTOS_IDLE_TIME_BEFORE_SLEEP`.
-- **Check on the board:** touch feel after idle (first tap, quick taps),
-  short key presses, no panel glitches or flicker on wake, backlight steady,
-  I2C errors in the log, battery drain with and without the change, and
-  whether holding the key still shows and completes the power-off ring.
+- **Still to check:** battery drain over a whole game, at different brightness
+  levels.
