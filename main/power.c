@@ -2,6 +2,7 @@
 
 #include <math.h>
 
+#include "battery.h"
 #include "board.h"
 #include "counter.h"
 #include "display.h"
@@ -26,6 +27,7 @@
 // 20 ms poll, 16 of 509 without it. A press is still seen within this time,
 // then the 20 ms poll confirms and times it (from the first sample).
 #define POLL_TOUCH_MS   100
+#define BATTERY_MS      10000 // the battery is read this often, when the bus is idle
 #define RING_MS         40    // the ring is redrawn this often at most
 #define OFF_TRIES       3
 #define OFF_WAIT_MS     500   // the board should be off this long after the write
@@ -81,6 +83,17 @@ static uint32_t now_ms(void)
     return (uint32_t)(esp_timer_get_time() / 1000);
 }
 
+// Read the PMIC fuel gauge into battery.c. Silent: a failure only ages the old value.
+static void read_battery(void)
+{
+    pmic_battery_t b;
+    if (pmic_read_battery(&b) == ESP_OK) {
+        battery_update(b.percent, b.charging);
+    } else {
+        battery_update_failed();
+    }
+}
+
 static void power_task(void *arg)
 {
     (void)arg;
@@ -93,6 +106,7 @@ static void power_task(void *arg)
     bool pressed = false;
     bool ring_started = false;
     uint32_t last_ring_ms = 0;
+    uint32_t next_battery_ms = now_ms() + BATTERY_MS;   // power_start did the first read
 
     for (;;) {
         // Not vTaskDelayUntil: after a slow save it would catch up with a burst of
@@ -109,6 +123,13 @@ static void power_task(void *arg)
             continue;
         }
         const uint32_t now = now_ms();
+        // Battery reads share the I2C bus with the touch controller: wait until
+        // no finger is down and no key press is being judged.
+        if ((int32_t)(now - next_battery_ms) >= 0 && !pressed && key.state == SLATE_POWER_KEY_STATE_IDLE &&
+            !key.pending && !display_touch_active()) {
+            read_battery();
+            next_battery_ms = now_ms() + BATTERY_MS;
+        }
         const slate_power_key_event_t ev = slate_power_key_feed(&key, pressed, now);
         switch (ev.type) {
         case SLATE_POWER_KEY_SHORT_PRESS:
@@ -149,6 +170,7 @@ void power_start(void)
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "PMIC not available (%s): the device cannot switch itself off", esp_err_to_name(err));
     }
+    read_battery();   // before the task, so the first reading is not 10 s away
     if (xTaskCreate(power_task, "power", TASK_STACK, NULL, TASK_PRIORITY, NULL) != pdPASS) {
         ESP_LOGE(TAG, "cannot start the power key task");
     }

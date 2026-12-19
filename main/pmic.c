@@ -9,6 +9,11 @@
 #define OFF_NOW_BIT     0x01
 #define REG_KEY_CTRL    0x22   // bit 1: a long press of the key powers off
 #define KEY_OFF_BIT     0x02
+#define REG_STATUS1     0x00   // bit 5: VBUS good, bit 3: battery present
+#define VBUS_GOOD_BIT   0x20
+#define BAT_PRESENT_BIT 0x08
+#define REG_STATUS2     0x01   // bits 6:5: 01 charging, 10 discharging, 00 standby
+#define REG_GAUGE       0xA4   // fuel gauge percent
 #define I2C_TIMEOUT_MS  100
 
 static const char *TAG = "pmic";
@@ -74,4 +79,36 @@ esp_err_t pmic_power_off(void)
         return err;
     }
     return reg_write(REG_OFF_CTRL, (uint8_t)(value | OFF_NOW_BIT));
+}
+
+esp_err_t pmic_read_battery(pmic_battery_t *out)
+{
+    if (!s_dev) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    uint8_t status1 = 0;
+    uint8_t status2 = 0;
+    esp_err_t err = reg_read(REG_STATUS1, &status1);
+    if (err != ESP_OK) {
+        return err;
+    }
+    err = reg_read(REG_STATUS2, &status2);
+    if (err != ESP_OK) {
+        return err;
+    }
+    const bool present = (status1 & BAT_PRESENT_BIT) != 0;
+    int percent = -1;
+    if (present) {
+        uint8_t gauge = 0;
+        err = reg_read(REG_GAUGE, &gauge);
+        if (err != ESP_OK) {
+            return err;
+        }
+        percent = gauge <= 100 ? gauge : -1;
+    }
+    out->present = present;
+    out->percent = percent;
+    out->usb = (status1 & VBUS_GOOD_BIT) != 0;
+    out->charging = present && ((status2 >> 5) & 0x03) == 0x01;
+    return ESP_OK;
 }

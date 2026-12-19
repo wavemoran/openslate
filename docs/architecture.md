@@ -33,7 +33,7 @@ only `slate_core` for now.
 | `slate_state_codec` | Versioned, CRC-protected save format for the running game, plus the shared CRC-32 and result codes. |
 | `slate_timer` | Game timer: countdown, overtime, display text (`MM:SS`, `+MM:SS`), saved form. |
 | `slate_save_policy` | Decides when to write to flash (idle delay, maximum delay). |
-| `slate_battery` | Battery voltage to a smoothed percent. The divider and curve are placeholders until the hardware is measured. |
+| `slate_battery` | Battery voltage to a smoothed percent. Unused fallback: the firmware reads the PMIC's fuel gauge. The divider and curve are unverified. |
 | `slate_color` | Player color presets, the 27-swatch custom grid, RGB565 conversion and snapping, readable text color. |
 | `slate_number` | Whether a number reads differently when rotated 180 degrees. |
 

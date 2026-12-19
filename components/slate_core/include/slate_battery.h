@@ -1,7 +1,8 @@
 // Battery level from a voltage reading.
 //
-// Placeholder until the hardware is measured: the divider and the
-// voltage curve below are unverified starting values.
+// Not used by the firmware: it reads the AXP2101's fuel gauge (main/pmic.c).
+// Kept as an unused fallback. The divider and the voltage curve below are
+// unverified starting values.
 //
 // Hardware: the battery reaches the ADC through a 1:4 divider, so
 // battery mV = ADC mV * SLATE_BATTERY_DIVIDER. Single-cell lithium (4.2 V full).

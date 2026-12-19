@@ -66,8 +66,11 @@ schematic and the BSP in Waveshare's
   PMIC. A short press is visible on EXIO6 or in the AXP2101's IRQ status
   registers, so it can still be "back" as on OpenPuck.
 - **Battery data comes from the AXP2101** (voltage and fuel gauge over I2C),
-  not from an ADC divider. `slate_battery`'s divider and curve placeholders
-  can be replaced by the PMIC's readings, with smoothing kept.
+  not from an ADC divider. The firmware reads the fuel gauge percent (reg
+  0xA4), battery present, VBUS good and charging (regs 0x00, 0x01) every 10 s
+  on the power task, read-only, and never while a finger is down or the key is
+  being pressed (the traffic garbles touch reads). `slate_battery` is an unused
+  fallback.
 - **Display rotation:** the panel is portrait (320×480) and the AXS15231B has
   no usable hardware rotation. LVGL draws in the layout's logical orientation
   (`lv_display_set_rotation`) into one full frame in PSRAM, and the flush
