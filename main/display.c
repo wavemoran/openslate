@@ -29,7 +29,6 @@ static const char *TAG = "display";
 #define BACKLIGHT_LEDC_TIMER    LEDC_TIMER_0
 #define BACKLIGHT_LEDC_CHANNEL  LEDC_CHANNEL_0
 #define BACKLIGHT_DUTY_MAX      1023                 // 10 bit
-#define TOUCH_POLL_MS           16                   // about 60 Hz while active
 #define TOUCH_I2C_TIMEOUT_MS    20
 #define STRIP_BUFFERS           2
 #define STRIP_BYTES             (BOARD_LCD_H_RES * BOARD_LCD_STRIP_ROWS * (int)sizeof(uint16_t))
@@ -43,6 +42,8 @@ static esp_lcd_panel_handle_t s_panel;
 static lv_display_t *s_disp;
 static i2c_master_dev_handle_t s_touch_dev;
 static slate_touch_t s_touch;                // LVGL task only
+static slate_touch_poll_t s_touch_poll;      // LVGL task only
+static uint32_t s_touch_period_ms;           // the indev timer's period now; LVGL task only
 static volatile bool s_touch_active;         // written on the LVGL task, read from any task
 static volatile uint32_t s_last_touch_ms;    // time of the last pressed read; same writer and readers
 
@@ -296,15 +297,22 @@ void display_set_rotation(lv_display_rotation_t rotation)
 // key on the same bus), most often by dropping the first bytes of the frame.
 static void touch_read_cb(lv_indev_t *indev, lv_indev_data_t *data)
 {
-    (void)indev;
     static const uint8_t command[11] = { 0xb5, 0xab, 0xa5, 0x5a, 0, 0, 0, 0x0e, 0, 0, 0 };
     uint8_t buf[14] = { 0 };
     const esp_err_t err = i2c_master_transmit_receive(s_touch_dev, command, sizeof(command), buf, sizeof(buf),
                                                       TOUCH_I2C_TIMEOUT_MS);
     const slate_touch_state_t st = slate_touch_feed(&s_touch, buf, sizeof(buf), err == ESP_OK);
     s_touch_active = st.pressed;
+    const uint32_t now = (uint32_t)(esp_timer_get_time() / 1000);
     if (st.pressed) {
-        s_last_touch_ms = (uint32_t)(esp_timer_get_time() / 1000);
+        s_last_touch_ms = now;
+    }
+    // Fast while touched and for a few seconds after, slow when idle. A pressed
+    // read switches back to fast on this very read.
+    const uint32_t period = slate_touch_poll_next(&s_touch_poll, st.pressed, now);
+    if (period != s_touch_period_ms) {
+        s_touch_period_ms = period;
+        lv_timer_set_period(lv_indev_get_read_timer(indev), period);
     }
     data->point.x = st.x;   // native portrait coordinates; LVGL rotates them
     data->point.y = st.y;
@@ -324,20 +332,22 @@ static lv_indev_t *touch_init(lv_display_t *disp)
     };
     ESP_ERROR_CHECK(i2c_master_bus_add_device(s_i2c, &dev, &s_touch_dev));
     slate_touch_init(&s_touch, BOARD_LCD_H_RES, BOARD_LCD_V_RES);
+    slate_touch_poll_init(&s_touch_poll, (uint32_t)(esp_timer_get_time() / 1000));
 
     // No interrupt line reaches the ESP32 (docs/hardware.md): LVGL polls this.
     lv_indev_t *indev = lv_indev_create();
     lv_indev_set_type(indev, LV_INDEV_TYPE_POINTER);
     lv_indev_set_read_cb(indev, touch_read_cb);
     lv_indev_set_display(indev, disp);
-    lv_timer_set_period(lv_indev_get_read_timer(indev), TOUCH_POLL_MS);
+    s_touch_period_ms = SLATE_TOUCH_POLL_FAST_MS;
+    lv_timer_set_period(lv_indev_get_read_timer(indev), s_touch_period_ms);
     return indev;
 }
 
 // ---- LVGL ----
 
 // LVGL reads time from the microsecond timer, so the port's periodic tick
-// timer (which would wake the chip every few ms) is not needed.
+// timer is not needed (its period is set very long below).
 static uint32_t tick_get_ms(void)
 {
     return (uint32_t)(esp_timer_get_time() / 1000);
@@ -351,7 +361,9 @@ lv_indev_t *display_init(void)
     panel_init();
 
     lvgl_port_cfg_t port_cfg = ESP_LVGL_PORT_INIT_CONFIG();
-    port_cfg.timer_period_ms = 1000;      // the port's tick is unused (see tick_get_ms)
+    // The port's tick is unused (see tick_get_ms); a long period keeps its
+    // esp_timer from waking the chip every second.
+    port_cfg.timer_period_ms = 60 * 1000;
     port_cfg.task_max_sleep_ms = 2000;
     port_cfg.task_stack = 8192;
     ESP_ERROR_CHECK(lvgl_port_init(&port_cfg));

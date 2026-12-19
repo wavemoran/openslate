@@ -57,9 +57,9 @@ schematic and the BSP in Waveshare's
   isn't wired to any GPIO. The same is true for the power key (EXIO6) and the
   PMIC interrupt (EXIO5). So the firmware **polls touch over I2C**, and light
   sleep can't wake on a touch: it can only wake on a timer or GPIO0 (BOOT).
-  Plan for a fast poll while active (about 60 Hz) and a slow poll while idle
-  (about 10–20 Hz) with light sleep in between, and measure the current at each
-  rate. Reading EXIO2 doesn't save anything: it's an I2C read too.
+  The firmware polls fast while active and slow while idle, with light sleep
+  in between (see "Power plan" below). Reading EXIO2 doesn't save anything:
+  it's an I2C read too.
 - **The power key belongs to the AXP2101.** The side button K3 drives the
   AXP2101's PWRON pin, so power on and hard power off (long press) are handled
   by the PMIC itself, and the firmware can turn the system off through the
@@ -140,8 +140,8 @@ board.
     (2026-12-19, finger held): 187 of 630 reads garbled (30 %) with the poll
     on, 16 of 509 (3 %) with it off. No I2C errors. So the power task polls
     the key every 100 ms while a finger is down and the key is up
-    (`display_touch_active()`), and every 20 ms otherwise and as soon as a
-    press shows.
+    (`display_touch_active()`). Held fingers are always polled at 16 ms, so
+    the 6-read limit above stays valid with the slower idle touch poll.
 - **Touch scatter:** holds aimed at the hub's center from the near side landed
   from its top edge to its middle (about ±10 px), so a hub hold can't tell the
   near and far sides apart. It always faces the near seats.
@@ -166,4 +166,52 @@ board.
     sets none of them.
 - **Gauge on battery (2026-12-19):** the percent slowly drops, as it should.
 - **Still to check:** the gauge while charging, multi-touch, charging while
-  off, light sleep and current draw.
+  off, light sleep and current draw (see "Power plan").
+
+## Power plan
+
+Implemented, **unverified on the board**: nobody has measured the current or
+the sleep share yet. Goal: less battery use with no visible or touch change.
+The screen stays at the set brightness (no dimming), every touch counts, and
+there is no wake source for touch or key, so everything is polled and the chip
+wakes on the RTOS tick for the next poll.
+
+- **Frequency and sleep.** `power_sleep_enable()` runs last in `app_main`:
+  `esp_pm_configure` with 240 MHz max (while any task runs), 40 MHz min (idle)
+  and automatic light sleep. The sleep code and RTOS idle path are in IRAM
+  (`PM_SLP_IRAM_OPT`, `PM_RTOS_IDLE_OPT`), and light sleep is tried after 3 idle
+  ticks (`FREERTOS_IDLE_TIME_BEFORE_SLEEP`, 1000 Hz tick). If the configure
+  call fails it logs and the app runs without sleep.
+- **No light sleep with a USB host attached**
+  (`USJ_NO_AUTO_LS_ON_CONNECTION`), so measure on battery alone. Auto-off
+  works the same on USB and on battery.
+- **Pins kept active in sleep** (`CONFIG_PM_SLP_DISABLE_GPIO` isolates pads
+  otherwise): LCD CS (12), SCLK (5), D0-D3 (1-4), I2C SDA (8) and SCL (7), and
+  the backlight (6), through `gpio_sleep_sel_dis`. The panel never sees clock
+  garbage and the I2C lines stay high. BOOT (GPIO0) is unused and flash/PSRAM
+  pins are left to the IDF. The backlight PWM runs from RC_FAST with
+  `LEDC_SLEEP_MODE_KEEP_ALIVE`, so it keeps its duty in sleep.
+- **Touch poll** (`slate_touch_poll_next`): 16 ms while active and for 5 s
+  after the last pressed read, then 33 ms. A pressed read switches back to
+  16 ms on that same read. A tap shorter than 33 ms that falls between two idle
+  reads is not seen: check this on the board.
+- **Key poll** (`slate_power_key_poll_ms`): 50 ms when idle (key up, nothing
+  pending, no finger), 20 ms as soon as a sample differs or a press is in
+  progress, 100 ms while a finger is down. A press of 80 ms or more is still
+  confirmed: the first sample is at most 50 ms after it began and the second 20
+  ms later (unit-tested for every start offset).
+- **Other wakeups.** The board's gesture poll timer (20 ms) is paused unless a
+  panel is pressed. The display refresh timer pauses itself when nothing is
+  drawn. The esp_lvgl_port tick timer is unused (LVGL reads the microsecond
+  timer) and set to 60 s. What remains while idle: the touch poll, the key
+  poll, the UI's 1 s tick (timer text, battery icon, save policy), the auto-off
+  check (1 s) and the PMIC read (10 s).
+- **Measuring.** Build with `CONFIG_OPENSLATE_POWER_STATS=y` (Kconfig menu
+  "OpenSlate", selects `PM_PROFILING`, off by default): a label at the bottom
+  middle shows the light-sleep share over the last 5 s and since boot. Its own
+  update redraws the screen, so it lowers the number a little. If many sleeps
+  are rejected, raise `FREERTOS_IDLE_TIME_BEFORE_SLEEP`.
+- **Check on the board:** touch feel after idle (first tap, quick taps),
+  short key presses, no panel glitches or flicker on wake, backlight steady,
+  I2C errors in the log, battery drain with and without the change, and
+  whether holding the key still shows and completes the power-off ring.

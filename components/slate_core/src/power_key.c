@@ -97,3 +97,12 @@ slate_power_key_event_t slate_power_key_feed(slate_power_key_t *k, bool pressed,
     }
     return make(SLATE_POWER_KEY_NONE, 0);
 }
+
+uint32_t slate_power_key_poll_ms(const slate_power_key_t *k, bool last_pressed, bool finger_down)
+{
+    const bool idle = k->started && !last_pressed && !k->pending && k->state == SLATE_POWER_KEY_STATE_IDLE;
+    if (!idle) {
+        return SLATE_POWER_KEY_POLL_FAST_MS;
+    }
+    return finger_down ? SLATE_POWER_KEY_POLL_TOUCH_MS : SLATE_POWER_KEY_POLL_IDLE_MS;
+}

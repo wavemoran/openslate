@@ -106,3 +106,18 @@ slate_touch_state_t slate_touch_feed(slate_touch_t *t, const uint8_t *buf, size_
     slate_touch_state_t s = { .pressed = t->held, .x = t->x, .y = t->y };
     return s;
 }
+
+void slate_touch_poll_init(slate_touch_poll_t *p, uint32_t now_ms)
+{
+    p->last_ms = now_ms;
+}
+
+uint32_t slate_touch_poll_next(slate_touch_poll_t *p, bool pressed, uint32_t now_ms)
+{
+    if (pressed) {
+        p->last_ms = now_ms;
+        return SLATE_TOUCH_POLL_FAST_MS;
+    }
+    return (now_ms - p->last_ms) < SLATE_TOUCH_POLL_LINGER_MS ? SLATE_TOUCH_POLL_FAST_MS
+                                                              : SLATE_TOUCH_POLL_SLOW_MS;
+}

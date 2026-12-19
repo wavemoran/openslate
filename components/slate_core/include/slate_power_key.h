@@ -73,6 +73,22 @@ void slate_power_key_init(slate_power_key_t *k, const slate_power_key_config_t *
 // Feed one sample of the key level (true = pressed).
 slate_power_key_event_t slate_power_key_feed(slate_power_key_t *k, bool pressed, uint32_t now_ms);
 
+// ---- Poll rate ----
+// How long to wait before the next sample.
+//   FAST   a sample differs from the debounced level, a press is in progress
+//          (or its release is unconfirmed), or nothing has been sampled yet.
+//          The second sample of a press comes this soon, so a short press of
+//          80 ms or more is still confirmed after a slower idle sample.
+//   IDLE   key up, nothing pending, no finger down.
+//   TOUCH  key up, nothing pending, finger down: the key read shares the I2C
+//          bus with the touch controller and garbles its reads.
+#define SLATE_POWER_KEY_POLL_FAST_MS   20
+#define SLATE_POWER_KEY_POLL_IDLE_MS   50
+#define SLATE_POWER_KEY_POLL_TOUCH_MS  100
+
+// last_pressed is the latest raw sample (the one just fed).
+uint32_t slate_power_key_poll_ms(const slate_power_key_t *k, bool last_pressed, bool finger_down);
+
 #ifdef __cplusplus
 }
 #endif

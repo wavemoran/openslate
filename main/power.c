@@ -9,7 +9,9 @@
 #include "esp_io_expander.h"
 #include "esp_log.h"
 #include "esp_lvgl_port.h"
+#include "esp_pm.h"
 #include "esp_timer.h"
+#include "driver/gpio.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "pmic.h"
@@ -23,13 +25,13 @@
 #define CHECK_LOCK_MS   20    // auto-off reads the settings: skip the check when the UI is busy
 #define SAVE_LOCK_MS    1000  // a hung UI must not stop the device from switching off
 
-#define POLL_MS         20    // the key is read this often
-// While a finger is on the screen and the key is up, read it this often. The
-// key poll shares the I2C bus with the touch controller and garbles its reads:
-// measured with a finger held (2026-12-19), 187 of 630 reads garbled with a
-// 20 ms poll, 16 of 509 without it. A press is still seen within this time,
-// then the 20 ms poll confirms and times it (from the first sample).
-#define POLL_TOUCH_MS   100
+// The key is read every SLATE_POWER_KEY_POLL_*_MS (slate_power_key.h): 50 ms
+// when idle, 20 ms as soon as a sample differs or a press is in progress, and
+// 100 ms while a finger is down and the key is up. The key poll shares the I2C
+// bus with the touch controller and garbles its reads: measured with a finger
+// held (2026-12-19), 187 of 630 reads garbled with a 20 ms poll, 16 of 509
+// without it. A press is still seen within the slow time, then the 20 ms poll
+// confirms and times it (from the first sample).
 #define AUTO_OFF_CHECK_MS 1000 // auto-off is checked this often, when the key is idle and no finger is down
 #define BATTERY_MS      10000 // the battery is read this often, when the bus is idle
 #define RING_MS         40    // the ring is redrawn this often at most
@@ -37,11 +39,12 @@
 #define OFF_WAIT_MS     500   // the board should be off this long after the write
 #define OFF_RETRY_MS    100   // pause after a failed write
 
+#define PM_MAX_MHZ      240   // while anything runs
+#define PM_MIN_MHZ      40    // idle, between light sleeps (the crystal)
 #define TASK_STACK      8192  // it builds the power-off screen and writes NVS; same as the LVGL task
 #define TASK_PRIORITY   3     // below the LVGL task (4)
 
-_Static_assert(pdMS_TO_TICKS(POLL_MS) > 0, "the tick rate is too low for the key poll");
-_Static_assert(pdMS_TO_TICKS(POLL_TOUCH_MS) > 0, "the tick rate is too low for the key poll");
+_Static_assert(pdMS_TO_TICKS(SLATE_POWER_KEY_POLL_FAST_MS) > 0, "the tick rate is too low for the key poll");
 
 static const char *TAG = "power";
 
@@ -158,10 +161,9 @@ static void power_task(void *arg)
         // Not vTaskDelayUntil: after a slow save it would catch up with a burst of
         // reads, and the debounce needs them spaced out.
         // Slow down only while the key is up and no press is being judged (or
-        // its release confirmed); the next wait is fast again after the finger
-        // lifts or the first sample of a press.
-        const bool key_idle = have_level && !pressed && key.state == SLATE_POWER_KEY_STATE_IDLE && !key.pending;
-        vTaskDelay(pdMS_TO_TICKS(key_idle && display_touch_active() ? POLL_TOUCH_MS : POLL_MS));
+        // its release confirmed); the next wait is fast again at the first
+        // sample that differs.
+        vTaskDelay(pdMS_TO_TICKS(slate_power_key_poll_ms(&key, pressed, display_touch_active())));
         if (read_key(&pressed)) {
             have_level = true;
         }
@@ -228,6 +230,41 @@ void power_start(void)
     read_battery();   // before the task, so the first reading is not 10 s away
     if (xTaskCreate(power_task, "power", TASK_STACK, NULL, TASK_PRIORITY, NULL) != pdPASS) {
         ESP_LOGE(TAG, "cannot start the power key task");
+    }
+}
+
+// By default light sleep isolates every pad (CONFIG_PM_SLP_DISABLE_GPIO). The
+// pins this board drives must keep their normal state instead: the panel has
+// to see a steady CS and no clock garbage on SCLK and D0-D3, and the I2C lines
+// must stay high. The flash and PSRAM pins are not touched (the IDF manages
+// them). BOOT (GPIO0) is not used by the firmware, so it is left alone.
+static void keep_pins_in_sleep(void)
+{
+    static const gpio_num_t pins[] = {
+        BOARD_PIN_LCD_CS, BOARD_PIN_LCD_SCLK,
+        BOARD_PIN_LCD_D0, BOARD_PIN_LCD_D1, BOARD_PIN_LCD_D2, BOARD_PIN_LCD_D3,
+        BOARD_PIN_I2C_SDA, BOARD_PIN_I2C_SCL,
+        BOARD_PIN_BACKLIGHT,
+    };
+    for (size_t i = 0; i < sizeof(pins) / sizeof(pins[0]); i++) {
+        const esp_err_t err = gpio_sleep_sel_dis(pins[i]);
+        if (err != ESP_OK) {
+            ESP_LOGE(TAG, "GPIO%d: cannot keep it active in sleep (%s)", (int)pins[i], esp_err_to_name(err));
+        }
+    }
+}
+
+void power_sleep_enable(void)
+{
+    keep_pins_in_sleep();
+    const esp_pm_config_t cfg = {
+        .max_freq_mhz = PM_MAX_MHZ,
+        .min_freq_mhz = PM_MIN_MHZ,
+        .light_sleep_enable = true,
+    };
+    const esp_err_t err = esp_pm_configure(&cfg);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "cannot enable frequency scaling and light sleep (%s); going on without", esp_err_to_name(err));
     }
 }
 

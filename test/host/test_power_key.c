@@ -228,6 +228,58 @@ static void test_wraparound(void)
     TEST_ASSERT_EQUAL(SLATE_POWER_KEY_RELEASED_AFTER_DONE, feed(false, start + 3540));
 }
 
+static void test_poll_idle_and_finger_rates(void)
+{
+    fresh();
+    TEST_ASSERT_EQUAL_UINT32(SLATE_POWER_KEY_POLL_FAST_MS, slate_power_key_poll_ms(&k, false, false));   // nothing sampled yet
+    slate_power_key_feed(&k, false, 0);
+    TEST_ASSERT_EQUAL_UINT32(SLATE_POWER_KEY_POLL_IDLE_MS, slate_power_key_poll_ms(&k, false, false));
+    TEST_ASSERT_EQUAL_UINT32(SLATE_POWER_KEY_POLL_TOUCH_MS, slate_power_key_poll_ms(&k, false, true));
+}
+
+static void test_poll_goes_fast_on_first_differing_sample_and_during_a_press(void)
+{
+    feed(true, 50);   // the first sample of a press
+    TEST_ASSERT_EQUAL_UINT32(SLATE_POWER_KEY_POLL_FAST_MS, slate_power_key_poll_ms(&k, true, false));
+    TEST_ASSERT_EQUAL_UINT32(SLATE_POWER_KEY_POLL_FAST_MS, slate_power_key_poll_ms(&k, true, true));   // even with a finger
+    feed(true, 70);   // confirmed: the press is in progress
+    TEST_ASSERT_EQUAL_UINT32(SLATE_POWER_KEY_POLL_FAST_MS, slate_power_key_poll_ms(&k, true, false));
+    feed(false, 90);  // release, unconfirmed
+    TEST_ASSERT_EQUAL_UINT32(SLATE_POWER_KEY_POLL_FAST_MS, slate_power_key_poll_ms(&k, false, false));
+    feed(false, 110); // confirmed: back to idle
+    TEST_ASSERT_EQUAL_UINT32(SLATE_POWER_KEY_POLL_IDLE_MS, slate_power_key_poll_ms(&k, false, false));
+}
+
+static void test_poll_glitch_returns_to_idle_rate(void)
+{
+    feed(true, 50);
+    TEST_ASSERT_EQUAL_UINT32(SLATE_POWER_KEY_POLL_FAST_MS, slate_power_key_poll_ms(&k, true, false));
+    feed(false, 70);   // one sample only: not a press
+    TEST_ASSERT_EQUAL_UINT32(SLATE_POWER_KEY_POLL_IDLE_MS, slate_power_key_poll_ms(&k, false, false));
+}
+
+// The slowest idle poll still confirms the shortest press (80 ms): the first
+// sample is at most one idle period after the press began, and the second
+// follows one fast period later.
+static void test_short_press_of_80ms_is_seen_with_the_idle_poll(void)
+{
+    for (uint32_t offset = 0; offset < SLATE_POWER_KEY_POLL_IDLE_MS; offset++) {
+        fresh();
+        slate_power_key_feed(&k, false, 0);
+        const uint32_t press_start = 1000 + offset, press_end = press_start + 80;
+        uint32_t t = 1000;
+        bool seen = false;
+        while (t < 1400) {
+            const bool level = t >= press_start && t < press_end;
+            if (slate_power_key_feed(&k, level, t).type == SLATE_POWER_KEY_SHORT_PRESS) {
+                seen = true;
+            }
+            t += slate_power_key_poll_ms(&k, level, false);
+        }
+        TEST_ASSERT_TRUE_MESSAGE(seen, "80 ms press missed");
+    }
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -252,5 +304,9 @@ int main(void)
     RUN_TEST(test_key_down_at_start_is_ignored_until_released);
     RUN_TEST(test_start_glitch_while_ignored);
     RUN_TEST(test_wraparound);
+    RUN_TEST(test_poll_idle_and_finger_rates);
+    RUN_TEST(test_poll_goes_fast_on_first_differing_sample_and_during_a_press);
+    RUN_TEST(test_poll_glitch_returns_to_idle_rate);
+    RUN_TEST(test_short_press_of_80ms_is_seen_with_the_idle_poll);
     return UNITY_END();
 }

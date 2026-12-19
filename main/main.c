@@ -7,6 +7,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "power.h"
+#include "power_stats.h"
 #include "storage.h"
 #include "ui.h"
 #include "ui_boot.h"
@@ -40,4 +41,6 @@ void app_main(void)
     ui_start(touch, display_set_rotation);   // turns the display for the player count
     lvgl_port_unlock();
     power_start();
+    power_stats_start();   // development only: compiled out unless CONFIG_OPENSLATE_POWER_STATS
+    power_sleep_enable();   // last: the pins, the PMIC and the UI are ready
 }

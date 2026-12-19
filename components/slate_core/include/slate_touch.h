@@ -51,6 +51,26 @@ void slate_touch_init(slate_touch_t *t, int16_t width, int16_t height);
 // Feed one read. read_ok is false when the I2C transfer failed (buf is ignored).
 slate_touch_state_t slate_touch_feed(slate_touch_t *t, const uint8_t *buf, size_t len, bool read_ok);
 
+// ---- Poll rate ----
+// How often the touch controller is read. Every pressed read goes back to the
+// fast rate on the spot; the slow rate starts SLATE_TOUCH_POLL_LINGER_MS after
+// the last pressed read. Held fingers are always polled fast, so the garbled
+// read limit above (measured at the fast rate) stays valid.
+#define SLATE_TOUCH_POLL_FAST_MS    16
+#define SLATE_TOUCH_POLL_SLOW_MS    33
+#define SLATE_TOUCH_POLL_LINGER_MS  5000
+
+typedef struct {
+    uint32_t last_ms;   // time of the last pressed read (or of init)
+} slate_touch_poll_t;
+
+// Starts fast: the board has just been switched on, or touched.
+void slate_touch_poll_init(slate_touch_poll_t *p, uint32_t now_ms);
+
+// Call after every read with whether a finger is down. Returns the period (ms)
+// to wait before the next read. Wraparound is handled.
+uint32_t slate_touch_poll_next(slate_touch_poll_t *p, bool pressed, uint32_t now_ms);
+
 #ifdef __cplusplus
 }
 #endif

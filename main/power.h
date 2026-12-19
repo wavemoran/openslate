@@ -8,7 +8,8 @@
 #include <stdbool.h>
 
 // Start the AXP2101 and a low-priority task that polls the key (EXIO6, high
-// while pressed) every 20 ms: the TCA9554 INT and the PMIC IRQ are not wired
+// while pressed) every 50 ms when idle (20 ms once a sample differs or a press
+// is in progress, 100 ms while a finger is down): the TCA9554 INT and the PMIC IRQ are not wired
 // to the ESP32, so there is no interrupt to wait on. The task calls
 // power_short_press, power_hold_progress and power_prepare_off, then writes
 // the PMIC power-off bit. About once a second, while the key is idle and no
@@ -17,6 +18,16 @@
 // switches off like a hold. If the PMIC is missing the app still runs, but it
 // cannot switch itself off.
 void power_start(void);
+
+// Turn on automatic frequency scaling (240 MHz while anything runs, 40 MHz
+// idle) and light sleep between events. Call it last, after power_start and
+// the UI are up. First it keeps the pins this board drives active in sleep
+// (panel SPI, I2C, backlight), so the panel never sees clock garbage and the
+// I2C lines stay high. A failure is logged and the app goes on without sleep.
+// There is no wake source for touch or key: everything is polled, so the chip
+// wakes on the RTOS tick timer for the next poll. No light sleep while a USB
+// host is attached (CONFIG_USJ_NO_AUTO_LS_ON_CONNECTION).
+void power_sleep_enable(void);
 
 // A short press of the power key was seen. Callable from any task: it takes the
 // LVGL lock (waits for it) and calls ui_back() on the LVGL task.

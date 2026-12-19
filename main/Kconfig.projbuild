@@ -1,0 +1,14 @@
+menu "OpenSlate"
+
+    config OPENSLATE_POWER_STATS
+        bool "Show light-sleep statistics on screen (development only)"
+        depends on PM_ENABLE
+        select PM_PROFILING
+        default n
+        help
+            Shows a small label at the bottom middle of the screen with the
+            share of time the chip spent in light sleep since the last update
+            (every 5 seconds) and since boot. The label's updates redraw the
+            screen and wake the chip, so leave this off in release builds.
+
+endmenu

@@ -305,6 +305,34 @@ static void test_quick_taps_stay_separate(void)
     TEST_ASSERT_EQUAL_INT(15, presses);
 }
 
+static void test_poll_starts_fast_and_slows_after_linger(void)
+{
+    slate_touch_poll_t p;
+    slate_touch_poll_init(&p, 1000);
+    TEST_ASSERT_EQUAL_UINT32(SLATE_TOUCH_POLL_FAST_MS, slate_touch_poll_next(&p, false, 1016));
+    TEST_ASSERT_EQUAL_UINT32(SLATE_TOUCH_POLL_FAST_MS, slate_touch_poll_next(&p, false, 1000 + SLATE_TOUCH_POLL_LINGER_MS - 1));
+    TEST_ASSERT_EQUAL_UINT32(SLATE_TOUCH_POLL_SLOW_MS, slate_touch_poll_next(&p, false, 1000 + SLATE_TOUCH_POLL_LINGER_MS));
+}
+
+static void test_poll_pressed_read_is_fast_at_once_and_restarts_linger(void)
+{
+    slate_touch_poll_t p;
+    slate_touch_poll_init(&p, 0);
+    TEST_ASSERT_EQUAL_UINT32(SLATE_TOUCH_POLL_SLOW_MS, slate_touch_poll_next(&p, false, 20000));
+    TEST_ASSERT_EQUAL_UINT32(SLATE_TOUCH_POLL_FAST_MS, slate_touch_poll_next(&p, true, 20033));   // same read
+    TEST_ASSERT_EQUAL_UINT32(SLATE_TOUCH_POLL_FAST_MS, slate_touch_poll_next(&p, false, 20033 + 4999));
+    TEST_ASSERT_EQUAL_UINT32(SLATE_TOUCH_POLL_SLOW_MS, slate_touch_poll_next(&p, false, 20033 + 5000));
+}
+
+static void test_poll_held_finger_stays_fast_and_wraparound(void)
+{
+    slate_touch_poll_t p;
+    slate_touch_poll_init(&p, 0xFFFFFF00u);
+    TEST_ASSERT_EQUAL_UINT32(SLATE_TOUCH_POLL_FAST_MS, slate_touch_poll_next(&p, true, 0xFFFFFF10u));
+    TEST_ASSERT_EQUAL_UINT32(SLATE_TOUCH_POLL_FAST_MS, slate_touch_poll_next(&p, false, 0x00000100u));   // wrapped, 496 ms after the press
+    TEST_ASSERT_EQUAL_UINT32(SLATE_TOUCH_POLL_SLOW_MS, slate_touch_poll_next(&p, false, 0xFFFFFF10u + 6000u));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -330,5 +358,8 @@ int main(void)
     RUN_TEST(test_release_then_new_press);
     RUN_TEST(test_long_hold_replay_is_one_press);
     RUN_TEST(test_quick_taps_stay_separate);
+    RUN_TEST(test_poll_starts_fast_and_slows_after_linger);
+    RUN_TEST(test_poll_pressed_read_is_fast_at_once_and_restarts_linger);
+    RUN_TEST(test_poll_held_finger_stays_fast_and_wraparound);
     return UNITY_END();
 }
