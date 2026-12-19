@@ -153,6 +153,7 @@ board.
   switches it on again.
 - **Battery and charger (2026-12-19, on USB, battery full):** registers read,
   none written.
+  - Pack: 3.7 V, 1200 mAh (4.44 Wh), 2 wires, so no temperature sensor.
   - Battery 4154 mV, gauge (`0xA4`) 100 %, charger state 4 (done), so the
     status bits and the gauge work.
   - Charger: 200 mA (`0x62` = `08`) to 4.2 V (`0x64` = `03`), precharge 125 mA
@@ -163,5 +164,6 @@ board.
   - Waveshare's factory code sets other values (4.1 V, precharge 50 mA, stop at
     25 mA), so these look like the chip's own defaults. The firmware
     sets none of them.
-- **Still to check:** the gauge while discharging and charging, multi-touch,
-  charging while off, light sleep and current draw.
+- **Gauge on battery (2026-12-19):** the percent slowly drops, as it should.
+- **Still to check:** the gauge while charging, multi-touch, charging while
+  off, light sleep and current draw.
