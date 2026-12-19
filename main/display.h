@@ -31,3 +31,8 @@ i2c_master_bus_handle_t display_i2c_bus(void);
 
 // The TCA9554 expander (EXIO levels: power key, TP/RTC/AXP interrupts).
 esp_io_expander_handle_t display_io_expander(void);
+
+// True while a finger is down (as the touch logic sees it). Written on the LVGL
+// task, safe to read from any task. The power task polls the key less often
+// while it is true, because that poll garbles touch reads.
+bool display_touch_active(void);

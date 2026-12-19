@@ -111,15 +111,34 @@ board.
   frame is sent once the last area is drawn.
 - **Touch axes:** correct as configured (native portrait points, rotated by
   LVGL).
-- **Touch reads (AXS15231B vendor read, polled every 16 ms):**
-  - A real lift always arrives as an explicit lift event (`buf[2] >> 6 == 1`),
-    followed by reads with a point count over 2.
-  - A held finger now and then gives a garbled read (point count over 2),
-    often while a frame is going out. It is never a lift event, so it must
-    not release the press. The firmware waits for 3 garbled reads in a row.
+- **Touch reads (AXS15231B vendor read, polled every 16 ms):** the decisions
+  live in `slate_touch`.
+  - A normal read starts `00 01 EX XX YY YY` (point count, then the event in
+    the top 2 bits of `EX`: 0 down, 1 lift, 2 contact, and the point). A real
+    lift is an explicit lift event (`00 01 40 9f 00 f1`) and releases at once.
+  - A held finger now and then gives a garbled read (point count over 2, or
+    noise such as `ff ff ff 0b 0c 0c`). It is never a lift, so it keeps the
+    press and the last point. It never starts a press.
   - The point right after a garbled read can jump 15 px or more and come
-    back, so that one point is not used.
-  - With all three rules, 15 quick taps count 15.
+    back, so that one point is not used. (A tap with all rules counts: 15
+    quick taps count 15.)
+  - 2026-12-19: most garbled reads are a normal frame with its first bytes
+    missing, for example `80 9c 00 ed 34 35` (2 missing) and
+    `01 80 a6 00 e7 40` (1 missing) for a finger held at (156, 237) and
+    (166, 231). While a finger is held, the firmware shifts the frame, and
+    accepts it if it is a contact or a lift, in range, and within 20 px of
+    the last point on both axes. A contact keeps the press (the point stays
+    the last one); a lift releases at once. 3 bytes missing
+    (`a6 00 e7 44 45 ff`) leave no event byte and stay garbled.
+  - 6 garbled reads in a row (about 100 ms) release the press. That is only
+    the fallback for a lost lift. With 3, the garbling below released a held
+    finger about once a second.
+  - Polling the PWR key over the same I2C bus every 20 ms garbles touch reads
+    (2026-12-19, finger held): 187 of 630 reads garbled (30 %) with the poll
+    on, 16 of 509 (3 %) with it off. No I2C errors. So the power task polls
+    the key every 100 ms while a finger is down and the key is up
+    (`display_touch_active()`), and every 20 ms otherwise and as soon as a
+    press shows.
 - **Touch scatter:** holds aimed at the hub's center from the near side landed
   from its top edge to its middle (about ±10 px), so a hub hold can't tell the
   near and far sides apart. It always faces the near seats.

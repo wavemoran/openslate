@@ -20,6 +20,12 @@
 #define SAVE_LOCK_MS    1000  // a hung UI must not stop the device from switching off
 
 #define POLL_MS         20    // the key is read this often
+// While a finger is on the screen and the key is up, read it this often. The
+// key poll shares the I2C bus with the touch controller and garbles its reads:
+// measured with a finger held (2026-12-19), 187 of 630 reads garbled with a
+// 20 ms poll, 16 of 509 without it. A press is still seen within this time,
+// then the 20 ms poll confirms and times it (from the first sample).
+#define POLL_TOUCH_MS   100
 #define RING_MS         40    // the ring is redrawn this often at most
 #define OFF_TRIES       3
 #define OFF_WAIT_MS     500   // the board should be off this long after the write
@@ -29,6 +35,7 @@
 #define TASK_PRIORITY   3     // below the LVGL task (4)
 
 _Static_assert(pdMS_TO_TICKS(POLL_MS) > 0, "the tick rate is too low for the key poll");
+_Static_assert(pdMS_TO_TICKS(POLL_TOUCH_MS) > 0, "the tick rate is too low for the key poll");
 
 static const char *TAG = "power";
 
@@ -90,7 +97,11 @@ static void power_task(void *arg)
     for (;;) {
         // Not vTaskDelayUntil: after a slow save it would catch up with a burst of
         // reads, and the debounce needs them spaced out.
-        vTaskDelay(pdMS_TO_TICKS(POLL_MS));
+        // Slow down only while the key is up and no press is being judged (or
+        // its release confirmed); the next wait is fast again after the finger
+        // lifts or the first sample of a press.
+        const bool key_idle = have_level && !pressed && key.state == SLATE_POWER_KEY_STATE_IDLE && !key.pending;
+        vTaskDelay(pdMS_TO_TICKS(key_idle && display_touch_active() ? POLL_TOUCH_MS : POLL_MS));
         if (read_key(&pressed)) {
             have_level = true;
         }
