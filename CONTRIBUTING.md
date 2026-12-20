@@ -37,6 +37,8 @@ test/host/              Unity unit tests for slate_core
 tools/test.sh           run unit tests with a coverage report
 tools/screenshots.sh    render the real screens on your computer
 tools/golden.py         compare those screens with the design
+site/                   the website and browser installer (docs/website.md)
+tools/test-site.sh      test the website (Node 22+, Python 3)
 docs/architecture.md    the modules and how they fit together
 docs/design/SPEC.md     how every screen looks and behaves
 docs/hardware.md        the board, its pins and what we measured
