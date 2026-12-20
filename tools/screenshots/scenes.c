@@ -1906,12 +1906,163 @@ static bool scene_timer_quick_portrait(void)
     return render_save("timer-quick-portrait-60") && ok && !s_failed;
 }
 
+// ---- The line under a number that reads as another upside down (6, 9, 66, 99 ...) ----
+
+static uint8_t s_numbers_facing = SLATE_FACING_OPPOSITE;   // 2P: P2 turned (default) or upright
+
+static bool line_of(uint8_t seat)
+{
+    return ui_counter_underline_shown(seat);
+}
+
+// A board of `players` with default colors and three icons, each seat on its damage.
+static void line_board(uint8_t players, const uint8_t *damage)
+{
+    game_begin(players);
+    edit_t edit;
+    edit_begin(&edit, players);
+    edit.settings.facing_2p = s_numbers_facing;
+    for (uint8_t i = 0; i < players; i++) {
+        set_color(&edit, i, SLATE_PRESET_DEFAULT);
+        set_icons(&edit, i, SLATE_ICON_VILLAINY, SLATE_ICON_COMMAND, SLATE_ICON_AGGRESSION);
+    }
+    edit_commit(&edit);
+    for (uint8_t i = 0; i < players; i++) {
+        counter_adjust(i, (int16_t)damage[i], render_now());
+    }
+    timer_running_at_41_08();
+    ui_up();
+    jump_to_41_08();
+}
+
+static bool scene_line_1p_9(void)
+{
+    const uint8_t d[] = { 6 };
+    line_board(1, d);
+    taps(360, 150, 3);   // 6 -> 9, running change +3
+    check(counter_game()->damage[0] == 9 && line_of(0), "1P 9 has the line");
+    return render_save("line-1p-9") && !s_failed;
+}
+
+// The line comes and goes with the number: 9 -> 10 (none), -> 9.
+// 69, 88 and 8 read the same upside down: no line (the 9 beside them has one).
+static bool scene_line_none(void)
+{
+    const uint8_t d[] = { 69, 88, 8, 9 };
+    line_board(4, d);
+    check(!line_of(0) && !line_of(1) && !line_of(2) && line_of(3), "69, 88 and 8 have none, 9 has");
+    return render_save("line-none") && !s_failed;
+}
+
+static bool scene_line_follows_number(void)
+{
+    const uint8_t d[] = { 9 };
+    line_board(1, d);
+    check(line_of(0), "9 starts with the line");
+    taps(360, 150, 1);
+    check(counter_game()->damage[0] == 10 && !line_of(0), "9 -> 10 loses the line");
+    taps(120, 150, 1);
+    check(counter_game()->damage[0] == 9 && line_of(0), "10 -> 9 gets it back");
+    return !s_failed;
+}
+
+// 2P, P2 turned: the near seat reaches 9 (running change +3) and the far seat stays on 6.
+static bool scene_line_2p_6_9(void)
+{
+    const uint8_t d[] = { 6, 6 };
+    line_board(2, d);
+    taps(260, 380, 3);
+    check(counter_game()->damage[0] == 9 && line_of(0) && line_of(1), "near 9 and far 6 have the line");
+    return render_save("line-2p-6-9") && !s_failed;
+}
+
+// The other way round: the far seat reaches 9 (its plus half is the screen's left), the near seat is on 6.
+static bool scene_line_2p_far_9(void)
+{
+    const uint8_t d[] = { 6, 6 };
+    line_board(2, d);
+    taps(60, 100, 3);
+    check(counter_game()->damage[1] == 9 && line_of(0) && line_of(1), "far 9 and near 6 have the line");
+    return render_save("line-2p-far-9") && !s_failed;
+}
+
+static bool scene_line_2p_same_way(void)
+{
+    s_numbers_facing = SLATE_FACING_SAME;
+    const uint8_t d[] = { 6, 6 };
+    line_board(2, d);
+    s_numbers_facing = SLATE_FACING_OPPOSITE;
+    taps(260, 380, 3);          // near 6 -> 9
+    taps(260, 100, 3);          // P2 upright at the top: plus on the right
+    check(counter_game()->damage[0] == 9 && counter_game()->damage[1] == 9, "both 9");
+    check(line_of(0) && line_of(1), "both have the line");
+    return render_save("line-2p-same-way") && !s_failed;
+}
+
+static bool scene_line_2p_99(void)
+{
+    const uint8_t d[] = { 97, 96 };
+    line_board(2, d);
+    taps(260, 380, 2);   // near 97 -> 99 with a running change
+    taps(60, 100, 3);    // far 96 -> 99
+    check(counter_game()->damage[0] == 99 && counter_game()->damage[1] == 99 && line_of(0) && line_of(1), "99 both");
+    return render_save("line-2p-99") && !s_failed;
+}
+
+static bool scene_line_3p(void)
+{
+    const uint8_t d[] = { 63, 9, 6 };
+    line_board(3, d);
+    taps(P1_PLUS, 3);    // 63 -> 66
+    taps(60, 60, 3);     // Osha (far left, turned) 6 -> 9
+    check(counter_game()->damage[SEAT_P1] == 66 && counter_game()->damage[SEAT_P3] == 9, "66 and 9");
+    check(line_of(0) && line_of(1) && line_of(2), "all three have the line");
+    return render_save("line-3p") && !s_failed;
+}
+
+static bool scene_line_4p(void)
+{
+    const uint8_t d[] = { 66, 99, 6, 6 };
+    line_board(4, d);
+    taps(290, 100, 3);   // P4 6 -> 9, change +3
+    taps(60, 60, 3);     // P3 6 -> 9, change +3
+    check(counter_game()->damage[SEAT_P3] == 9 && counter_game()->damage[SEAT_P4] == 9, "9 and 9");
+    for (uint8_t i = 0; i < 4; i++) {
+        check(line_of(i), "every seat has the line");
+    }
+    return render_save("line-4p") && !s_failed;
+}
+
+// The same board with the change on the near seats and the digits swapped.
+static bool scene_line_4p_near(void)
+{
+    const uint8_t d[] = { 6, 6, 99, 66 };
+    line_board(4, d);
+    taps(200, 260, 3);
+    taps(440, 260, 3);
+    check(counter_game()->damage[SEAT_P1] == 9 && counter_game()->damage[SEAT_P2] == 9, "9 and 9");
+    return render_save("line-4p-near") && !s_failed;
+}
+
+// A 9 behind the ring menu: the line goes dim with the number.
+static bool scene_line_ring(void)
+{
+    const uint8_t d[] = { 9, 66, 6, 99 };
+    line_board(4, d);
+    open_ring_at(HUB_NEAR_4P);
+    check(line_of(0) && line_of(1) && line_of(2) && line_of(3), "all four lines stay behind the ring");
+    bool ok = render_save("line-ring");
+    ui_back();
+    check(line_of(0), "the line is back after the ring");
+    return ok && !s_failed;
+}
+
 // ---- Big numbers (step 5): two digits against everything around them ----
 
 // A board with default colors and a visible running change: damage `from`, then
 // `taps` taps on `x`, `y` (the plus half adds, the minus half takes away).
 static uint8_t s_numbers_icons = 3;
-static uint8_t s_numbers_facing = SLATE_FACING_OPPOSITE;   // 2P: P2 turned (default) or upright   // how many of the three icons numbers_board gives each player
+   // how many of the three icons numbers_board gives each player
 
 static void numbers_board(uint8_t players, uint8_t from_damage, int32_t x, int32_t y, int taps_count, const char *name)
 {
@@ -2398,6 +2549,17 @@ static const scene_t SCENES[] = {
     { "solo-yellow-overtime", scene_solo_yellow_overtime_paused },
     { "solo-default", scene_solo_default },
     { "solo-blue-hint", scene_solo_blue_hint },
+    { "line-1p-9", scene_line_1p_9 },
+    { "line-follows-number", scene_line_follows_number },
+    { "line-none", scene_line_none },
+    { "line-2p-6-9", scene_line_2p_6_9 },
+    { "line-2p-same-way", scene_line_2p_same_way },
+    { "line-2p-far-9", scene_line_2p_far_9 },
+    { "line-2p-99", scene_line_2p_99 },
+    { "line-3p", scene_line_3p },
+    { "line-4p", scene_line_4p },
+    { "line-4p-near", scene_line_4p_near },
+    { "line-ring", scene_line_ring },
     { "numbers-1p-88", scene_numbers_1p_88 },
     { "numbers-1p-99", scene_numbers_1p_99 },
     { "numbers-1p-20-minus", scene_numbers_1p_20_minus },

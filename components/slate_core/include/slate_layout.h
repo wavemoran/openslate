@@ -110,6 +110,7 @@ typedef struct {
     slate_rect_t name;
     int16_t change_top;         // top of the running change (28 px text, centered)
     int16_t area_top;           // top of the damage and -/+ hints area
+    int16_t underline_limit;    // the first row the line under an ambiguous number must not reach
     int16_t area_bottom;        // its bottom: the frame bottom, or the hub's top for P2 upright in 2P
     int16_t hint_inset;         // -/+ hints sit this far from the left and right edges
     int16_t damage_px;          // damage font size: 88 small frames, 200 2P, 236 1P

@@ -34,6 +34,7 @@ for what is new and what is still untested.
 - **Count damage** for 1 to 4 players, from 0 to 99. Tap to add or subtract 1,
   hold to change by 5. Two players can tap at the same moment.
 - **Faces each player.** With two players, both sides can also face the same way.
+- **Underlined 6 and 9**, so nobody mixes them up from across the table.
 - **Running change** shows how much a burst of taps added up to.
 - **Round timer** from 5 to 90 minutes, then overtime. It keeps going when you
   reset the game, for best-of-three rounds.

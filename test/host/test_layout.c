@@ -703,6 +703,23 @@ static void test_same_way_p2_placement_has_the_hub_at_the_bottom(void)
     TEST_ASSERT_EQUAL_INT16(239, pl.area_bottom);
 }
 
+// The limit under the number for the line of an ambiguous number: the screen edge less 8, the 1P pill
+// (272) less 3, and in P2's upright frame the hub (218) less 3.
+static void test_underline_limit_follows_what_lies_below_the_number(void)
+{
+    TEST_ASSERT_EQUAL_INT16(269, place(1, 0, 2).underline_limit);
+    TEST_ASSERT_EQUAL_INT16(231, place(2, 0, 2).underline_limit);
+    TEST_ASSERT_EQUAL_INT16(231, place(2, 1, 2).underline_limit);
+    TEST_ASSERT_EQUAL_INT16(159 - 8, place(3, 0, 2).underline_limit);
+    TEST_ASSERT_EQUAL_INT16(159 - 8, place(4, 3, 2).underline_limit);
+    compute_same();
+    slate_placement_t pl;
+    TEST_ASSERT_TRUE(slate_layout_panel_placement(&L, 1, 2, &pl));
+    TEST_ASSERT_EQUAL_INT16(215, pl.underline_limit);
+    TEST_ASSERT_TRUE(slate_layout_panel_placement(&L, 0, 2, &pl));
+    TEST_ASSERT_EQUAL_INT16(231, pl.underline_limit);
+}
+
 static void test_area_bottom_is_the_frame_bottom_everywhere_else(void)
 {
     for (uint8_t n = 1; n <= 4; n++) {
@@ -793,6 +810,7 @@ int main(void)
     RUN_TEST(test_same_way_p2_halves_follow_the_screen);
     RUN_TEST(test_same_way_p2_placement_has_the_hub_at_the_bottom);
     RUN_TEST(test_area_bottom_is_the_frame_bottom_everywhere_else);
+    RUN_TEST(test_underline_limit_follows_what_lies_below_the_number);
     RUN_TEST(test_name_same_way_p2_stays_in_the_top_row_at_the_largest_size);
     RUN_TEST(test_four_players);
     RUN_TEST(test_three_players_use_the_4p_board_with_an_empty_seat);

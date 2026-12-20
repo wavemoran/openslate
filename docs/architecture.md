@@ -36,7 +36,7 @@ app that drives it, with LVGL 9.6, is in `main/`.
 | `slate_save_policy` | Decides when to write to flash (idle delay, maximum delay). |
 | `slate_battery` | Battery voltage to a smoothed percent. Unused fallback: the firmware reads the PMIC's fuel gauge. The divider and curve are unverified. |
 | `slate_color` | Player color presets, the 27-swatch custom grid, RGB565 conversion and snapping, readable text color. |
-| `slate_number` | Whether a number reads differently when rotated 180 degrees. |
+| `slate_number` | Whether a number reads differently when rotated 180 degrees, and the geometry of the line drawn under such a number (thickness, gap, width, placement). |
 
 ## The app (`main/`)
 

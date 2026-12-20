@@ -147,6 +147,12 @@ static slate_rect_t hub_local(const slate_layout_t *layout, const slate_panel_t 
     return r;
 }
 
+// The line under an ambiguous number stays this far from what lies below it: the screen edge,
+// or the 1P timer pill (top 272) or the hub in P2's upright frame.
+#define UNDERLINE_EDGE_PX  8
+#define UNDERLINE_CLEAR_PX 3
+#define SOLO_PILL_TOP      272
+
 // 2P, P2 upright (hub at the bottom of its frame): the running change and the area.
 #define FLIPPED_CHANGE_TOP 37
 #define FLIPPED_AREA_TOP   60
@@ -176,10 +182,12 @@ bool slate_layout_panel_placement(const slate_layout_t *layout, uint8_t player, 
     m.frame_w = p->w;
     m.frame_h = p->h;
     m.area_bottom = p->h;
+    m.underline_limit = (int16_t)(p->h - UNDERLINE_EDGE_PX);
     int16_t icon_top, icon_margin, name_top, name_right_margin = 12;
     if (solo) {
         m.icon_w = 40; m.icon_h = 45; m.icon_gap = 4;
         icon_top = 14; icon_margin = 16; name_top = 22;
+        m.underline_limit = (int16_t)(SOLO_PILL_TOP - UNDERLINE_CLEAR_PX);
         m.change_top = 62; m.area_top = 37; m.hint_inset = 22; m.damage_px = 236;
     } else if (big) {
         m.icon_w = 28; m.icon_h = 32; m.icon_gap = 3;
@@ -202,6 +210,7 @@ bool slate_layout_panel_placement(const slate_layout_t *layout, uint8_t player, 
         m.change_top = FLIPPED_CHANGE_TOP;
         m.area_top = FLIPPED_AREA_TOP;
         m.area_bottom = hub.y;
+        m.underline_limit = (int16_t)(hub.y - UNDERLINE_CLEAR_PX);
     }
 
     // Icons: top left, mirrored to the top right if the hub would cover them.
