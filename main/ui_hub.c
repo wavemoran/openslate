@@ -31,6 +31,15 @@ static const slate_layout_t *s_layout;
 static lv_obj_t *s_hub;
 static lv_obj_t *s_hub_label;
 static lv_obj_t *s_hub_mark;
+// The battery inside the hub (3P, 4P): a row of the percent and the glyph.
+static lv_obj_t *s_hub_bat;
+static lv_obj_t *s_hub_bat_label;
+static lv_obj_t *s_hub_bat_glyph;
+typedef enum { HUB_MARK, HUB_TIME, HUB_TIME_BATTERY, HUB_BATTERY } hub_state_t;
+static int s_hub_state;          // hub_state_t, plus 0x10 when the battery shows no percent
+static bool s_hub_time_on;      // the timer is on
+static bool s_hub_battery_on;   // the battery shows (setting and a known percent)
+static bool s_hub_icon_only;    // ... and the setting is Icon (no percent)
 static int32_t s_hub_progress;      // pixels of the outline filled so far
 static lv_point_t s_hub_press;
 static ui_owner_t s_hub_owner;      // the finger that is pressing the hub
@@ -136,6 +145,55 @@ static void set_hidden(lv_obj_t *obj, bool hidden)
     }
 }
 
+// ---- What the hub shows ----
+
+// The hub's inside is 80 x 40 (84 x 44 less the 2 px border). Timer only: the
+// time in the middle. Timer and battery: the time moves up and the battery sits
+// under it, centered (13 px text, a 18 x 9 glyph, MUTED). Battery alone: the
+// percent in 17 px with an 18 x 10 glyph, BONE, in the middle. Neither: the mark.
+// Only a change of that state moves or restyles anything.
+#define HUB_BAT_SMALL_GLYPH_W 18
+#define HUB_BAT_SMALL_GLYPH_H 9
+#define HUB_BAT_BIG_GLYPH_W   18
+#define HUB_BAT_BIG_GLYPH_H   10
+
+static void hub_apply(void)
+{
+    if (!s_hub) {
+        return;
+    }
+    const hub_state_t state = s_hub_time_on ? (s_hub_battery_on ? HUB_TIME_BATTERY : HUB_TIME)
+                                            : (s_hub_battery_on ? HUB_BATTERY : HUB_MARK);
+    const int key = state | (s_hub_icon_only ? 0x10 : 0);
+    if (key == s_hub_state) {
+        return;
+    }
+    s_hub_state = key;
+    set_hidden(s_hub_mark, state != HUB_MARK);
+    set_hidden(s_hub_label, state != HUB_TIME && state != HUB_TIME_BATTERY);
+    set_hidden(s_hub_bat, state != HUB_TIME_BATTERY && state != HUB_BATTERY);
+    if (state == HUB_TIME) {
+        lv_obj_align(s_hub_label, LV_ALIGN_CENTER, 0, 0);
+    } else if (state == HUB_TIME_BATTERY) {
+        lv_obj_align(s_hub_label, LV_ALIGN_TOP_MID, 0, 1);
+        lv_obj_set_style_text_font(s_hub_bat_label, &slate_font_13, 0);
+        lv_obj_set_style_text_color(s_hub_bat_label, UI_COLOR_MUTED, 0);
+        lv_obj_set_style_text_color(s_hub_bat_glyph, UI_COLOR_MUTED, 0);
+        lv_obj_set_size(s_hub_bat_glyph, HUB_BAT_SMALL_GLYPH_W, HUB_BAT_SMALL_GLYPH_H);
+        lv_obj_set_style_pad_column(s_hub_bat, 4, 0);
+        lv_obj_align(s_hub_bat, LV_ALIGN_BOTTOM_MID, 0, -1);
+    } else if (state == HUB_BATTERY) {
+        lv_obj_set_style_text_font(s_hub_bat_label, &slate_font_17, 0);
+        lv_obj_set_style_text_color(s_hub_bat_label, UI_COLOR_BONE, 0);
+        lv_obj_set_style_text_color(s_hub_bat_glyph, UI_COLOR_BONE, 0);
+        // Icon only: the glyph alone, larger.
+        lv_obj_set_size(s_hub_bat_glyph, s_hub_icon_only ? 38 : HUB_BAT_BIG_GLYPH_W,
+                        s_hub_icon_only ? 18 : HUB_BAT_BIG_GLYPH_H);
+        lv_obj_set_style_pad_column(s_hub_bat, 4, 0);
+        lv_obj_align(s_hub_bat, LV_ALIGN_CENTER, 0, 0);
+    }
+}
+
 static void update_timer(uint32_t now_ms)
 {
     const slate_timer_t *timer = counter_timer();
@@ -150,17 +208,12 @@ static void update_timer(uint32_t now_ms)
     s_text_valid = true;
 
     if (s_hub) {
-        if (enabled) {
-            set_hidden(s_hub_mark, true);
-            set_hidden(s_hub_label, false);
-            if (changed) {
-                lv_label_set_text(s_hub_label, text);
-                lv_obj_set_style_text_color(s_hub_label, overtime ? UI_COLOR_OVERTIME : UI_COLOR_BONE, 0);
-            }
-        } else {
-            set_hidden(s_hub_mark, false);
-            set_hidden(s_hub_label, true);
+        if (enabled && changed) {   // the text first, so the alignment sees its size
+            lv_label_set_text(s_hub_label, text);
+            lv_obj_set_style_text_color(s_hub_label, overtime ? UI_COLOR_OVERTIME : UI_COLOR_BONE, 0);
         }
+        s_hub_time_on = enabled;
+        hub_apply();
     }
     if (s_pill) {
         if (enabled) {
@@ -219,31 +272,45 @@ static void battery_draw(lv_event_t *e)
 
 static void update_battery(void)
 {
-    if (!s_battery) {
-        return;
-    }
     const uint8_t mode = counter_settings()->battery_display;
     const int percent = battery_percent();
     const bool show = mode != SLATE_BATTERY_DISPLAY_OFF && percent >= 0;
-    if (show) {
-        set_hidden(s_battery, false);
-    } else {
-        set_hidden(s_battery, true);
+    if (s_hub) {
+        s_hub_battery_on = show && s_hub_bat;   // only 3P and 4P have one in the hub
+        s_hub_icon_only = mode == SLATE_BATTERY_DISPLAY_ICON;
+        hub_apply();
+    }
+    if (!s_battery && !s_hub_bat) {
         return;
     }
-    if (percent != s_battery_shown) {
+    if (s_battery) {
+        set_hidden(s_battery, !show);
+    }
+    if (!show) {
+        return;
+    }
+    const bool percent_changed = percent != s_battery_shown;
+    if (percent_changed) {
         s_battery_shown = percent;
         char text[16];
         snprintf(text, sizeof(text), "%d%%", percent);
-        lv_label_set_text(s_battery_label, text);
-        lv_obj_invalidate(s_battery_glyph);
+        if (s_battery) {
+            lv_label_set_text(s_battery_label, text);
+            lv_obj_invalidate(s_battery_glyph);
+        }
+        if (s_hub_bat) {
+            lv_label_set_text(s_hub_bat_label, text);
+            lv_obj_invalidate(s_hub_bat_glyph);
+        }
     }
     if (mode != s_battery_mode) {
         s_battery_mode = mode;
-        if (mode == SLATE_BATTERY_DISPLAY_ICON_PERCENT) {
-            set_hidden(s_battery_label, false);
-        } else {
-            set_hidden(s_battery_label, true);
+        const bool with_percent = mode == SLATE_BATTERY_DISPLAY_ICON_PERCENT;
+        if (s_battery) {
+            set_hidden(s_battery_label, !with_percent);
+        }
+        if (s_hub_bat) {
+            set_hidden(s_hub_bat_label, !with_percent);
         }
     }
 }
@@ -256,7 +323,7 @@ static void build_battery(lv_obj_t *screen, bool two_player)
     s_battery = ui_plain(screen);
     lv_obj_set_flex_flow(s_battery, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(s_battery, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_column(s_battery, two_player ? 4 : 5, 0);
+    lv_obj_set_style_pad_column(s_battery, two_player ? 4 : UI_BATTERY_GAP_1P, 0);
     lv_obj_set_size(s_battery, LV_SIZE_CONTENT, two_player ? 18 : LV_SIZE_CONTENT);
     if (two_player) {
         lv_obj_set_style_bg_color(s_battery, UI_COLOR_BG, 0);
@@ -273,7 +340,7 @@ static void build_battery(lv_obj_t *screen, bool two_player)
     lv_obj_set_hidden(s_battery_label, true);
 
     s_battery_glyph = ui_plain(s_battery);
-    lv_obj_set_size(s_battery_glyph, two_player ? 22 : 24, two_player ? 11 : 12);
+    lv_obj_set_size(s_battery_glyph, two_player ? 22 : UI_BATTERY_GLYPH_W_1P, two_player ? 11 : 12);
     lv_obj_set_style_text_color(s_battery_glyph, color, 0);   // read back by the draw callback
     lv_obj_add_event_cb(s_battery_glyph, battery_draw, LV_EVENT_DRAW_MAIN, NULL);
     s_battery_shown = -2;
@@ -469,6 +536,25 @@ static void build_hub(lv_obj_t *screen)
     lv_obj_align(s_hub_mark, LV_ALIGN_CENTER, 0, 0);
     lv_obj_set_hidden(s_hub_mark, true);
 
+    if (s_layout->player_count >= 3) {
+        s_hub_bat = ui_plain(s_hub);
+        lv_obj_set_size(s_hub_bat, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+        lv_obj_set_flex_flow(s_hub_bat, LV_FLEX_FLOW_ROW);
+        lv_obj_set_flex_align(s_hub_bat, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+        s_hub_bat_label = lv_label_create(s_hub_bat);
+        lv_obj_remove_style_all(s_hub_bat_label);
+        lv_obj_set_style_text_font(s_hub_bat_label, &slate_font_13, 0);
+        s_hub_bat_glyph = ui_plain(s_hub_bat);
+        lv_obj_add_event_cb(s_hub_bat_glyph, battery_draw, LV_EVENT_DRAW_MAIN, NULL);
+        lv_obj_set_hidden(s_hub_bat, true);
+        s_battery_shown = -2;
+        s_battery_mode = 255;
+    }
+    s_hub_state = -1;
+    s_hub_time_on = false;
+    s_hub_battery_on = false;
+    s_hub_icon_only = false;
+
     lv_obj_add_event_cb(s_hub, hub_event, LV_EVENT_ALL, NULL);
     lv_obj_add_event_cb(s_hub, hub_draw_progress, LV_EVENT_DRAW_POST, NULL);
 }
@@ -604,7 +690,7 @@ void ui_hub_destroy(void)
         lv_anim_delete(s_hub, hub_progress_cb);
     }
     ui_owner_drop(&s_hub_owner);
-    s_hub = s_hub_label = s_hub_mark = NULL;
+    s_hub = s_hub_label = s_hub_mark = s_hub_bat = s_hub_bat_label = s_hub_bat_glyph = NULL;
     s_pill = s_pill_label = s_pill_glyph = s_menu = NULL;
     s_battery = s_battery_label = s_battery_glyph = NULL;
     s_hint = NULL;

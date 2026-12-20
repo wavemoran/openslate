@@ -109,6 +109,8 @@ Landscape, black. Aspect icons stack down the top left (22 × 24). The name is c
 
 A slate-shaped button, **84 × 44**, 2 px BONE border, radius 8, BG fill, with the time left as `mm:ss` (17 px, BONE). There's no progress bar. With the timer off, it shows the mark instead. It's **centered on the seams**: on the middle seam in 2P (`118,218`), on the T junction in 3P (`198,138`), on the seam crossing in 4P (`198,138`). The hub is **never a counting target**. **Hold it** to open the ring menu. In overtime the time counts up as `+03:12` and turns OVERTIME.
 
+**Battery in the hub (3P and 4P; owner decision 2026-12-19).** The Battery setting (Off / Icon / Icon + %) shows in the hub. Timer and battery: the time moves up (top of the 80 × 40 inside) and the battery sits under it, centered: 13 px MUTED "80%" and an 18 × 9 glyph. Timer off and battery: the battery alone instead of the mark, centered, in BONE: 17 px "80%" and a 18 × 10 glyph (Icon only: a 38 × 18 glyph). Nothing touches the border (at least 6 px in every state, also for "100%" and `+03:12`). Battery off, or no known percent: exactly as before (time centered, or the mark). 2P keeps its seam battery, 1P its top right one. Only a change of state, percent or setting touches the hub's objects.
+
 Rejected alternatives (pictures included for context only): B, lower-right corner (can't tell who opened it); C, a tab on the seam at the right edge.
 
 ## 6. Ring menu (`06`, `07`)

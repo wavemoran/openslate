@@ -1673,6 +1673,84 @@ static bool scene_names_color_portrait(void)
     return render_save("names-color-portrait") && !s_failed;
 }
 
+// ---- Battery in the hub (3P, 4P) ----
+
+// A board of `players` with the battery at `percent` in the given mode and the timer on or off.
+static void hub_battery_game(uint8_t players, int percent, uint8_t mode, bool timer_on, bool overtime)
+{
+    game_begin(players);
+    host_battery_set(percent);
+    edit_t edit;
+    edit_begin(&edit, players);
+    edit.settings.battery_display = mode;
+    edit_commit(&edit);
+    counter_set_timer_enabled(timer_on, render_now());
+    if (timer_on) {
+        timer_running_at_41_08();
+    }
+    ui_up();
+    if (timer_on && overtime) {
+        render_jump(55 * 60 * 1000 + (3 * 60 + 12) * 1000 + 300);
+        render_advance(100);
+    } else if (timer_on) {
+        jump_to_41_08();
+    }
+}
+
+static bool scene_hub_battery(void)
+{
+    hub_battery_game(4, 80, SLATE_BATTERY_DISPLAY_ICON_PERCENT, true, false);
+    return render_save("hub-battery") && !s_failed;
+}
+
+static bool scene_hub_battery_100_overtime(void)
+{
+    hub_battery_game(4, 100, SLATE_BATTERY_DISPLAY_ICON_PERCENT, true, true);
+    return render_save("hub-battery-100-overtime") && !s_failed;
+}
+
+static bool scene_hub_battery_timer_off(void)
+{
+    hub_battery_game(4, 80, SLATE_BATTERY_DISPLAY_ICON_PERCENT, false, false);
+    return render_save("hub-battery-timer-off") && !s_failed;
+}
+
+static bool scene_hub_battery_timer_off_100(void)
+{
+    hub_battery_game(3, 100, SLATE_BATTERY_DISPLAY_ICON_PERCENT, false, false);
+    return render_save("hub-battery-timer-off-100") && !s_failed;
+}
+
+static bool scene_hub_battery_icon(void)
+{
+    hub_battery_game(4, 35, SLATE_BATTERY_DISPLAY_ICON, true, false);
+    bool ok = render_save("hub-battery-icon");
+    counter_set_timer_enabled(false, render_now());
+    render_advance(1100);
+    return render_save("hub-battery-icon-timer-off") && ok && !s_failed;
+}
+
+// Settings change while the board is shown: off, unknown percent and back, each
+// state only restyles when it changes.
+static bool scene_hub_battery_states(void)
+{
+    hub_battery_game(4, 80, SLATE_BATTERY_DISPLAY_ICON_PERCENT, true, false);
+    edit_t edit;
+    edit_begin(&edit, 4);
+    edit.settings.battery_display = SLATE_BATTERY_DISPLAY_OFF;
+    edit_commit(&edit);
+    render_advance(1100);
+    bool ok = render_save("hub-battery-off");   // exactly the hub without a battery
+    host_battery_set(-1);
+    edit.settings.battery_display = SLATE_BATTERY_DISPLAY_ICON_PERCENT;
+    edit_commit(&edit);
+    render_advance(1100);
+    ok = render_save("hub-battery-unknown") && ok;
+    host_battery_set(64);
+    render_advance(1100);
+    return render_save("hub-battery-back") && ok && !s_failed;
+}
+
 static const scene_t SCENES[] = {
     { "persist-settings", scene_persist_settings },
     { "persist-player", scene_persist_player },
@@ -1735,6 +1813,12 @@ static const scene_t SCENES[] = {
     { "multitouch-counting", scene_multitouch_counting },
     { "multitouch-ring", scene_multitouch_ring },
     { "multitouch-objects", scene_multitouch_objects },
+    { "hub-battery", scene_hub_battery },
+    { "hub-battery-100-overtime", scene_hub_battery_100_overtime },
+    { "hub-battery-timer-off", scene_hub_battery_timer_off },
+    { "hub-battery-timer-off-100", scene_hub_battery_timer_off_100 },
+    { "hub-battery-icon", scene_hub_battery_icon },
+    { "hub-battery-states", scene_hub_battery_states },
     { "names-1p-w", scene_names_1p_w },
     { "names-1p-gat", scene_names_1p_gat },
     { "names-2p-wm", scene_names_2p_wm },
