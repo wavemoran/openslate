@@ -1812,6 +1812,25 @@ static bool scene_timer_quick(void)
     return render_save("timer-quick-55") && ok && !s_failed;
 }
 
+// The length rolls over both ways: + at 90 gives 5, - at 5 gives 90.
+static bool scene_timer_rollover(void)
+{
+    timer_41_08_board(4);
+    card_at(UI_CARD_TIMER, SEAT_NEAR_4P);
+    touch_tap(409, 174, 150);   // 75
+    for (int i = 0; i < 3; i++) {
+        touch_tap(432, 118, 150);   // +5: 80, 85, 90
+    }
+    check(counter_settings()->timer_minutes == 90, "90 min");
+    bool ok = render_save("timer-rollover-90");
+    touch_tap(432, 118, 150);   // + at 90
+    check(counter_settings()->timer_minutes == 5, "5 min");
+    ok = render_save("timer-rollover-5") && ok;
+    touch_tap(268, 118, 150);   // - at 5
+    check(counter_settings()->timer_minutes == 90, "90 min again");
+    return ok && !s_failed;
+}
+
 static bool scene_timer_quick_portrait(void)
 {
     timer_41_08_board(2);
@@ -2171,6 +2190,7 @@ static const scene_t SCENES[] = {
     { "numbers-2p-below-hub-22", scene_numbers_2p_below_hub_22 },
     { "numbers-2p-icons1", scene_numbers_2p_icons1 },
     { "timer-quick", scene_timer_quick },
+    { "timer-rollover", scene_timer_rollover },
     { "timer-quick-portrait", scene_timer_quick_portrait },
     { "hub-battery", scene_hub_battery },
     { "hub-battery-100-overtime", scene_hub_battery_100_overtime },

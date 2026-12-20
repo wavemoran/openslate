@@ -5,6 +5,7 @@
 #include "le.h"
 
 static const uint8_t MAGIC[4] = { 'O', 'S', 'S', 'T' };
+#define SLATE_TIMER_LEGACY_MAX_MINUTES 95
 #define SETTINGS_VERSION    3
 #define SETTINGS_VERSION_V2 2   // before names_shown; still loads
 #define HEADER_SIZE      5   // magic + version
@@ -175,8 +176,14 @@ static int step_clamped(int value, int dir, int step, int lo, int hi)
 
 uint8_t slate_settings_step_timer(uint8_t minutes, int dir)
 {
-    return (uint8_t)step_clamped(minutes, dir, SLATE_TIMER_STEP_MINUTES, SLATE_TIMER_MIN_MINUTES,
-                                 SLATE_TIMER_MAX_MINUTES);
+    if (dir == 0) {
+        return minutes;
+    }
+    const int next = minutes + (dir > 0 ? SLATE_TIMER_STEP_MINUTES : -SLATE_TIMER_STEP_MINUTES);
+    if (next > SLATE_TIMER_MAX_MINUTES) {
+        return SLATE_TIMER_MIN_MINUTES;   // + at the longest rolls over to the shortest
+    }
+    return (uint8_t)(next < SLATE_TIMER_MIN_MINUTES ? SLATE_TIMER_MAX_MINUTES : next);
 }
 
 uint8_t slate_settings_step_brightness(uint8_t percent, int dir)
@@ -281,7 +288,8 @@ slate_state_result_t slate_settings_decode(const uint8_t *buf, size_t len, slate
     decoded.auto_off_enabled = p[1] == 1;
     decoded.auto_off_minutes = p[2];
     decoded.battery_display = p[3];
-    decoded.timer_minutes = p[4];
+    // The longest length used to be 95 minutes: a saved 95 loads as the new longest, 90.
+    decoded.timer_minutes = p[4] == SLATE_TIMER_LEGACY_MAX_MINUTES ? SLATE_TIMER_MAX_MINUTES : p[4];
     decoded.timer_enabled = p[5] == 1;
     decoded.player_count = p[6];
     if (version == SETTINGS_VERSION) {

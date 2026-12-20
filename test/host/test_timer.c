@@ -216,6 +216,29 @@ static void test_format_rejects_small_buffer(void)
     TEST_ASSERT_EQUAL_STRING("00:00", big);
 }
 
+// A timer saved while the longest length was 95 minutes still decodes; the app then
+// sets the settings' length (90 at most) and the elapsed time is kept.
+static void test_a_saved_95_minute_timer_decodes_and_takes_the_90_minute_length(void)
+{
+    slate_timer_t timer, out;
+    uint8_t buf[SLATE_TIMER_STATE_SIZE];
+    slate_timer_init(&timer, 95u * 60000u);
+    slate_timer_start(&timer, 1000);
+    TEST_ASSERT_EQUAL(SLATE_TIMER_STATE_SIZE, slate_timer_encode(&timer, 1000 + 20u * 60000u, buf, sizeof(buf)));
+    TEST_ASSERT_EQUAL(SLATE_STATE_OK, slate_timer_decode(buf, sizeof(buf), &out));
+    TEST_ASSERT_EQUAL_UINT32(95u * 60000u, out.duration_ms);
+    TEST_ASSERT_EQUAL_INT32(75 * 60000, slate_timer_remaining_ms(&out, 0));
+    slate_timer_set_duration(&out, 90u * 60000u);
+    TEST_ASSERT_EQUAL_INT32(70 * 60000, slate_timer_remaining_ms(&out, 0));
+    // Past the shorter length: overtime, not an error.
+    slate_timer_init(&timer, 95u * 60000u);
+    slate_timer_start(&timer, 1000);
+    slate_timer_encode(&timer, 1000 + 92u * 60000u, buf, sizeof(buf));
+    TEST_ASSERT_EQUAL(SLATE_STATE_OK, slate_timer_decode(buf, sizeof(buf), &out));
+    slate_timer_set_duration(&out, 90u * 60000u);
+    TEST_ASSERT_EQUAL_INT32(-2 * 60000, slate_timer_remaining_ms(&out, 0));
+}
+
 static void test_encode_rejects_small_buffer(void)
 {
     uint8_t buf[SLATE_TIMER_STATE_SIZE];
@@ -374,6 +397,7 @@ int main(void)
     RUN_TEST(test_format_huge_values_still_fit);
     RUN_TEST(test_format_overtime);
     RUN_TEST(test_format_rejects_small_buffer);
+    RUN_TEST(test_a_saved_95_minute_timer_decodes_and_takes_the_90_minute_length);
     RUN_TEST(test_encode_rejects_small_buffer);
     RUN_TEST(test_encode_matches_v1_fixture);
     RUN_TEST(test_v1_fixture_decodes);

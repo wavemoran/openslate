@@ -68,7 +68,9 @@ static void test_validity_checks(void)
     TEST_ASSERT_FALSE(slate_settings_is_valid(&bad));
     bad = s; bad.timer_minutes = 100;
     TEST_ASSERT_FALSE(slate_settings_is_valid(&bad));
-    bad = s; bad.timer_minutes = 95;
+    bad = s; bad.timer_minutes = 95;           // too long now (a saved 95 loads as 90)
+    TEST_ASSERT_FALSE(slate_settings_is_valid(&bad));
+    bad = s; bad.timer_minutes = 90;
     TEST_ASSERT_TRUE(slate_settings_is_valid(&bad));
     bad = s; bad.timer_minutes = 185;
     TEST_ASSERT_FALSE(slate_settings_is_valid(&bad));
@@ -194,12 +196,47 @@ static void test_step_auto_off_zero_changes_nothing(void)
     TEST_ASSERT_EQUAL_MEMORY(&before, &t, sizeof(t));
 }
 
-static void test_brightness_and_timer_keep_their_ends(void)
+static void test_brightness_keeps_its_ends_and_the_timer_length_rolls_over(void)
 {
     TEST_ASSERT_EQUAL_UINT8(10, slate_settings_step_brightness(10, -1));
     TEST_ASSERT_EQUAL_UINT8(100, slate_settings_step_brightness(100, 1));
-    TEST_ASSERT_EQUAL_UINT8(5, slate_settings_step_timer(5, -1));
-    TEST_ASSERT_EQUAL_UINT8(95, slate_settings_step_timer(95, 1));
+    TEST_ASSERT_EQUAL_UINT8(90, slate_settings_step_timer(5, -1));    // - at the shortest: the longest
+    TEST_ASSERT_EQUAL_UINT8(5, slate_settings_step_timer(90, 1));     // + at the longest: the shortest
+    TEST_ASSERT_EQUAL_UINT8(85, slate_settings_step_timer(90, -1));
+    TEST_ASSERT_EQUAL_UINT8(10, slate_settings_step_timer(5, 1));
+    // Every length 5..90 is visited once going up, and the stepper never leaves the range.
+    uint8_t m = 5;
+    for (int i = 0; i < 18; i++) {
+        TEST_ASSERT_EQUAL_UINT8(5 * (i + 1), m);
+        m = slate_settings_step_timer(m, 1);
+    }
+    TEST_ASSERT_EQUAL_UINT8(5, m);
+}
+
+static void reseal(uint8_t *buf, size_t n);
+
+// A saved 95 (the old longest length) must not lose the whole blob: it loads as 90,
+// names and every other setting kept. Both versions of the format.
+static void test_a_saved_timer_length_of_95_loads_as_90(void)
+{
+    slate_settings_t t, back;
+    uint8_t buf[SLATE_SETTINGS_ENCODED_MAX];
+    slate_settings_defaults(&t);
+    strcpy(t.presets[3].players[0].name, "Bix");
+    t.auto_off_minutes = 45;
+    t.names_shown = false;
+    const size_t n = slate_settings_encode(&t, buf, sizeof(buf));
+    buf[9] = 95;                                  // timer_minutes
+    reseal(buf, n);
+    TEST_ASSERT_EQUAL_INT(SLATE_STATE_OK, slate_settings_decode(buf, n, &back));
+    TEST_ASSERT_EQUAL_UINT8(90, back.timer_minutes);
+    TEST_ASSERT_EQUAL_STRING("Bix", back.presets[3].players[0].name);
+    TEST_ASSERT_EQUAL_UINT8(45, back.auto_off_minutes);
+    TEST_ASSERT_FALSE(back.names_shown);
+    TEST_ASSERT_TRUE(slate_settings_is_valid(&back));
+    buf[9] = 100;                                 // anything else beyond the longest stays invalid
+    reseal(buf, n);
+    TEST_ASSERT_EQUAL_INT(SLATE_STATE_ERR_INVALID, slate_settings_decode(buf, n, &back));
 }
 
 static void test_auto_off_90_minutes_is_saved_and_loaded(void)
@@ -226,8 +263,6 @@ static void test_step_timer_and_brightness(void)
     TEST_ASSERT_EQUAL_UINT8(60, slate_settings_step_timer(55, 1));
     TEST_ASSERT_EQUAL_UINT8(50, slate_settings_step_timer(55, -1));
     TEST_ASSERT_EQUAL_UINT8(55, slate_settings_step_timer(55, 0));
-    TEST_ASSERT_EQUAL_UINT8(5, slate_settings_step_timer(5, -1));
-    TEST_ASSERT_EQUAL_UINT8(95, slate_settings_step_timer(95, 1));
     TEST_ASSERT_EQUAL_UINT8(70, slate_settings_step_brightness(60, 1));
     TEST_ASSERT_EQUAL_UINT8(50, slate_settings_step_brightness(60, -1));
     TEST_ASSERT_EQUAL_UINT8(60, slate_settings_step_brightness(60, 0));
@@ -563,7 +598,8 @@ int main(void)
     RUN_TEST(test_old_auto_off_values_still_load_and_step_to_the_next_choice);
     RUN_TEST(test_step_auto_off_zero_changes_nothing);
     RUN_TEST(test_timer_quick_choices_are_valid_lengths);
-    RUN_TEST(test_brightness_and_timer_keep_their_ends);
+    RUN_TEST(test_brightness_keeps_its_ends_and_the_timer_length_rolls_over);
+    RUN_TEST(test_a_saved_timer_length_of_95_loads_as_90);
     RUN_TEST(test_auto_off_90_minutes_is_saved_and_loaded);
     RUN_TEST(test_step_timer_and_brightness);
     RUN_TEST(test_encode_decode_round_trip);
