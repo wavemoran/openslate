@@ -31,7 +31,7 @@ only `slate_core` for now.
 | `slate_touch` | Decides which fingers are down from each AXS15231B touch read: two fingers followed by id (0 and 1, not slot). An explicit lift releases that finger at once, garbled reads keep a held press (6 in a row release it) and never start one, the point after a garbled read is skipped, and frames missing their first 1 or 2 bytes are recognized while a finger is held (contact or lift, matched by id, in range, within 20 px of the last point). A second point counts only with a valid, different id and a sane position (the controller sometimes sends a bogus one); a held finger missing from 2 clean reads in a row is released. Also picks the next touch poll period: 16 ms while any finger is pressed and for 5 s after, then 33 ms. |
 | `slate_counting` | Turns a gesture (in the player's frame) into a damage delta for the left/right (default) or bottom/top counting mode: a tap is ±1, a long press ±5 once, by the half where the finger went down. |
 | `slate_history` | Ring buffer of 200 changes (player, delta, new total, game time), with combining of quick bursts. Versioned, CRC-protected save format. |
-| `slate_settings` | Global settings (brightness, auto-off, battery display, timer length and on/off, last player count) plus one preset per player count (counting mode and four player profiles). Step helpers (auto-off steps the whole enabled + minutes setting through Off, 1 ... 90 and rolls over) and a versioned, CRC-protected save format. |
+| `slate_settings` | Global settings (brightness, auto-off, battery display, names on/off, timer length and on/off, last player count) plus one preset per player count (counting mode and four player profiles). Step helpers (auto-off steps the whole enabled + minutes setting through Off, 1 ... 90 and rolls over) and a versioned, CRC-protected save format. |
 | `slate_state_codec` | Versioned, CRC-protected save format for the running game, plus the shared CRC-32 and result codes. |
 | `slate_timer` | Game timer: countdown, overtime, display text (`MM:SS`, `+MM:SS`), saved form. |
 | `slate_save_policy` | Decides when to write to flash (idle delay, maximum delay). |
@@ -71,7 +71,7 @@ seat empty (black, not a player and not a counting target).
 
 Saved blobs start with a four-byte magic, a version byte and end with a CRC-32.
 Released layouts never change: a new layout gets a new version, and decoding
-keeps accepting the old ones. Decoders leave their output untouched on any
+keeps accepting the old ones (settings: version 3 adds the Names flag; version 2 still loads). Decoders leave their output untouched on any
 error, so the caller falls back to defaults.
 
 ## Tests

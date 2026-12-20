@@ -39,7 +39,9 @@ typedef struct {
     lv_obj_t *icon[SLATE_ICON_PICKS];
     lv_obj_t *name;
     lv_obj_t *name_hit;
-    slate_rect_t name_hit_rect;   // on the screen
+    slate_rect_t name_hit_rect;   // the name row on the screen
+    slate_rect_t name_spot;       // the name's touch target in the player's frame
+    bool name_shown;              // the Names setting
     lv_obj_t *change;
     lv_obj_t *hint[2];         // [0] the minus, [1] the plus
     lv_obj_t *damage;
@@ -209,9 +211,14 @@ static void place_name(seat_t *seat, uint8_t index)
     const int16_t text_w = (int16_t)ui_text_width(t.font, t.text);
     const slate_rect_t row = { (int16_t)(right ? ax - text_w : ax - text_w / 2), fit.box.y, text_w, fit.box.h };
     seat->name_hit_rect = to_screen(seat, row);
-    const slate_rect_t hit = to_screen(seat, slate_layout_name_hit(&fit, text_w));
+    seat->name_spot = slate_layout_name_hit(&fit, text_w);
+    const slate_rect_t hit = to_screen(seat, seat->name_spot);
     lv_obj_set_pos(seat->name_hit, hit.x, hit.y);
     lv_obj_set_size(seat->name_hit, hit.w, hit.h);
+    // Names off: no label and no object over the panel, so a tap there counts like
+    // anywhere else; a hold on the spot still opens the card (see handle).
+    lv_obj_set_hidden(seat->name, !seat->name_shown);
+    lv_obj_set_hidden(seat->name_hit, !seat->name_shown);
 }
 
 static void place_icons(seat_t *seat, uint8_t index)
@@ -354,7 +361,14 @@ static void handle(uint8_t index, const slate_gesture_event_t *ev)
     if (ev->type == SLATE_GESTURE_NONE) {
         return;
     }
-    const slate_placement_t *pl = &s_seat[index].pl;
+    seat_t *seat = &s_seat[index];
+    if (slate_layout_hold_opens_card(seat->name_shown, ev->type == SLATE_GESTURE_LONG_PRESS, ev->x, ev->y,
+                                     &seat->name_spot) &&
+        ui_on_active_screen(seat->bg_obj)) {
+        ui_open_player_card(index);   // names off: the hold on the name's spot, not a +/-5
+        return;
+    }
+    const slate_placement_t *pl = &seat->pl;
     const int16_t delta = slate_counting_delta(counter_counting_mode(), ev, pl->frame_w, pl->frame_h);
     if (delta != 0) {
         apply(index, delta);
@@ -473,6 +487,7 @@ static void build_seat(lv_obj_t *screen, uint8_t index)
     memset(seat, 0, sizeof(*seat));
     const slate_player_t *player = counter_player(index);
     seat->panel = &s_layout->panel[index];
+    seat->name_shown = counter_settings()->names_shown;
     seat->icon_count = slate_player_icon_count(player);
     slate_layout_panel_placement(s_layout, index, seat->icon_count, &seat->pl);
 
@@ -575,13 +590,14 @@ void ui_counter_set_dim(bool dim)
         lv_obj_set_hidden(seat->change, true);
         lv_obj_set_style_text_opa(seat->change, LV_OPA_COVER, 0);
 
-        lv_obj_t *const parts[] = { seat->bg_obj, seat->name, seat->hint[0], seat->hint[1],
+        lv_obj_t *const parts[] = { seat->bg_obj, seat->hint[0], seat->hint[1],
                                     seat->icon[0], seat->icon[1], seat->icon[2] };
         for (size_t k = 0; k < sizeof(parts) / sizeof(parts[0]); k++) {
             if (parts[k]) {
                 lv_obj_set_hidden(parts[k], dim);
             }
         }
+        lv_obj_set_hidden(seat->name, dim || !seat->name_shown);
         lv_obj_set_style_text_color(seat->damage, dim ? UI_COLOR_DIM_NUMBER : seat->text, 0);
     }
     for (uint8_t i = 0; i < s_layout->seam_count; i++) {

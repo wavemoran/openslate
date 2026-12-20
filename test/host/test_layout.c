@@ -629,6 +629,19 @@ static void test_name_hit_follows_the_text_and_is_44_tall(void)
     TEST_ASSERT_EQUAL_INT16(11, h.y);
 }
 
+static void test_a_hold_on_the_name_spot_opens_the_card_only_with_names_off(void)
+{
+    const slate_rect_t spot = { 50, 0, 100, 44 };
+    TEST_ASSERT_TRUE(slate_layout_hold_opens_card(false, true, 50, 0, &spot));
+    TEST_ASSERT_TRUE(slate_layout_hold_opens_card(false, true, 149, 43, &spot));
+    TEST_ASSERT_FALSE(slate_layout_hold_opens_card(true, true, 100, 20, &spot));     // names on: the name opens it
+    TEST_ASSERT_FALSE(slate_layout_hold_opens_card(false, false, 100, 20, &spot));   // a tap counts
+    TEST_ASSERT_FALSE(slate_layout_hold_opens_card(false, true, 49, 20, &spot));
+    TEST_ASSERT_FALSE(slate_layout_hold_opens_card(false, true, 150, 20, &spot));
+    TEST_ASSERT_FALSE(slate_layout_hold_opens_card(false, true, 100, 44, &spot));
+    TEST_ASSERT_FALSE(slate_layout_hold_opens_card(false, true, 100, -1, &spot));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -678,5 +691,6 @@ int main(void)
     RUN_TEST(test_name_2p_without_a_hub_stays_at_the_top);
     RUN_TEST(test_name_fit_rejects_missing_players);
     RUN_TEST(test_name_hit_follows_the_text_and_is_44_tall);
+    RUN_TEST(test_a_hold_on_the_name_spot_opens_the_card_only_with_names_off);
     return UNITY_END();
 }

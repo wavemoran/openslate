@@ -1957,6 +1957,94 @@ static bool scene_solo_blue_hint(void)
     return render_save("solo-blue-hint") && !s_failed;
 }
 
+// ---- Names setting (step 7) ----
+
+static void names_off_game(uint8_t players)
+{
+    game_begin(players);
+    edit_t edit;
+    edit_begin(&edit, players);
+    edit.settings.names_shown = false;
+    edit_commit(&edit);
+    timer_running_at_41_08();
+    ui_up();
+    jump_to_41_08();
+}
+
+// Names off on the 4P board: nothing else moves; a tap on a name's spot counts, a hold opens the card.
+static bool scene_names_off_4p(void)
+{
+    names_off_game(4);
+    const uint8_t before = counter_game()->damage[SEAT_P2];
+    taps(380, 182, 1);   // Kylo Ren's name spot (near right, plus half): +1, and no hint
+    check(counter_game()->damage[SEAT_P2] == before + 1, "a tap on the name's spot counts");
+    check(!ui_card_is_open(), "a tap does not open the card");
+    render_advance(300);
+    bool ok = render_save("names-off-4p");
+    touch_hold(380, 182, 700, 250);
+    check(ui_card_is_open() && strcmp(ui_card_top()->def->name, "player") == 0, "a hold on the spot opens the card");
+    check(ui_card_top()->opener == SEAT_P2, "for Kylo Ren");
+    check(counter_game()->damage[SEAT_P2] == before + 1, "the hold did not count");
+    return ok && !s_failed;
+}
+
+// A far seat (turned): its name's spot is at the screen's bottom of that panel.
+static bool scene_names_off_far(void)
+{
+    names_off_game(4);
+    const uint8_t before = counter_game()->damage[SEAT_P3];
+    touch_hold(120, 138, 700, 250);   // Osha's spot (far left, turned)
+    check(ui_card_is_open() && ui_card_top()->opener == SEAT_P3, "far hold opens Osha's card");
+    check(counter_game()->damage[SEAT_P3] == before, "no count");
+    return render_save("names-off-far-card") && !s_failed;
+}
+
+static bool scene_names_off_2p(void)
+{
+    names_off_game(2);
+    return render_save("names-off-2p") && !s_failed;
+}
+
+static bool scene_names_off_1p(void)
+{
+    names_off_game(1);
+    const uint8_t before = counter_game()->damage[0];
+    taps(300, 32, 1);   // the name's spot, plus half
+    check(counter_game()->damage[0] == before + 1, "1P tap on the spot counts");
+    bool ok = render_save("names-off-1p");
+    touch_hold(240, 32, 700, 250);
+    check(ui_card_is_open() && strcmp(ui_card_top()->def->name, "player") == 0, "1P hold opens the card");
+    return ok && !s_failed;
+}
+
+// Turn it off in Settings (Off button), go back: the board has no names, the player card still does.
+static bool scene_names_setting(void)
+{
+    game_begin(4);
+    ui_up();
+    card_at(UI_CARD_SETTINGS, SEAT_NEAR_4P);
+    touch_tap(412, 185, 150);   // Names: Off
+    check(!counter_settings()->names_shown, "names off");
+    bool ok = render_save("names-setting-off");
+    check(ui_back(), "back");
+    render_advance(200);
+    ok = render_save("names-setting-board") && ok;
+    touch_tap(380, 182, 150);   // Kylo Ren's name spot: counts
+    card_at(UI_CARD_PLAYERS, SEAT_P2);
+    ok = render_save("names-setting-card") && ok;   // the card keeps the name
+    return ok && !s_failed;
+}
+
+static bool scene_names_setting_portrait(void)
+{
+    game_begin(2);
+    ui_up();
+    card_at(UI_CARD_SETTINGS, SEAT_NEAR_2P);
+    touch_tap(234, 340, 150);   // Names: Off
+    check(!counter_settings()->names_shown, "names off");
+    return render_save("names-setting-portrait") && !s_failed;
+}
+
 static const scene_t SCENES[] = {
     { "persist-settings", scene_persist_settings },
     { "persist-player", scene_persist_player },
@@ -2019,6 +2107,12 @@ static const scene_t SCENES[] = {
     { "multitouch-counting", scene_multitouch_counting },
     { "multitouch-ring", scene_multitouch_ring },
     { "multitouch-objects", scene_multitouch_objects },
+    { "names-off-4p", scene_names_off_4p },
+    { "names-off-far", scene_names_off_far },
+    { "names-off-2p", scene_names_off_2p },
+    { "names-off-1p", scene_names_off_1p },
+    { "names-setting", scene_names_setting },
+    { "names-setting-portrait", scene_names_setting_portrait },
     { "solo-white", scene_solo_white },
     { "solo-yellow", scene_solo_yellow },
     { "solo-yellow-overtime", scene_solo_yellow_overtime_paused },

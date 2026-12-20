@@ -5,19 +5,22 @@
 #include "le.h"
 
 static const uint8_t MAGIC[4] = { 'O', 'S', 'S', 'T' };
-#define SETTINGS_VERSION 2
+#define SETTINGS_VERSION    3
+#define SETTINGS_VERSION_V2 2   // before names_shown; still loads
 #define HEADER_SIZE      5   // magic + version
 #define CRC_SIZE         4
-#define GLOBAL_BYTES     7
+#define GLOBAL_BYTES_V2  7
+#define GLOBAL_BYTES     8   // version 3: names_shown after the 7 of version 2
 #define PROFILE_BYTES    (SLATE_NAME_MAX + SLATE_ICON_PICKS + 6)  // name + icons + 2 RGB colors
 #define ICONS_OFFSET     SLATE_NAME_MAX
 #define BG_OFFSET        (ICONS_OFFSET + SLATE_ICON_PICKS)
 #define TEXT_OFFSET      (BG_OFFSET + 3)
 #define PRESET_BYTES     (1 + SLATE_MAX_PLAYERS * PROFILE_BYTES)
-#define V1_SIZE          (HEADER_SIZE + GLOBAL_BYTES + SLATE_MAX_PLAYERS * PRESET_BYTES + CRC_SIZE)
+#define V3_SIZE          (HEADER_SIZE + GLOBAL_BYTES + SLATE_MAX_PLAYERS * PRESET_BYTES + CRC_SIZE)
+#define V2_SIZE          (V3_SIZE - (GLOBAL_BYTES - GLOBAL_BYTES_V2))
 #define MIN_ENCODED_SIZE (HEADER_SIZE + CRC_SIZE)
 
-_Static_assert(V1_SIZE <= SLATE_SETTINGS_ENCODED_MAX, "SLATE_SETTINGS_ENCODED_MAX too small");
+_Static_assert(V3_SIZE <= SLATE_SETTINGS_ENCODED_MAX, "SLATE_SETTINGS_ENCODED_MAX too small");
 
 static const uint8_t AUTO_OFF_CHOICES[] = { 1, 2, 5, 10, 15, 20, 30, 45, 60, 90 };
 #define AUTO_OFF_COUNT (sizeof(AUTO_OFF_CHOICES) / sizeof(AUTO_OFF_CHOICES[0]))
@@ -57,6 +60,7 @@ void slate_settings_defaults(slate_settings_t *settings)
     settings->timer_minutes = SLATE_TIMER_DEFAULT_MINUTES;
     settings->timer_enabled = true;
     settings->player_count = SLATE_MAX_PLAYERS;
+    settings->names_shown = true;
     for (uint8_t n = 1; n <= SLATE_MAX_PLAYERS; n++) {
         slate_preset_defaults(&settings->presets[n - 1], n);
     }
@@ -185,7 +189,7 @@ static uint32_t get_rgb(const uint8_t *p)
 
 size_t slate_settings_encode(const slate_settings_t *settings, uint8_t *buf, size_t cap)
 {
-    if (cap < V1_SIZE) {
+    if (cap < V3_SIZE) {
         return 0;
     }
     memcpy(buf, MAGIC, sizeof(MAGIC));
@@ -198,6 +202,7 @@ size_t slate_settings_encode(const slate_settings_t *settings, uint8_t *buf, siz
     *p++ = settings->timer_minutes;
     *p++ = settings->timer_enabled ? 1 : 0;
     *p++ = settings->player_count;
+    *p++ = settings->names_shown ? 1 : 0;
     for (int i = 0; i < SLATE_MAX_PLAYERS; i++) {
         const slate_preset_t *preset = &settings->presets[i];
         *p++ = preset->counting_mode;
@@ -211,8 +216,8 @@ size_t slate_settings_encode(const slate_settings_t *settings, uint8_t *buf, siz
             p += PROFILE_BYTES;
         }
     }
-    slate_put_u32(p, slate_crc32(buf, V1_SIZE - CRC_SIZE));
-    return V1_SIZE;
+    slate_put_u32(p, slate_crc32(buf, V3_SIZE - CRC_SIZE));
+    return V3_SIZE;
 }
 
 // Parse a stored profile; false if the name is not NUL-padded cleanly.
@@ -243,21 +248,23 @@ slate_state_result_t slate_settings_decode(const uint8_t *buf, size_t len, slate
     if (memcmp(buf, MAGIC, sizeof(MAGIC)) != 0) {
         return SLATE_STATE_ERR_MAGIC;
     }
-    if (buf[4] != SETTINGS_VERSION) {
+    const uint8_t version = buf[4];
+    if (version != SETTINGS_VERSION && version != SETTINGS_VERSION_V2) {
         return SLATE_STATE_ERR_VERSION;
     }
-    if (len != V1_SIZE) {
+    if (len != (version == SETTINGS_VERSION ? V3_SIZE : V2_SIZE)) {
         return SLATE_STATE_ERR_SIZE;
     }
     if (slate_get_u32(buf + len - CRC_SIZE) != slate_crc32(buf, len - CRC_SIZE)) {
         return SLATE_STATE_ERR_CRC;
     }
 
-    // Fields added by later versions keep their defaults when decoding older data.
+    // Fields added by later versions keep their defaults when decoding older data
+    // (names_shown: on).
     slate_settings_t decoded;
     slate_settings_defaults(&decoded);
     const uint8_t *p = buf + HEADER_SIZE;
-    if (p[1] > 1 || p[5] > 1) {
+    if (p[1] > 1 || p[5] > 1 || (version == SETTINGS_VERSION && p[GLOBAL_BYTES_V2] > 1)) {
         return SLATE_STATE_ERR_INVALID;
     }
     decoded.brightness = p[0];
@@ -267,7 +274,12 @@ slate_state_result_t slate_settings_decode(const uint8_t *buf, size_t len, slate
     decoded.timer_minutes = p[4];
     decoded.timer_enabled = p[5] == 1;
     decoded.player_count = p[6];
-    p += GLOBAL_BYTES;
+    if (version == SETTINGS_VERSION) {
+        decoded.names_shown = p[GLOBAL_BYTES_V2] == 1;
+        p += GLOBAL_BYTES;
+    } else {
+        p += GLOBAL_BYTES_V2;   // version 2: names stay on
+    }
     for (int i = 0; i < SLATE_MAX_PLAYERS; i++) {
         slate_preset_t *preset = &decoded.presets[i];
         preset->counting_mode = p[0];

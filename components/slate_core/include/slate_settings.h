@@ -48,6 +48,7 @@ typedef struct {
     uint8_t timer_minutes;       // MIN..MAX in steps of 5; default 55
     bool timer_enabled;          // show and use the timer; default true
     uint8_t player_count;        // last used, 1..4; default 4
+    bool names_shown;            // player names on the counter boards (1P to 4P); default true
     slate_preset_t presets[SLATE_MAX_PLAYERS];  // index = player_count - 1
 } slate_settings_t;
 
@@ -90,15 +91,19 @@ int slate_settings_timer_quick_index(uint8_t minutes);
 uint8_t slate_settings_step_brightness(uint8_t percent, int dir);
 
 // Saved form (versioned, CRC-protected, magic "OSST"):
-//   version 1: header (5), then 7 global bytes: brightness, auto_off_enabled,
+//   version 3: version 2 plus one global byte after player_count: names_shown
+//              (0 or 1). 421 bytes. Written by this firmware.
+//   version 2: the layout the board saved before names could be turned off:
+//              header (5), then 7 global bytes: brightness, auto_off_enabled,
 //              auto_off_minutes, battery_display, timer_minutes,
 //              timer_enabled, player_count; then for each preset: counting_mode
 //              and 4 profiles of name (16 bytes, NUL padded), 3 icon bytes,
 //              background R, G, B, text R, G, B (25 bytes each); crc32.
 // Returns bytes written, or 0 if cap is too small.
-#define SLATE_SETTINGS_ENCODED_MAX 420
+#define SLATE_SETTINGS_ENCODED_MAX 424
 size_t slate_settings_encode(const slate_settings_t *settings, uint8_t *buf, size_t cap);
-// *settings is untouched on error (caller falls back to defaults).
+// Versions 2 and 3 load; a version 2 blob keeps every setting, name and color,
+// and names_shown comes out true. *settings is untouched on error (caller falls back to defaults).
 slate_state_result_t slate_settings_decode(const uint8_t *buf, size_t len, slate_settings_t *settings);
 
 #ifdef __cplusplus

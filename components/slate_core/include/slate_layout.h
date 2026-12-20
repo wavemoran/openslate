@@ -169,6 +169,13 @@ uint8_t slate_name_keep(const int16_t *kept, uint8_t n, int16_t ellipsis_w, int1
 bool slate_layout_name_fit(const slate_layout_t *layout, uint8_t player, uint8_t icon_count, int16_t battery_w,
                            int16_t w_big, int16_t w17, int16_t w13, slate_name_fit_t *fit);
 
+// Names off (owner decision 2026-12-19): a hold whose press point (the player's
+// frame) lies on the name's spot (the target slate_layout_name_hit gives) still
+// opens the player's card; every other press there counts like the rest of the
+// panel. True when this hold should open the card: names are off, it is a hold
+// and the point is inside `spot`.
+bool slate_layout_hold_opens_card(bool names_shown, bool is_hold, int16_t x, int16_t y, const slate_rect_t *spot);
+
 // The touch target of a name whose text is text_w wide and sits in `fit`: the
 // text plus SLATE_NAME_HIT_PAD each side (at least 44 wide) and 44 tall around
 // the name row, kept inside the frame's top. Same frame as the fit.

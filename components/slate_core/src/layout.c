@@ -316,3 +316,8 @@ slate_rect_t slate_layout_name_hit(const slate_name_fit_t *fit, int16_t text_w)
     y = y < 0 ? 0 : y;
     return (slate_rect_t){ x, y, w, SLATE_NAME_HIT_MIN };
 }
+
+bool slate_layout_hold_opens_card(bool names_shown, bool is_hold, int16_t x, int16_t y, const slate_rect_t *spot)
+{
+    return !names_shown && is_hold && x >= spot->x && x < spot->x + spot->w && y >= spot->y && y < spot->y + spot->h;
+}

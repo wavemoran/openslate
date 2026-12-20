@@ -14,6 +14,7 @@
 static ui_stepper_t s_brightness;
 static ui_stepper_t s_auto_off;
 static ui_segment_t s_battery;
+static ui_segment_t s_names;
 
 // Write one settings change.
 static void store(const slate_settings_t *settings)
@@ -68,6 +69,15 @@ static void battery_cb(ui_segment_t *segment, int index)
     ui_segment_select(segment, index);
 }
 
+// Names on the counter boards: On (index 0) or Off. Cards and History keep names.
+static void names_cb(ui_segment_t *segment, int index)
+{
+    slate_settings_t settings = *counter_settings();
+    settings.names_shown = index == 0;
+    store(&settings);
+    ui_segment_select(segment, index);
+}
+
 // A cell: its label over the control row.
 static lv_obj_t *cell(lv_obj_t *grid, const char *title, int32_t w)
 {
@@ -94,6 +104,7 @@ static void about(lv_obj_t *c)
 static void build(ui_card_ctx_t *card)
 {
     static const char *const battery[3] = { "Off", "Icon", "Icon + %" };
+    static const char *const names[2] = { "On", "Off" };
     const ui_stepper_cfg_t step = {
         .minus_text = UI_MINUS, .plus_text = "+", .btn_w = 52, .btn_h = 44,
         .btn_font = &slate_font_17, .value_font = &slate_font_17,
@@ -132,15 +143,17 @@ static void build(ui_card_ctx_t *card)
     ui_segment_create(&s_battery, c, battery, 3, &slate_font_13, 44, 6, battery_cb, NULL);
     ui_segment_select(&s_battery, settings->battery_display);
 
+    // The fourth cell (landscape: right of Battery; portrait: under it).
+    c = cell(grid, "Names", cell_w);
+    ui_segment_create(&s_names, c, names, 2, &slate_font_13, 44, 6, names_cb, NULL);
+    ui_segment_select(&s_names, settings->names_shown ? 0 : 1);
+
     if (!card->portrait) {
-        // TODO(design): two free cells (the fourth and fifth of the 2 x 3 grid). One
-        // was "3P end seat", dropped with the T layout; the other was "Hold step",
-        // dropped when a hold became a fixed +/-5. They stay empty so About keeps
-        // its place; portrait is one column and simply has no gap.
-        for (int i = 0; i < 2; i++) {
-            lv_obj_t *empty = ui_plain(grid);
-            lv_obj_set_size(empty, cell_w, 63);
-        }
+        // TODO(design): one free cell (the fifth of the 2 x 3 grid; the other was
+        // "Hold step", dropped when a hold became a fixed +/-5). It stays empty so
+        // About keeps its place; portrait is one column and simply has no gap.
+        lv_obj_t *empty = ui_plain(grid);
+        lv_obj_set_size(empty, cell_w, 63);
     }
     c = cell(grid, "About", cell_w);
     about(c);
