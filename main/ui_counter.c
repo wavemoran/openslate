@@ -178,10 +178,10 @@ static void place_hints(seat_t *seat)
     }
 }
 
-// The font of SLATE_NAME_SIZE_BIG, the size tried before 17 px (1P only); NULL for none.
+// The font of SLATE_NAME_SIZE_BIG, the size tried before 17 px: 22 px in 1P (SPEC section 4).
 static const lv_font_t *big_name_font(void)
 {
-    return NULL;
+    return &slate_font_22;
 }
 
 static void place_name(seat_t *seat, uint8_t index)

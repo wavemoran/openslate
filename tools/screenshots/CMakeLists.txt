@@ -62,6 +62,7 @@ add_executable(screenshots
     ${ROOT}/main/fonts/slate_font_88.c
     ${ROOT}/main/fonts/slate_font_64.c
     ${ROOT}/main/fonts/slate_font_28.c
+    ${ROOT}/main/fonts/slate_font_22.c
     ${ROOT}/main/fonts/slate_font_17.c
     ${ROOT}/main/fonts/slate_font_13.c)
 # Stubs first, so they shadow the ESP-IDF headers; then the firmware headers.

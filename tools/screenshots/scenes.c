@@ -1566,6 +1566,44 @@ static bool scene_names_1p_gat(void)
     return render_save("names-1p-gat") && !s_failed;
 }
 
+static bool scene_names_1p_ds(void)
+{
+    long_names_game(1, DSI, "", "", "");
+    return render_save("names-1p-ds") && !s_failed;
+}
+
+static bool scene_names_1p_i(void)
+{
+    long_names_game(1, III, "", "", "");
+    return render_save("names-1p-i") && !s_failed;
+}
+
+// No battery: the widest room, 16 x 'M' and a tap so the running change shows under the name.
+static bool scene_names_1p_m_no_battery(void)
+{
+    game_begin(1);
+    edit_t edit;
+    edit_begin(&edit, 1);
+    edit.settings.battery_display = SLATE_BATTERY_DISPLAY_OFF;
+    set_name(&edit, 0, MMM);
+    set_icons(&edit, 0, SLATE_ICON_VILLAINY, SLATE_ICON_COMMAND, SLATE_ICON_AGGRESSION);
+    set_color(&edit, 0, SLATE_PRESET_DEFAULT);
+    edit_commit(&edit);
+    counter_adjust(0, 37, render_now());
+    ui_up();
+    taps(360, 150, 3);
+    return render_save("names-1p-m-no-battery") && !s_failed;
+}
+
+// The name's touch target in 1P: a hold on it opens the player card.
+static bool scene_names_1p_hold(void)
+{
+    long_names_game(1, GAT, "", "", "");
+    touch_hold(240, 32, 700, 250);
+    check(ui_card_is_open() && strcmp(ui_card_top()->def->name, "player") == 0, "player card open");
+    return render_save("names-1p-hold") && !s_failed;
+}
+
 static bool scene_names_2p_wm(void)
 {
     long_names_game(2, MMM, WWW, "", "");
@@ -1943,6 +1981,10 @@ static const scene_t SCENES[] = {
     { "hub-battery-icon", scene_hub_battery_icon },
     { "hub-battery-states", scene_hub_battery_states },
     { "names-1p-w", scene_names_1p_w },
+    { "names-1p-ds", scene_names_1p_ds },
+    { "names-1p-i", scene_names_1p_i },
+    { "names-1p-m-no-battery", scene_names_1p_m_no_battery },
+    { "names-1p-hold", scene_names_1p_hold },
     { "names-1p-gat", scene_names_1p_gat },
     { "names-2p-wm", scene_names_2p_wm },
     { "names-2p-ds", scene_names_2p_ds },

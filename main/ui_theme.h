@@ -33,5 +33,6 @@ LV_FONT_DECLARE(slate_font_152);   // damage, 2P
 LV_FONT_DECLARE(slate_font_88);    // damage, small frames
 LV_FONT_DECLARE(slate_font_64);    // big card numbers (timer, charge)
 LV_FONT_DECLARE(slate_font_28);    // running change, -/+ hints, card headings
+LV_FONT_DECLARE(slate_font_22);    // the 1P name
 LV_FONT_DECLARE(slate_font_17);    // names, labels, buttons
 LV_FONT_DECLARE(slate_font_13);    // secondary text
