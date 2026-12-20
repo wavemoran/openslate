@@ -391,10 +391,10 @@ static void test_one_player_metrics(void)
     slate_placement_t pl = place(1, 0, 2);
     TEST_ASSERT_EQUAL_INT16(480, pl.frame_w);
     TEST_ASSERT_EQUAL_INT16(320, pl.frame_h);
-    TEST_ASSERT_EQUAL_INT16(32, pl.icon_w);
-    TEST_ASSERT_EQUAL_INT16(36, pl.icon_h);
+    TEST_ASSERT_EQUAL_INT16(40, pl.icon_w);
+    TEST_ASSERT_EQUAL_INT16(45, pl.icon_h);
     TEST_ASSERT_EQUAL_INT16(4, pl.icon_gap);
-    expect_rect(&pl.icons, 16, 14, 32, 2 * 36 + 4);
+    expect_rect(&pl.icons, 16, 14, 40, 2 * 45 + 4);
     TEST_ASSERT_EQUAL_UINT8(SLATE_NAME_CENTER, pl.name_align);
     TEST_ASSERT_EQUAL_INT16(22, pl.name.y);
     TEST_ASSERT_EQUAL_INT16(62, pl.change_top);
@@ -549,7 +549,7 @@ static void test_name_room_1p_keeps_clear_of_icons_and_the_battery(void)
     slate_name_fit_t f = fit_of(1, 0, 3, 0, 0, 0, 10, 10);
     TEST_ASSERT_EQUAL_INT16(240, f.box.x + f.box.w / 2);
     TEST_ASSERT_EQUAL_INT16(22, f.box.y);
-    TEST_ASSERT_EQUAL_INT16(2 * (240 - (16 + 32 + 8)), f.box.w);     // the icons end at 48
+    TEST_ASSERT_EQUAL_INT16(2 * (240 - (16 + 40 + 8)), f.box.w);     // the icons end at 56
     f = fit_of(1, 0, 0, 0, 0, 0, 10, 10);                               // no icons: the panel edge
     TEST_ASSERT_EQUAL_INT16(2 * (240 - 8), f.box.w);
     f = fit_of(1, 0, 3, 60, 0, 0, 10, 10);                              // a 60 px battery: ends at 464 - 60 - 8

@@ -233,7 +233,7 @@ static void place_icons(seat_t *seat, uint8_t index)
 {
     const slate_player_t *player = counter_player(index);
     const slate_placement_t *pl = &seat->pl;
-    const uint8_t size_index = pl->icon_w >= 32 ? ASPECT_SIZE_32x36
+    const uint8_t size_index = pl->icon_w >= 40 ? ASPECT_SIZE_40x45
                               : pl->icon_w >= 20 ? ASPECT_SIZE_20x22 : ASPECT_SIZE_16x18;
     for (uint8_t i = 0; i < seat->icon_count; i++) {
         lv_obj_t *img = lv_image_create(lv_obj_get_parent(seat->bg_obj));

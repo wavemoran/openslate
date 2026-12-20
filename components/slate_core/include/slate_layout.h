@@ -117,7 +117,7 @@ typedef struct {
 
 // Placement for a player with icon_count picked icons (0..3, larger values
 // are treated as 3). Small frames (3P, 4P: 239 x 159) use 16 x 18 icons, big
-// frames (2P: 320 x 239) 20 x 22, and the 1P frame (480 x 320) 32 x 36.
+// frames (2P: 320 x 239) 20 x 22, and the 1P frame (480 x 320) 40 x 45.
 // Rule 1: icons go top left unless their stack, seen on the screen, overlaps
 // the hub; then they mirror to the top right. Rule 2: if the hub overlaps the
 // name box, the name moves down below the hub, and the running change and

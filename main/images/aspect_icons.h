@@ -25,7 +25,8 @@ enum {
 #define ASPECT_SIZE_16x18 1
 #define ASPECT_SIZE_20x22 2
 #define ASPECT_SIZE_32x36 3
-#define ASPECT_ICON_SIZE_COUNT 4
+#define ASPECT_SIZE_40x45 4
+#define ASPECT_ICON_SIZE_COUNT 5
 
 // RGB565A8 image for icon (ASPECT_*) at a size (ASPECT_SIZE_*), or NULL if out of range.
 const lv_image_dsc_t *aspect_icon(uint8_t icon, uint8_t size_index);

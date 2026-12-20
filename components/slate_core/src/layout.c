@@ -178,7 +178,7 @@ bool slate_layout_panel_placement(const slate_layout_t *layout, uint8_t player, 
     m.area_bottom = p->h;
     int16_t icon_top, icon_margin, name_top, name_right_margin = 12;
     if (solo) {
-        m.icon_w = 32; m.icon_h = 36; m.icon_gap = 4;
+        m.icon_w = 40; m.icon_h = 45; m.icon_gap = 4;
         icon_top = 14; icon_margin = 16; name_top = 22;
         m.change_top = 62; m.area_top = 37; m.hint_inset = 22; m.damage_px = 236;
     } else if (big) {

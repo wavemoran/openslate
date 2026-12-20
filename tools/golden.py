@@ -33,8 +33,8 @@ SCENE_MAX = {
     # 02 and 03: bigger numbers (owner decisions 2026-12-19: 236 px in 1P, 188 px
     # in 2P, the references still draw 128 px; the 1P name is 28 px and the icons
     # 32 x 36, the 2P name 22 px, the references 17 px, 22 x 24 and 20 x 22).
-    # Measured 02 13.30, 03 12.09.
-    "02-counter-1p": 13.4,
+    # Measured 02 14.06 (icons 40 x 45), 03 12.09.
+    "02-counter-1p": 14.2,
     "03-counter-2p": 12.2,
     "05-counter-4p": 5.5,
     # Measured 7.01: about half is the dimmed damage numbers behind the ring (the

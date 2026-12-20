@@ -78,7 +78,7 @@ Coordinates are in the player's frame. "Small" = 239 × 159, "big" = 320 × 239 
 
 | Element | Small frame | Big frame |
 | --- | --- | --- |
-| Aspect icons | Up to 3, 16 × 18 each, **stacked vertically**, gap 3, top 10 / left 10 | 20 × 22, top 12 / left 12 (1P: 32 × 36, gap 4, top 14 / left 16) |
+| Aspect icons | Up to 3, 16 × 18 each, **stacked vertically**, gap 3, top 10 / left 10 | 20 × 22, top 12 / left 12 (1P: 40 × 45, gap 4, top 14 / left 16) |
 | Name | 17 px, centered horizontally, top 10 | 17 px, top 12 |
 | Running change | 28 px, centered, top 30 | 28 px, centered, top 56 |
 | −/+ hints | 28 px, left 12 / right 12, vertically centered in the area below `top 30` | left/right 16, area below `top 76` |
@@ -107,7 +107,7 @@ Behavior:
 
 ### 1 player (`02-counter-1p`)
 
-Landscape, black. Aspect icons stack down the top left (**32 × 36**, owner decision 2026-12-19, gap 4, top 14, left 16, generated from the same art). The name is centered at top 22 in **28 px** (owner decision 2026-12-19, then 22, 17 and 13 px if it does not fit; the 2P name is 22 px, 3P and 4P keep 17 px), the battery top right (13 px, can be hidden in Settings). The running change is centered at top 62 and the damage at 236 px, centered in the area below `top 37` (about 18 px lower than the screen's center, so a two-digit number keeps 12 px from the running change and 13 px from the pill). The timer is a pill at `186,272 108×32` (solid BG fill, 2 px VIOLET_LINE border, radius 16, a pause glyph plus "41:08" in BONE, OVERTIME red when over). The **menu button is the OpenSlate mark**, 44 px, inside a 52 × 52 target at the lower right (right 8, bottom 8), on a solid BG rounded rectangle (the mark's outline plus 4 px all round: 52 × 41, radius 11). Owner decision 2026-12-19: both stay readable on light backgrounds (white, yellow); on the default black they are invisible against the board. The battery keeps the player's text color, which the color presets already make readable on every background.
+Landscape, black. Aspect icons stack down the top left (**40 × 45**, owner decisions 2026-12-19, twice; gap 4, top 14, left 16, generated from the same art; three icons end at y 157, 20 px above the − hint). The name is centered at top 22 in **28 px** (owner decision 2026-12-19, then 22, 17 and 13 px if it does not fit; the 2P name is 22 px, 3P and 4P keep 17 px), the battery top right (13 px, can be hidden in Settings). The running change is centered at top 62 and the damage at 236 px, centered in the area below `top 37` (about 18 px lower than the screen's center, so a two-digit number keeps 12 px from the running change and 13 px from the pill). The timer is a pill at `186,272 108×32` (solid BG fill, 2 px VIOLET_LINE border, radius 16, a pause glyph plus "41:08" in BONE, OVERTIME red when over). The **menu button is the OpenSlate mark**, 44 px, inside a 52 × 52 target at the lower right (right 8, bottom 8), on a solid BG rounded rectangle (the mark's outline plus 4 px all round: 52 × 41, radius 11). Owner decision 2026-12-19: both stay readable on light backgrounds (white, yellow); on the default black they are invisible against the board. The battery keeps the player's text color, which the color presets already make readable on every background.
 
 ## 5. Hub (2–4 players)
 
