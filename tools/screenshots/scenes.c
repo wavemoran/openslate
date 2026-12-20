@@ -1546,7 +1546,7 @@ static bool scene_persist_corrupt(void)
     render_begin();
     counter_init();
     ui_up();
-    check(settings_are_defaults() && counter_game()->player_count == 4 && damage_is(0, 0, 0, 0), "empty storage");
+    check(settings_are_defaults() && counter_game()->player_count == 1 && damage_is(0, 0, 0, 0), "empty storage");
 
     // A damaged history: the game stays, the history is empty.
     saved_2p_game();
@@ -1564,13 +1564,13 @@ static bool scene_persist_corrupt(void)
     check(!slate_timer_running(counter_timer()) && slate_timer_elapsed_ms(counter_timer(), render_now()) == 0,
           "timer reset");
 
-    // Damaged settings: the defaults (4 players), so the 2P game no longer fits and starts fresh.
+    // Damaged settings: the defaults (1 player), so the 2P game no longer fits and starts fresh.
     saved_2p_game();
     host_storage_corrupt("settings", HOST_CORRUPT_FLIP);
     power_cycle();
     check(settings_are_defaults(), "settings are defaults");
-    check(counter_game()->player_count == 4 && damage_is(0, 0, 0, 0) && counter_history()->count == 0,
-          "fresh 4P game");
+    check(counter_game()->player_count == 1 && damage_is(0, 0, 0, 0) && counter_history()->count == 0,
+          "fresh 1P game");
 
     // Garbage in every blob.
     saved_2p_game();
@@ -1579,7 +1579,7 @@ static bool scene_persist_corrupt(void)
     host_storage_corrupt("history", HOST_CORRUPT_TRUNCATE);
     host_storage_corrupt("timer", HOST_CORRUPT_GARBAGE);
     power_cycle();
-    check(settings_are_defaults() && counter_game()->player_count == 4 && damage_is(0, 0, 0, 0), "defaults");
+    check(settings_are_defaults() && counter_game()->player_count == 1 && damage_is(0, 0, 0, 0), "defaults");
     check(counter_adjust(0, 1, render_now()) == 1, "usable");
     render_advance(SAVE_SETTLE_MS);   // and it saves again over the bad data
     power_cycle();

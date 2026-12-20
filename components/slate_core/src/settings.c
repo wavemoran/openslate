@@ -68,7 +68,7 @@ void slate_settings_defaults(slate_settings_t *settings)
     settings->battery_display = SLATE_BATTERY_DISPLAY_ICON_PERCENT;
     settings->timer_minutes = SLATE_TIMER_DEFAULT_MINUTES;
     settings->timer_enabled = true;
-    settings->player_count = SLATE_MAX_PLAYERS;
+    settings->player_count = 1;
     settings->names_shown = true;
     settings->facing_2p = SLATE_FACING_OPPOSITE;
     for (uint8_t n = 1; n <= SLATE_MAX_PLAYERS; n++) {

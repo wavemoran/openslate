@@ -17,7 +17,7 @@ static void test_defaults_are_valid(void)
     TEST_ASSERT_EQUAL_UINT8(SLATE_BATTERY_DISPLAY_ICON_PERCENT, s.battery_display);
     TEST_ASSERT_EQUAL_UINT8(55, s.timer_minutes);
     TEST_ASSERT_TRUE(s.timer_enabled);
-    TEST_ASSERT_EQUAL_UINT8(4, s.player_count);
+    TEST_ASSERT_EQUAL_UINT8(1, s.player_count);
 }
 
 static void test_preset_defaults_per_player_count(void)
@@ -88,7 +88,7 @@ static void test_validity_checks(void)
     TEST_ASSERT_FALSE(slate_settings_is_valid(&bad));
     bad = s; bad.player_count = 5;
     TEST_ASSERT_FALSE(slate_settings_is_valid(&bad));
-    bad = s; bad.player_count = 1;
+    bad = s; bad.player_count = 4;
     TEST_ASSERT_TRUE(slate_settings_is_valid(&bad));
     bad = s; bad.presets[0].counting_mode = SLATE_COUNT_MODE_COUNT;
     TEST_ASSERT_FALSE(slate_settings_is_valid(&bad));

@@ -55,7 +55,7 @@ typedef struct {
     uint8_t battery_display;     // slate_battery_display_t; default ICON_PERCENT
     uint8_t timer_minutes;       // MIN..MAX in steps of 5; default 55
     bool timer_enabled;          // show and use the timer; default true
-    uint8_t player_count;        // last used, 1..4; default 4
+    uint8_t player_count;        // last used, 1..4; default 1
     bool names_shown;            // player names on the counter boards (1P to 4P); default true
     uint8_t facing_2p;           // slate_facing_t, the 2P board only; default OPPOSITE
     slate_preset_t presets[SLATE_MAX_PLAYERS];  // index = player_count - 1
