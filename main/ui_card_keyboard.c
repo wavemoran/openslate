@@ -54,7 +54,7 @@ static struct {
 // Slots, row by row: 10 / 9 (offset one column) / left key + 7 + delete / mode,
 // space and 3 characters.
 static const char *const LETTERS[4] = { "QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM", "-.'" };
-// TODO(design): 123 layout. A plain digits and punctuation page in the same grid.
+// The 123 page (owner decision 2026-12-19): digits and punctuation in the same grid.
 static const char *const SYMBOLS[4] = { "1234567890", "/:;()$&@\"", ",?!%+*=", "-.'" };
 
 static slot_t slot_of(int i)
