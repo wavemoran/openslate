@@ -44,10 +44,12 @@ readable it stops instead of guessing.
 
 | Browser | Tested on a board |
 | --- | --- |
-| Chrome on macOS | Update: yes (Chrome 159, 2026-12-19, about 9 s). No MD5 contained `0xFF`, so the split above has only run in the tests. First install: not yet |
+| Chrome on macOS | Yes (Chrome 159, 2026-12-19): first install over a different partition table, and updates that kept the saves. Also with a test build whose MD5s all contain `0xFF`; its log was not kept, so whether the split ran is not known |
 | Chrome, Edge on Windows and Linux | Not yet |
 | Firefox on macOS | Update: yes (Firefox 162, 2026-12-19, about 8 s, saves kept). First install: not yet |
 | Firefox on Windows and Linux | Not yet |
+
+Not tested: a board that still has its factory software.
 
 ## Try it on your computer
 
