@@ -44,7 +44,8 @@ readable it stops instead of guessing.
 
 | Browser | Tested on a board |
 | --- | --- |
-| Chrome, Edge (macOS, Windows, Linux) | Not yet |
+| Chrome on macOS | Update: yes (Chrome 159, 2026-12-19, about 9 s). No MD5 contained `0xFF`, so the split above has only run in the tests. First install: not yet |
+| Chrome, Edge on Windows and Linux | Not yet |
 | Firefox on macOS | Update: yes (Firefox 162, 2026-12-19, about 8 s, saves kept). First install: not yet |
 | Firefox on Windows and Linux | Not yet |
 
