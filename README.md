@@ -13,9 +13,10 @@
 
 OpenSlate is free, open-source firmware for a touch-screen damage counter for
 Star Wars: Unlimited. It lies flat on the table between 1 to 4 players and runs
-on a small battery-powered board you can buy off the shelf. It is the
-rectangular sibling of [OpenPuck](https://github.com/wavemoran/openpuck), a
-round counter for 1 or 2 players.
+on a small battery-powered board you can buy off the shelf. In its case it is
+about the size of a deck of cards. It is the rectangular sibling of
+[OpenPuck](https://github.com/wavemoran/openpuck), a round counter for 1 or 2
+players.
 
 | Four players | One player | Menu |
 |:---:|:---:|:---:|

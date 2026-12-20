@@ -12,6 +12,7 @@ tracking and no requests to other sites. Only the install page runs scripts.
 | `js/images.js` | Firmware files, partition table and what to write |
 | `vendor/esptool-js/` | Espressif's flasher, unmodified (see its README) |
 | `img/screens/` | From `tools/screenshots.sh` |
+| `img/openslate-render.webp` | From `tools/render/render.py`, with `img/screens/counter-4p.png` on the screen |
 | `img/assembly/` | Copies of the PNGs in `docs/images/assembly/`; update both together |
 | `test/` | Tests; not published |
 
