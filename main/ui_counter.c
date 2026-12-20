@@ -7,12 +7,14 @@
 // turned 180 degrees about its own center. A tap therefore redraws only the
 // damage number, the running change and the half-panel flash, not the board.
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "counter.h"
 #include "images/aspect_icons.h"
 #include "slate_color.h"
 #include "slate_gesture.h"
+#include "slate_number.h"
 #include "ui.h"
 #include "ui_internal.h"
 #include "ui_theme.h"
@@ -45,6 +47,8 @@ typedef struct {
     lv_obj_t *change;
     lv_obj_t *hint[2];         // [0] the minus, [1] the plus
     lv_obj_t *damage;
+    lv_obj_t *underline;       // the bar under an ambiguous number (6, 9, 66 ...), hidden otherwise
+    slate_rect_t underline_at; // where it is in the player's frame (w 0: hidden)
 
     lv_timer_t *change_timer;
     bool burst_active;
@@ -155,12 +159,51 @@ static int16_t area_height(const seat_t *seat)
     return (int16_t)(seat->pl.area_bottom - seat->pl.area_top);
 }
 
+// The line under a number that reads as another number upside down (SPEC section 4). It sits
+// under the digits as the player sees them: the ink bottom is the line box's baseline plus the
+// overshoot of the digits shown (6 and 8 round below it). Only a change moves or hides it.
+static void update_underline(seat_t *seat, const char *text, int16_t center_y)
+{
+    slate_rect_t at = { 0, 0, 0, 0 };
+    if (slate_number_rotation_ambiguous(atoi(text))) {
+        const lv_font_t *font = lv_obj_get_style_text_font(seat->damage, LV_PART_MAIN);
+        int32_t overshoot = 0;
+        for (const char *c = text; *c; c++) {
+            lv_font_glyph_dsc_t dsc;
+            if (lv_font_get_glyph_dsc(font, &dsc, (uint32_t)*c, 0) && -dsc.ofs_y > overshoot) {
+                overshoot = -dsc.ofs_y;
+            }
+        }
+        const int16_t ink_bottom = (int16_t)(center_y - font->line_height / 2 + font->line_height - font->base_line + overshoot);
+        int16_t thick, gap, top, thick_used;
+        slate_underline_metrics(seat->pl.damage_px, &thick, &gap);
+        slate_underline_place(ink_bottom, seat->pl.underline_limit, thick, gap, &top, &thick_used);
+        const int16_t w = slate_underline_width((int16_t)ui_text_width(font, text));
+        at = (slate_rect_t){ (int16_t)((seat->pl.frame_w - w) / 2), top, w, thick_used };
+    }
+    if (memcmp(&at, &seat->underline_at, sizeof(at)) == 0) {
+        return;
+    }
+    seat->underline_at = at;
+    if (at.w == 0) {
+        lv_obj_set_hidden(seat->underline, true);
+        return;
+    }
+    const slate_rect_t s = to_screen(seat, at);
+    lv_obj_set_pos(seat->underline, s.x, s.y);
+    lv_obj_set_size(seat->underline, s.w, s.h);
+    lv_obj_set_style_radius(seat->underline, s.h / 2, 0);
+    lv_obj_set_hidden(seat->underline, false);
+}
+
 static void show_damage(seat_t *seat, uint8_t index)
 {
     char text[16];
     snprintf(text, sizeof(text), "%d", counter_game()->damage[index]);
-    put_text(seat, seat->damage, text, (int16_t)(seat->pl.frame_w / 2),
-             (int16_t)(seat->pl.area_top + area_height(seat) / 2 + nudge(seat, 0, 1)), H_CENTER, V_CENTER);
+    const int16_t center_y = (int16_t)(seat->pl.area_top + area_height(seat) / 2);
+    put_text(seat, seat->damage, text, (int16_t)(seat->pl.frame_w / 2), (int16_t)(center_y + nudge(seat, 0, 1)),
+             H_CENTER, V_CENTER);
+    update_underline(seat, text, (int16_t)(center_y + nudge(seat, 0, 1)));
 }
 
 static void place_hints(seat_t *seat)
@@ -524,6 +567,10 @@ static void build_seat(lv_obj_t *screen, uint8_t index)
     seat->change = add_label(seat, &slate_font_28, seat->change_color);
     lv_obj_set_hidden(seat->change, true);
     seat->damage = add_label(seat, damage_font(seat), seat->text);
+    seat->underline = ui_plain(screen);   // the number's color, no alpha
+    lv_obj_set_style_bg_color(seat->underline, seat->text, 0);
+    lv_obj_set_style_bg_opa(seat->underline, LV_OPA_COVER, 0);
+    lv_obj_set_hidden(seat->underline, true);
 
     seat->name_hit = ui_plain(screen);
     lv_obj_set_clickable(seat->name_hit, true);
@@ -607,12 +654,18 @@ void ui_counter_set_dim(bool dim)
         }
         lv_obj_set_hidden(seat->name, dim || !seat->name_shown);
         lv_obj_set_style_text_color(seat->damage, dim ? UI_COLOR_DIM_NUMBER : seat->text, 0);
+        lv_obj_set_style_bg_color(seat->underline, dim ? UI_COLOR_DIM_NUMBER : seat->text, 0);
     }
     for (uint8_t i = 0; i < s_layout->seam_count; i++) {
         lv_obj_set_style_bg_color(s_seam_obj[i], dim ? UI_COLOR_DIM_SEAM : UI_COLOR_AMBER, 0);
     }
     // A press in progress is dropped (not counted): its PRESS_LOST finds no seat.
     drop_fingers();
+}
+
+bool ui_counter_underline_shown(uint8_t seat)
+{
+    return seat < SLATE_MAX_PLAYERS && s_seat[seat].underline && !lv_obj_is_hidden(s_seat[seat].underline);
 }
 
 void ui_counter_destroy(void)

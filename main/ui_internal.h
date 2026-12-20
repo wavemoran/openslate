@@ -87,6 +87,9 @@ void ui_counter_destroy(void);
 // hints are hidden. Turning it off shows the board again without a rebuild.
 void ui_counter_set_dim(bool dim);
 
+// Whether the line under a seat's damage number is showing (for the screenshot checks).
+bool ui_counter_underline_shown(uint8_t seat);
+
 // Ring menu (ui_ring.c). The ring is a child of the screen, above everything.
 void ui_ring_open(lv_obj_t *screen, const slate_layout_t *layout, uint8_t opener);
 void ui_ring_close(void);

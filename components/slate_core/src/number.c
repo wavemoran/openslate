@@ -35,3 +35,37 @@ bool slate_number_rotation_ambiguous(int32_t value)
     } while (rest != 0u);
     return rotated != (uint64_t)value;
 }
+
+void slate_underline_metrics(int16_t damage_px, int16_t *thick, int16_t *gap)
+{
+    if (damage_px >= 236) {
+        *thick = 7;
+        *gap = 4;
+    } else if (damage_px >= 200) {
+        *thick = 6;
+        *gap = 5;
+    } else {
+        *thick = 4;
+        *gap = 4;
+    }
+}
+
+int16_t slate_underline_width(int16_t text_w)
+{
+    return (int16_t)(text_w * SLATE_UNDERLINE_WIDTH_PCT / 100);
+}
+
+bool slate_underline_place(int16_t ink_bottom, int16_t limit, int16_t thick, int16_t gap, int16_t *top,
+                           int16_t *thick_out)
+{
+    const int16_t room = (int16_t)(limit - ink_bottom);
+    if (gap + thick > room && gap > SLATE_UNDERLINE_MIN_GAP) {
+        gap = (int16_t)(room - thick > SLATE_UNDERLINE_MIN_GAP ? room - thick : SLATE_UNDERLINE_MIN_GAP);
+    }
+    if (gap + thick > room && thick > SLATE_UNDERLINE_MIN_THICK) {
+        thick = (int16_t)(room - gap > SLATE_UNDERLINE_MIN_THICK ? room - gap : SLATE_UNDERLINE_MIN_THICK);
+    }
+    *top = (int16_t)(ink_bottom + gap);
+    *thick_out = thick;
+    return gap + thick <= room;
+}
