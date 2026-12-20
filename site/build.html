@@ -47,20 +47,24 @@
       <thead><tr><th scope="col">Part</th><th scope="col">How many</th><th scope="col">What to look for</th></tr></thead>
       <tbody>
         <tr><td><a href="https://www.waveshare.com/esp32-s3-touch-lcd-3.5b.htm?sku=31137">Waveshare ESP32-S3-Touch-LCD-3.5B</a></td><td data-label="How many">1</td><td>SKU 31137, the version <strong>without</strong> a case. The 3.5B-C comes in a case with no room for a battery.</td></tr>
-        <tr><td>3.7 V LiPo battery, size 603450</td><td data-label="How many">1</td><td>About 1200 mAh, 6 × 34 × 50 mm or smaller, with built-in protection and a 1.25 mm 2-pin plug. The larger 2 mm plugs don't fit.</td></tr>
-        <tr><td>3D-printed case</td><td data-label="How many">1</td><td>Two button styles, below.</td></tr>
-        <tr><td>M2 × 10 mm screws</td><td data-label="How many">4</td><td>Button or pan head. <strong>Never longer than 10 mm</strong>: they can reach the back of the screen.</td></tr>
-        <tr><td>Double-sided foam tape</td><td data-label="How many">1 piece</td><td>About 0.5 mm thick, cut to 34 × 50 mm.</td></tr>
+        <tr><td>3.7 V LiPo battery, size 603450</td><td data-label="How many">1</td><td>About 1200 mAh, 6 × 34 × 50 mm or smaller, with built-in protection and a 1.25 mm 2-pin plug. The larger 2 mm plugs don't fit. <a href="https://www.ebay.com/itm/287483623286">This is the one I used</a>.</td></tr>
+        <tr><td>3D-printed case</td><td data-label="How many">1</td><td>Two button styles, below. I printed mine at <a href="https://jlc3dp.com/">JLC3DP</a>.</td></tr>
+        <tr><td>M2 × 10 mm screws</td><td data-label="How many">4</td><td>Button or pan head. <strong>Never longer than 10 mm</strong>: they can reach the back of the screen. Try your local hardware or craft store.</td></tr>
+        <tr><td>Double-sided foam tape</td><td data-label="How many">1 piece</td><td>About 0.5 mm thick, cut to 34 × 50 mm. Try your local hardware or craft store.</td></tr>
       </tbody>
     </table>
+    <p>The links are the parts I used, not the only ones that work. Listings change, so compare the size and plug before you buy.</p>
   </section>
 
   <section class="band left" aria-labelledby="case-title">
     <h2 id="case-title">2. Choose your case</h2>
     <p>The two cases are the same apart from the power button. Not sure? Pick <strong>flex</strong>.</p>
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="img/assembly/E-choose-your-button-dark.png">
+      <img class="art" src="img/assembly/E-choose-your-button-light.png" alt="The two cases side by side. Flex: a springy tab, built in, fewest parts, print in nylon. Plunger: a separate pin that sticks out, easy to feel, works in resin." width="1600" height="900" loading="lazy">
+    </picture>
     <div class="choices">
       <div class="choice">
-        <img src="img/case-flex.png" alt="Case with a springy power button tab cut into its long side" width="699" height="403" loading="lazy">
         <h3>Flex</h3>
         <p>The button is a springy tab, part of the case itself.</p>
         <ul>
@@ -71,7 +75,6 @@
         <p><strong>Choose it for</strong> the simplest build.</p>
       </div>
       <div class="choice">
-        <img src="img/case-plunger.png" alt="Case with a round hole in its long side for a separate power button pin" width="699" height="403" loading="lazy">
         <h3>Plunger</h3>
         <p>The button is a small separate pin in a round hole.</p>
         <ul>
@@ -82,7 +85,7 @@
         <p><strong>Choose it for</strong> a resin print, or a button you can feel.</p>
       </div>
     </div>
-    <p>An online print service can make either one. The <a href="https://github.com/wavemoran/openslate/blob/main/case/README.md#print-it">case guide</a> has the materials and settings that worked for us.</p>
+    <p>An online print service can make either one; I used <a href="https://jlc3dp.com/">JLC3DP</a>. The <a href="https://github.com/wavemoran/openslate/blob/main/case/README.md#print-it">case guide</a> has the materials and settings that worked for me.</p>
     <div class="cta"><a class="btn primary" href="https://github.com/wavemoran/openslate/tree/main/case">Get the case files</a></div>
   </section>
 
@@ -98,13 +101,56 @@
       <h3 id="polarity-title">Check the battery plug first</h3>
       <p>Battery sellers do not all wire these plugs the same way, and a reversed battery can damage the board. Red must meet the &ldquo;+&rdquo; at the socket marked BAT. If it doesn't, don't plug it in.</p>
     </aside>
+    <p>If OpenSlate is already installed, turn the board off first: hold PWR for two seconds, then take out the USB-C cable.</p>
     <ol class="how">
-      <li><h3>Turn off and unplug the board</h3><p>Hold PWR for two seconds, then take out the USB-C cable. If the screen shows the battery level, taking out the cable turns the board off.</p></li>
-      <li><h3>Find the BAT socket</h3><p>It is on the back, near the USB-C end and across from the buttons. Don't use RTC_BKP right beside it, or SPK near the buttons. Check that the red wire lines up with the &ldquo;+&rdquo;.</p></li>
-      <li><h3>Lay in the battery</h3><p>It goes flat between the low ribs, with the wires leaving through a gap at one end. Put the foam tape on top.</p></li>
-      <li><h3>Plunger case only: add the pin</h3><p>Drop one pin into the hole from the inside, wide end toward the inside.</p></li>
-      <li><h3>Plug in and lower the board</h3><p>Plug the battery into BAT. Lower the board in with the screen up and USB-C toward its opening, until the glass is flush with the rim. Don't pinch the wires.</p></li>
-      <li><h3>Add the screws</h3><p>Turn the case over and drive in the four screws, snug but not tight.</p></li>
+      <li>
+        <h3>Check the plug</h3>
+        <p>Find the socket marked BAT on the back of the board, near the USB-C end and across from the buttons. Don't use RTC_BKP right beside it, or SPK near the buttons. The red wire must line up with the &ldquo;+&rdquo; at BAT.</p>
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="img/assembly/B1-check-the-plug-dark.png">
+          <img class="art" src="img/assembly/B1-check-the-plug-light.png" alt="Back of the board with the BAT socket highlighted near the USB-C end, across from the buttons. RTC_BKP and SPK are crossed out. Right: the red wire is on the plus side, away from the USB-C end. Wrong: the red wire is on minus. Warning: Red must meet +. Reversed wires can damage the board." width="1200" height="900" loading="lazy">
+        </picture>
+      </li>
+      <li class="extra">
+        <h3>Plunger case only: add the pin</h3>
+        <p>Push one pin into the hole from the inside, wide end toward the inside. With the flex case, skip this step.</p>
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="img/assembly/F-plunger-pin-dark.png">
+          <img class="art" src="img/assembly/F-plunger-pin-light.png" alt="Plunger case only, before step 2: the pin goes into its hole from inside the case. The wide end stays inside, between the wall and the PWR button, and the other end sticks out." width="1200" height="900" loading="lazy">
+        </picture>
+      </li>
+      <li>
+        <h3>Lay in the battery and foam tape</h3>
+        <p>The battery goes flat between the low ribs, with the wires leaving through the gap at the USB-C end. Stick the foam tape on top.</p>
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="img/assembly/B2-battery-and-foam-dark.png">
+          <img class="art" src="img/assembly/B2-battery-and-foam-light.png" alt="The battery goes down between the ribs on the floor of the case with its wires toward the USB-C end, and the foam tape goes on top of it" width="1200" height="900" loading="lazy">
+        </picture>
+      </li>
+      <li>
+        <h3>Plug in the battery</h3>
+        <p>Hold the board just above the case, screen up, and push the plug into BAT. Red goes on &ldquo;+&rdquo;, as in step 1.</p>
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="img/assembly/B3-connect-the-plug-dark.png">
+          <img class="art" src="img/assembly/B3-connect-the-plug-light.png" alt="The board is held just above the case, screen up, while the battery plug is pushed into the BAT socket with the red wire on plus" width="1200" height="900" loading="lazy">
+        </picture>
+      </li>
+      <li>
+        <h3>Lower the board</h3>
+        <p>Lower it in with the screen up and USB-C toward its opening, until the glass is flush with the rim. <strong>Don't pinch the wires.</strong></p>
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="img/assembly/B4-lower-the-board-dark.png">
+          <img class="art" src="img/assembly/B4-lower-the-board-light.png" alt="The board is lowered into the case, screen up, with USB-C toward its opening, until the glass is flush with the rim. Warning: Don't pinch the wires." width="1200" height="900" loading="lazy">
+        </picture>
+      </li>
+      <li>
+        <h3>Add the screws</h3>
+        <p>Turn the case over and drive in the four screws, snug but not tight. <strong>Never use screws longer than 10 mm</strong>: they can reach the screen.</p>
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="img/assembly/B5-screws-dark.png">
+          <img class="art" src="img/assembly/B5-screws-light.png" alt="The case from below, with four M2 x 10 mm screws going into its corners, snug but not tight. Warning: Never use screws longer than 10 mm. They can reach the screen." width="1200" height="900" loading="lazy">
+        </picture>
+      </li>
     </ol>
     <p>Press PWR to turn it on. The <a href="guide.html">guide</a> shows how to play with it.</p>
   </section>

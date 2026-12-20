@@ -1,17 +1,28 @@
 # Case
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../docs/images/assembly/dark/D-finished-dark.png">
+  <img src="../docs/images/assembly/light/D-finished-light.png" width="700" height="525" alt="Finished OpenSlate with the four-player counter on its screen, the USB-C opening on a short end and the power button, which is also the back button, on a long side">
+</picture>
+
 A 3D-printed case for the Waveshare ESP32-S3-Touch-LCD-3.5B with room for a
 1200 mAh battery. It is one tray, 96.6 × 65.2 × 20.1 mm: the screen's glass
 closes the top, and four screws from below hold everything together.
 
-Only the **PWR** button can be reached from outside. OpenSlate does not use the
-board's BOOT and RST buttons, so the wall covers them. If you ever need one, for
-example to recover a board that no longer answers over USB, take out the four
+Only the **PWR** button can be reached from outside. It turns OpenSlate on, a short
+press goes back, and holding it for 2 seconds turns OpenSlate off. The board's
+BOOT and RST buttons are not used, so the wall covers them. If you ever need one,
+for example to recover a board that no longer answers over USB, take out the four
 screws and lift the board out.
 
 ## Choose a button style
 
 The two cases are the same apart from the power button.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../docs/images/assembly/dark/E-choose-your-button-dark.png">
+  <img src="../docs/images/assembly/light/E-choose-your-button-light.png" width="700" height="394" alt="The two cases side by side. Flex: a springy tab, built in, fewest parts, print in nylon. Plunger: a separate pin that sticks out, easy to feel, works in resin.">
+</picture>
 
 | | Flex | Plunger |
 |---|---|---|
@@ -35,8 +46,9 @@ better and keep a spare.
 
 ## Print it
 
-The design is made for an online print service. These settings, ordered from
-JLC3DP, gave a good fit and a good button in both styles:
+The design is made for an online print service. I printed mine
+at [JLC3DP](https://jlc3dp.com/). These settings gave a good fit and a good button
+in both styles:
 
 | File | Process | Material | Color | Finish |
 |---|---|---|---|---|
@@ -61,29 +73,100 @@ also work for the flex case, but it bends less.
 
 | Part | Quantity | Notes |
 |---|---|---|
-| Waveshare ESP32-S3-Touch-LCD-3.5B (SKU 31137) | 1 | The version **without** a case |
-| 3.7 V LiPo battery, 603450, about 1200 mAh | 1 | 6 × 34 × 50 mm or smaller, with built-in protection and a 1.25 mm 2-pin plug |
-| M2 × 10 mm screws, button or pan head | 4 | **Never longer than 10 mm**: they can reach the back of the screen |
-| Double-sided foam tape, about 0.5 mm thick | 1 | Cut to 34 × 50 mm |
+| [Waveshare ESP32-S3-Touch-LCD-3.5B](https://www.waveshare.com/esp32-s3-touch-lcd-3.5b.htm?sku=31137) (SKU 31137) | 1 | The version **without** a case |
+| 3.7 V LiPo battery, 603450, about 1200 mAh | 1 | 6 × 34 × 50 mm or smaller, with built-in protection and a 1.25 mm 2-pin plug. [This is the one I used](https://www.ebay.com/itm/287483623286) |
+| M2 × 10 mm screws, button or pan head | 4 | **Never longer than 10 mm**: they can reach the back of the screen. Try your local hardware or craft store |
+| Double-sided foam tape, about 0.5 mm thick | 1 | Cut to 34 × 50 mm. Try your local hardware or craft store |
+
+The links are the parts I used, not the only ones that work. Listings change, so
+compare the size and plug before you buy, and check the plug's wiring when the
+battery arrives (step 1 below).
 
 ## Put it together
 
-1. **Check the battery plug first.** Find the socket marked **BAT** on the back
-   of the board, near the USB-C end and across from the buttons. Do not use
-   RTC_BKP right beside it, whose "+" is on the other side, or SPK by the
-   buttons. The battery's red wire must line up with the "+" at the BAT socket.
-   Sellers do not all wire these plugs the same way, and **a reversed battery can
-   damage the board**.
-2. Lay the battery flat between the low ribs on the floor, with the wires
-   leaving through a gap at one end. Put the foam tape on top of it.
-3. Plunger case only: drop one pin into the hole from the inside, with its wide
-   end toward the inside.
-4. Plug the battery into the BAT socket. Lower the board in, screen up, with the
-   USB-C port toward its opening, until the glass is flush with the rim. Make
-   sure no wire is pinched.
-5. Turn the case over and drive in the four screws, snug but not tight.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../docs/images/assembly/dark/A-exploded-dark.png">
+  <img src="../docs/images/assembly/light/A-exploded-light.png" width="700" height="525" alt="Exploded view, top to bottom: screen and board, foam tape, battery with its red and black wires, the case, and four M2 x 10 mm screws that go in from below">
+</picture>
+
+You need a small screwdriver. If OpenSlate is already installed, turn the board
+off first: hold PWR for 2 seconds, then unplug USB-C.
+
+### 1. Check the battery plug
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../docs/images/assembly/dark/B1-check-the-plug-dark.png">
+  <img src="../docs/images/assembly/light/B1-check-the-plug-light.png" width="700" height="525" alt="Back of the board with the BAT socket highlighted near the USB-C end, across from the buttons. RTC_BKP and SPK are crossed out. Right: the red wire is on the plus side, away from the USB-C end. Wrong: the red wire is on minus. Warning: Red must meet +. Reversed wires can damage the board.">
+</picture>
+
+Find the socket marked **BAT** on the back of the board, near the USB-C end and
+across from the buttons. Do not use RTC_BKP right beside it, whose "+" is on the
+other side, or SPK by the buttons.
+
+The battery's red wire must line up with the "+" at the BAT socket. Sellers do
+not all wire these plugs the same way, and **a reversed battery can damage the
+board**. If red is on the wrong side, do not plug it in.
+
+### Plunger case only: add the pin
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../docs/images/assembly/dark/F-plunger-pin-dark.png">
+  <img src="../docs/images/assembly/light/F-plunger-pin-light.png" width="700" height="525" alt="Plunger case only, before step 2: the pin goes into its hole from inside the case. The wide end stays inside, between the wall and the PWR button, and the other end sticks out.">
+</picture>
+
+Push one pin into the hole from the inside, with its wide end toward the inside.
+Do this before the battery goes in. With the flex case, skip this step.
+
+### 2. Lay in the battery and foam tape
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../docs/images/assembly/dark/B2-battery-and-foam-dark.png">
+  <img src="../docs/images/assembly/light/B2-battery-and-foam-light.png" width="700" height="525" alt="The battery goes down between the ribs on the floor of the case with its wires toward the USB-C end, and the foam tape goes on top of it">
+</picture>
+
+Lay the battery flat between the low ribs on the floor, with the wires leaving
+through the gap at the USB-C end. Stick the foam tape on top of it.
+
+### 3. Plug in the battery
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../docs/images/assembly/dark/B3-connect-the-plug-dark.png">
+  <img src="../docs/images/assembly/light/B3-connect-the-plug-light.png" width="700" height="525" alt="The board is held just above the case, screen up, while the battery plug is pushed into the BAT socket with the red wire on plus">
+</picture>
+
+Hold the board just above the case, screen up, and push the plug into the BAT
+socket. Red goes on "+", as in step 1.
+
+### 4. Lower the board
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../docs/images/assembly/dark/B4-lower-the-board-dark.png">
+  <img src="../docs/images/assembly/light/B4-lower-the-board-light.png" width="700" height="525" alt="The board is lowered into the case, screen up, with USB-C toward its opening, until the glass is flush with the rim. Warning: Don't pinch the wires.">
+</picture>
+
+Lower the board in, screen up, with the USB-C port toward its opening, until the
+glass is flush with the rim. **Don't pinch the wires.**
+
+### 5. Add the screws
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../docs/images/assembly/dark/B5-screws-dark.png">
+  <img src="../docs/images/assembly/light/B5-screws-light.png" width="700" height="525" alt="The case from below, with four M2 x 10 mm screws going into its corners, snug but not tight. Warning: Never use screws longer than 10 mm. They can reach the screen.">
+</picture>
+
+Turn the case over and drive in the four M2 × 10 mm screws, snug but not tight.
+**Never use screws longer than 10 mm**: they can reach the back of the screen.
 
 ## Change the design
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../docs/images/assembly/dark/C-cross-section-dark.png">
+  <img src="../docs/images/assembly/light/C-cross-section-light.png" width="700" height="503" alt="Cross-section: each screw goes up through the floor and a post into a standoff on the board and pulls the board down, so the glass presses onto the 2 mm ledge. The battery and foam tape lie between the floor and the board.">
+</picture>
+
+There is no lid. The screws pull the board down, so the glass presses onto the
+ledge and closes the case. Keep that in mind if you change the height of the
+posts, the ledge or the floor: they decide how far the screws reach.
 
 `openslate_case.scad` is an [OpenSCAD](https://openscad.org) file with every
 size at the top. To open the wall for another button, add its position to

@@ -102,7 +102,6 @@ p { margin: 0 0 16px; }
 /* Two choices side by side */
 .choices { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); margin: 24px 0; }
 .choice { background: var(--panel); border: 1px solid var(--line); border-radius: 20px; padding: 24px; }
-.choice img { display: block; margin: 0 auto 16px; width: 100%; max-width: 340px; }
 .choice h3 { font-size: 1.25rem; margin-bottom: 8px; }
 .choice ul { margin: 0 0 16px; padding-left: 1.25rem; }
 .choice p:last-child { margin: 0; }
@@ -127,6 +126,13 @@ th { font-family: var(--font-display); }
   border-radius: 50%; border: 1px solid var(--line-strong); font-family: var(--font-display); font-weight: 700; }
 .how h3 { font-size: 1.15rem; margin-bottom: 4px; padding-top: 5px; }
 .how p { margin: 0; color: var(--muted); }
+.how p strong { color: var(--fg); }
+.how li.extra { counter-increment: none; }
+.how li.extra::before { content: "+"; border-style: dashed; }
+
+/* Assembly drawings: their background matches the page in dark, white in light */
+.art { display: block; width: 100%; max-width: 700px; height: auto; margin: 16px 0 8px; border: 1px solid var(--line); border-radius: 14px; }
+@media (max-width: 640px) { .how .art { width: calc(100% + 56px); max-width: none; margin-left: -56px; } }
 
 /* FAQ */
 .faq { max-width: 44rem; margin: 32px auto 0; }
