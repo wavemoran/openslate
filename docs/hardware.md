@@ -227,7 +227,7 @@ board.
     logo.
   - The earlier fact above (holding PWR while plugged in switches off and it
     stays off) is the behavior before this change.
-- **Backlight flash (2026-12-19).** A floating GPIO6 lights the backlight, and
+- **Backlight flash (fixed, verified 2026-12-19).** A floating GPIO6 lights the backlight, and
   stale panel content shows when it does. The owner saw a bright flash at every
   power-on before the boot logo and before the charging screen.
   - Fix 1, tried on the board: the bootloader hook
@@ -239,7 +239,7 @@ board.
     start (tens of ms) is before the hook and cannot be covered. The bootloader
     changed, so flash it too (a full flash, not just the app); a build
     directory made before the component needs `rm -rf build/bootloader` once.
-  - Fix 2, not yet tried on the board: the rest was old panel content. The
+  - Fix 2, tried on the board, no flash left: the rest was old panel content. The
     panel RAM holds the last picture (or noise) and is shown once the light is
     on, and the first flush returns before the panel has scanned the frame.
     Now `panel_init` sends an all-black frame before the display is turned on;
