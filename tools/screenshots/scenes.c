@@ -1017,8 +1017,9 @@ static bool scene_settings_edit(void)
     card_at(UI_CARD_SETTINGS, SEAT_NEAR_4P);
     touch_tap(204, 111, 150);   // brightness +
     check(counter_settings()->brightness == 70 && s_brightness == 70, "brightness 70, live");
-    for (int i = 0; i < 4; i++) {
-        touch_tap(276, 111, 150);   // auto-off -: 5, 2, 1, Off
+    check(counter_settings()->auto_off_enabled && counter_settings()->auto_off_minutes == 15, "auto-off 15 by default");
+    for (int i = 0; i < 2; i++) {
+        touch_tap(276, 111, 150);   // auto-off -: 5, Off
     }
     check(!counter_settings()->auto_off_enabled, "auto-off off");
     bool shown_off = render_save("settings-auto-off-off");
@@ -1027,8 +1028,8 @@ static bool scene_settings_edit(void)
     shown_off = render_save("settings-auto-off-90") && shown_off;
     touch_tap(438, 111, 150);   // auto-off + at 90: Off
     check(!counter_settings()->auto_off_enabled, "auto-off off again");
-    touch_tap(438, 111, 150);   // auto-off + at Off: 1 min
-    check(counter_settings()->auto_off_enabled && counter_settings()->auto_off_minutes == 1, "auto-off 1");
+    touch_tap(438, 111, 150);   // auto-off + at Off: 5 min
+    check(counter_settings()->auto_off_enabled && counter_settings()->auto_off_minutes == 5, "auto-off 5");
     check(shown_off, "saved");
     touch_tap(124, 187, 150);   // battery: Icon
     check(counter_settings()->battery_display == SLATE_BATTERY_DISPLAY_ICON, "battery icon");

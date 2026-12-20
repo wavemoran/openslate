@@ -22,8 +22,13 @@ static const uint8_t MAGIC[4] = { 'O', 'S', 'S', 'T' };
 
 _Static_assert(V3_SIZE <= SLATE_SETTINGS_ENCODED_MAX, "SLATE_SETTINGS_ENCODED_MAX too small");
 
-static const uint8_t AUTO_OFF_CHOICES[] = { 1, 2, 5, 10, 15, 20, 30, 45, 60, 90 };
+// What + and - step through (after Off), and the values an older firmware saved
+// that are no longer choices: they load and work as saved; a step moves from them
+// to the next choice in its direction.
+static const uint8_t AUTO_OFF_CHOICES[] = { 5, 15, 30, 60, 90 };
 #define AUTO_OFF_COUNT (sizeof(AUTO_OFF_CHOICES) / sizeof(AUTO_OFF_CHOICES[0]))
+static const uint8_t AUTO_OFF_LEGACY[] = { 1, 2, 10, 20, 45 };
+#define AUTO_OFF_LEGACY_COUNT (sizeof(AUTO_OFF_LEGACY) / sizeof(AUTO_OFF_LEGACY[0]))
 
 void slate_preset_defaults(slate_preset_t *preset, uint8_t player_count)
 {
@@ -70,6 +75,11 @@ static bool is_auto_off_choice(uint8_t minutes)
 {
     for (size_t i = 0; i < AUTO_OFF_COUNT; i++) {
         if (AUTO_OFF_CHOICES[i] == minutes) {
+            return true;
+        }
+    }
+    for (size_t i = 0; i < AUTO_OFF_LEGACY_COUNT; i++) {
+        if (AUTO_OFF_LEGACY[i] == minutes) {
             return true;
         }
     }
