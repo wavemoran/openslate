@@ -32,6 +32,12 @@ void display_backlight_hold_off(void);
 // Takes the LVGL lock; call from any task but the LVGL task's own callbacks.
 void display_set_rotation(lv_display_rotation_t rotation);
 
+// Light the panel with what is drawn: flush it now (takes the LVGL lock itself,
+// do not hold it), wait PANEL_SETTLE_MS (60 ms) for the panel to scan the frame
+// and settle, then set the brightness. Use it for every first frame after the
+// light was off (boot screen, charging screen, recovery from a failed power-off).
+void display_show_first_frame(int percent);
+
 // Draw and send one frame now (call with the LVGL lock held) and wait until
 // the panel has it. Use it before the first display_set_brightness().
 void display_flush_now(void);

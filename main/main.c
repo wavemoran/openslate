@@ -35,10 +35,8 @@ void app_main(void)
 
     lvgl_port_lock(0);
     ui_boot_show();
-    display_flush_now();          // the first frame is on the panel before the light comes on
     lvgl_port_unlock();
-
-    display_set_brightness(BOOT_BRIGHTNESS);
+    display_show_first_frame(BOOT_BRIGHTNESS);   // the first frame is on the panel before the light comes on
 
     vTaskDelay(pdMS_TO_TICKS(BOOT_SCREEN_MS));
 

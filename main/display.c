@@ -36,6 +36,7 @@ static const char *TAG = "display";
 #define STRIP_BYTES             (BOARD_LCD_H_RES * BOARD_LCD_STRIP_ROWS * (int)sizeof(uint16_t))
 #define FRAME_BYTES             (BOARD_LCD_H_RES * BOARD_LCD_V_RES * (int)sizeof(uint16_t))
 #define STRIP_TIMEOUT_MS        1000
+#define PANEL_SETTLE_MS         60     // a few panel refreshes (about 17 ms each) and the pixels settling
 #define TOUCH_OWN_TIMER_MS      (60 * 1000)   // an event-mode indev's own read timer: never needed
 
 static i2c_master_bus_handle_t s_i2c;
@@ -205,6 +206,34 @@ static bool IRAM_ATTR on_strip_sent(esp_lcd_panel_io_handle_t io,
     return woken == pdTRUE;
 }
 
+// Send one all-black frame (RGB565 black is 0x0000 in any byte order). The
+// panel's RAM holds whatever was there before (the last picture, or noise after
+// a power-on), and it shows that as soon as the display is on and the light is
+// lit. Both callers keep the light off until their own first frame is out.
+static void panel_send_black(void)
+{
+    for (int i = 0; i < STRIP_BUFFERS; i++) {
+        memset(s_strip[i], 0, STRIP_BYTES);
+    }
+    int next = 0;
+    for (int y = 0; y < BOARD_LCD_V_RES; y += BOARD_LCD_STRIP_ROWS) {
+        const int rows = LV_MIN(BOARD_LCD_STRIP_ROWS, BOARD_LCD_V_RES - y);
+        if (xSemaphoreTake(s_strip_free, pdMS_TO_TICKS(STRIP_TIMEOUT_MS)) != pdTRUE) {
+            abort();   // as flush_frame: the buffer may belong to a hung DMA
+        }
+        ESP_ERROR_CHECK(esp_lcd_panel_draw_bitmap(s_panel, 0, y, BOARD_LCD_H_RES, y + rows, s_strip[next]));
+        next = (next + 1) % STRIP_BUFFERS;
+    }
+    for (int i = 0; i < STRIP_BUFFERS; i++) {   // wait until the last strips are out
+        if (xSemaphoreTake(s_strip_free, pdMS_TO_TICKS(STRIP_TIMEOUT_MS)) != pdTRUE) {
+            abort();
+        }
+    }
+    for (int i = 0; i < STRIP_BUFFERS; i++) {
+        xSemaphoreGive(s_strip_free);
+    }
+}
+
 static void panel_init(void)
 {
     s_strip_free = xSemaphoreCreateCounting(STRIP_BUFFERS, STRIP_BUFFERS);
@@ -237,6 +266,7 @@ static void panel_init(void)
     ESP_ERROR_CHECK(esp_lcd_new_panel_axs15231b(s_lcd_io, &panel_cfg, &s_panel));
     ESP_ERROR_CHECK(esp_lcd_panel_reset(s_panel));   // software reset (no reset GPIO)
     ESP_ERROR_CHECK(esp_lcd_panel_init(s_panel));
+    panel_send_black();   // before the display is on: nothing but black is ever shown first
     // The driver wires disp_on_off to a function whose argument means "off",
     // so false turns the display on (Waveshare's code does the same).
     ESP_ERROR_CHECK(esp_lcd_panel_disp_on_off(s_panel, false));
@@ -302,6 +332,18 @@ void display_flush_now(void)
 {
     lv_obj_invalidate(lv_screen_active());
     lv_refr_now(s_disp);
+}
+
+void display_show_first_frame(int percent)
+{
+    lvgl_port_lock(0);
+    display_flush_now();
+    lvgl_port_unlock();
+    // The flush returns when the last strip has left the chip; the panel then
+    // still scans the frame out and the pixels settle. Without this wait the old
+    // content showed over part of the screen when the light came on.
+    vTaskDelay(pdMS_TO_TICKS(PANEL_SETTLE_MS));
+    display_set_brightness(percent);
 }
 
 void display_set_rotation(lv_display_rotation_t rotation)
@@ -435,6 +477,14 @@ void display_init(lv_indev_t *touch[DISPLAY_TOUCH_COUNT])
     // with the turned panels, measured on the first board), which starved touch.
     lv_display_set_buffers(s_disp, frame, NULL, FRAME_BYTES, LV_DISPLAY_RENDER_MODE_DIRECT);
     lv_display_set_flush_cb(s_disp, flush_cb);
+    // Nothing but black until the app's own first screen: the frame buffer is
+    // black, and so is LVGL's default screen (the theme's is light, and the LVGL
+    // task may draw it as soon as the lock is released). The panel already
+    // holds a black frame (panel_send_black).
+    memset(frame, 0, FRAME_BYTES);
+    lv_obj_t *first = lv_display_get_screen_active(s_disp);
+    lv_obj_set_style_bg_color(first, lv_color_black(), 0);
+    lv_obj_set_style_bg_opa(first, LV_OPA_COVER, 0);
     touch_init(s_disp, touch);
     lvgl_port_unlock();
 

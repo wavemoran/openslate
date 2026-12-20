@@ -87,8 +87,10 @@ static void power_off_or_recover(void)
         }
     }
     ESP_LOGE(TAG, "the board did not power off; going on");
-    display_set_brightness(counter_settings()->brightness);
+    // Back to the game first (the light is off, the panel still shows the
+    // power-off screen), then light it once the game frame is on the panel.
     power_hold_progress(0);
+    display_show_first_frame(counter_settings()->brightness);
 }
 
 static uint32_t now_ms(void)

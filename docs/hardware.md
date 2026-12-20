@@ -227,18 +227,28 @@ board.
     logo.
   - The earlier fact above (holding PWR while plugged in switches off and it
     stays off) is the behavior before this change.
-- **Backlight flash fixes (2026-12-19, not yet tried on the board).**
-  - Restart: before `esp_restart()` the app stops the PWM, drives GPIO6 low as a
-    plain output and holds the pad (`display_backlight_hold_off`). The hold
-    survives resets, so `backlight_init` always releases it, with the pin
-    driven low first and the PWM taking over at duty 0.
-  - Power-on: a bootloader hook (`bootloader_components/backlight_off`) drives
-    GPIO6 low with five register writes before anything else in the second
-    stage bootloader. The ROM's own start (tens of ms) is before it and cannot
-    be covered.
-  - The bootloader changed, so flash it too (a full flash, not just the app).
-    A build directory made before the new component needs
-    `rm -rf build/bootloader` once.
+- **Backlight flash (2026-12-19).** A floating GPIO6 lights the backlight, and
+  stale panel content shows when it does. The owner saw a bright flash at every
+  power-on before the boot logo and before the charging screen.
+  - Fix 1, tried on the board: the bootloader hook
+    (`bootloader_components/backlight_off`, five register writes before
+    anything else in the second stage bootloader) and, before `esp_restart()`,
+    `display_backlight_hold_off` (PWM stopped, GPIO6 low as a plain output, pad
+    held; `backlight_init` always releases the hold, pin low first, PWM taking
+    over at duty 0). It cut the flash to about 2/3 of the screen. The ROM's own
+    start (tens of ms) is before the hook and cannot be covered. The bootloader
+    changed, so flash it too (a full flash, not just the app); a build
+    directory made before the component needs `rm -rf build/bootloader` once.
+  - Fix 2, not yet tried on the board: the rest was old panel content. The
+    panel RAM holds the last picture (or noise) and is shown once the light is
+    on, and the first flush returns before the panel has scanned the frame.
+    Now `panel_init` sends an all-black frame before the display is turned on;
+    `display_init` zeroes the frame buffer and makes LVGL's default screen
+    (light by the theme) opaque black, so nothing but black is shown before the
+    app's own first screen; and `display_show_first_frame` (boot screen,
+    charging screen, recovery from a failed power-off) flushes, waits 60 ms for
+    the scan and settling, then sets the brightness. About 100 ms longer
+    startup (estimate).
 - **Still to check:** the charging screen while the battery is really charging
   (below 100 %), and the current draw.
 - **Two players at once (2026-12-19):** 10 of 10 simultaneous taps counted on

@@ -126,9 +126,8 @@ bool charge_mode_enter(void)
     ui_set_rotate_fn(display_set_rotation, BOARD_LANDSCAPE_ROTATION);
     lvgl_port_lock(0);
     ui_charging_show(s_batt.percent, s_batt.charging);
-    display_flush_now();
     lvgl_port_unlock();
-    display_set_brightness(UI_CHARGING_BRIGHTNESS);
+    display_show_first_frame(UI_CHARGING_BRIGHTNESS);
     ESP_LOGI(TAG, "charging mode: PWR starts the game, unplugging switches off");
     return true;
 }
