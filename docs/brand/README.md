@@ -26,7 +26,7 @@ chevrons and seam, with OpenPuck's circle becoming a slate.
 |---|---|
 | `openslate-lockup.svg` | Mark + wordmark, for dark backgrounds (README header in dark mode) |
 | `openslate-lockup-light.svg` | Mark + wordmark, for light backgrounds |
-| `openslate-lockup-tagline.svg` / `-light.svg` | Lockup with "LIFE COUNTER FIRMWARE" |
+| `openslate-lockup-tagline.svg` / `-light.svg` | Lockup with "DAMAGE COUNTER FIRMWARE" |
 | `openslate-mark.svg` | Mark alone, dark backgrounds |
 | `openslate-mark-light.svg` | Mark alone, light backgrounds |
 | `openslate-mark-mono.svg` | One color, follows `currentColor` (stickers, laser-etching, 1-bit) |
@@ -106,9 +106,9 @@ Pick the row from the rendered width: ≥ 64, ≥ 40, ≥ 24, smaller.
 ## Wordmark
 
 - **OPENSLATE**, all caps, Atkinson Hyperlegible Next Bold (the face of the
-  life totals on the device), tracking +6 %. "OPEN" in Bone, "SLATE" in Violet
+  damage numbers on the device), tracking +6 %. "OPEN" in Bone, "SLATE" in Violet
   (light: `#0F0F17` and `#6247E0`).
-- Optional tagline **LIFE COUNTER FIRMWARE**, same face, 0.3× the wordmark
+- Optional tagline **DAMAGE COUNTER FIRMWARE**, same face, 0.3× the wordmark
   size, tracking 0.22 em, `#9A98B3` (light: `#4D4B66`).
 - The mark sits left of the text, its outer width 2× the font size (about 1.5×
   as tall), half the font size away, vertically centered on the text block.
@@ -131,4 +131,4 @@ stroke `#3A345D` (violet at 30 %), the mark at 70 % of the side wide using the
   rectangle.
 - Don't put the mark on a busy background or a light gray where the outline
   loses contrast; use the light variants on white.
-- Don't use the MetalFab Tokens or Life Board names in the logo.
+- Don't put other companies' or products' names in the logo.

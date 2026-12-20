@@ -118,7 +118,7 @@ def lockup(colors, tagline=False, size=100.0):
     if tagline:
         tsize = 0.3 * size
         tag_baseline = 0.62 * size
-        tag_paths, tag_w = text_paths("LIFE COUNTER FIRMWARE", tsize, 0, tag_baseline, colors["tag"],
+        tag_paths, tag_w = text_paths("DAMAGE COUNTER FIRMWARE", tsize, 0, tag_baseline, colors["tag"],
                                       tracking=0.22)
         block_bottom = tag_baseline
         text_w = max(word_w, tag_w)
