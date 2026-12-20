@@ -2068,34 +2068,48 @@ static bool scene_facing_same_ring(void)
     return render_save("facing-same-ring") && !s_failed;
 }
 
-// Settings in both orientations; Same way changes the board only after Back and nothing else.
-static bool scene_facing_setting(void)
+// 2P facing lives in Game setup, shown with 2 players selected there (not only in a 2P game).
+// Landscape (a running 4P game): select 2, choose Same way; the game, scores and timer stay.
+static bool scene_facing_setup(void)
 {
-    game_begin(4);
-    ui_up();
-    card_at(UI_CARD_SETTINGS, SEAT_NEAR_4P);
-    touch_tap(178, 263, 150);   // 2P facing: Same way
-    check(counter_settings()->facing_2p == SLATE_FACING_SAME, "same way");
-    bool ok = render_save("facing-setting");
-    touch_tap(63, 263, 150);    // Opposite again
-    check(counter_settings()->facing_2p == SLATE_FACING_OPPOSITE, "opposite");
+    timer_41_08_board(4);
+    counter_adjust(0, 7, render_now());
+    card_at(UI_CARD_GAME_SETUP, SEAT_NEAR_4P);
+    bool ok = render_save("facing-setup-4p-selected");          // 4 selected: no facing row (as before)
+    touch_tap(176, 100, 150);                                    // tile 2
+    ok = render_save("facing-setup-landscape-opposite") && ok;
+    touch_tap(380, 254, 150);                                    // 2P facing: Same way
+    check(counter_settings()->facing_2p == SLATE_FACING_SAME, "same way saved at once");
+    check(counter_game()->player_count == 4 && counter_game()->damage[0] == 7, "no new game");
+    check(slate_timer_running(counter_timer()), "timer untouched");
+    ok = render_save("facing-setup-landscape-same") && ok;
+    touch_tap(328, 100, 150);                                    // tile 3: the row goes away again
+    ok = render_save("facing-setup-3p-selected") && ok;
     return ok && !s_failed;
 }
 
-static bool scene_facing_setting_portrait(void)
+// Portrait (a running 2P game): Same way, then Back: the board shows P2 upright and nothing else changed.
+static bool scene_facing_setup_portrait(void)
 {
-    game_begin(2);
+    timer_41_08_board(2);
     counter_adjust(SEAT_FAR_2P, 7, render_now());
     counter_adjust(SEAT_NEAR_2P, 3, render_now());
-    ui_up();
-    card_at(UI_CARD_SETTINGS, SEAT_NEAR_2P);
-    touch_tap(263, 340, 150);   // 2P facing: Same way
-    check(counter_settings()->facing_2p == SLATE_FACING_SAME, "same way");
-    bool ok = render_save("facing-setting-portrait");
+    card_at(UI_CARD_GAME_SETUP, SEAT_NEAR_2P);
+    bool ok = render_save("facing-setup-portrait-opposite");
+    touch_tap(235, 408, 150);                                    // 2P facing: Same way
+    check(counter_settings()->facing_2p == SLATE_FACING_SAME, "same way saved at once");
+    ok = render_save("facing-setup-portrait-same") && ok;
     check(ui_back(), "back");
     render_advance(200);
+    check(counter_game()->player_count == 2, "still 2 players");
     check(counter_game()->damage[SEAT_FAR_2P] == 7 && counter_game()->damage[SEAT_NEAR_2P] == 3, "scores kept");
-    return render_save("facing-setting-board") && ok && !s_failed;
+    check(slate_timer_running(counter_timer()), "timer untouched");
+    ok = render_save("facing-setup-board") && ok;
+    // Another count selected: no row.
+    card_at(UI_CARD_GAME_SETUP, SEAT_NEAR_2P);
+    touch_tap(85, 228, 150);                                     // tile 3
+    ok = render_save("facing-setup-portrait-3p-selected") && ok;
+    return ok && !s_failed;
 }
 
 // Far seat (turned), with a long name that moved below the hub.
@@ -2243,7 +2257,7 @@ static bool scene_names_setting_portrait(void)
     game_begin(2);
     ui_up();
     card_at(UI_CARD_SETTINGS, SEAT_NEAR_2P);
-    touch_tap(87, 340, 150);    // Names: Off
+    touch_tap(234, 340, 150);   // Names: Off
     check(!counter_settings()->names_shown, "names off");
     return render_save("names-setting-portrait") && !s_failed;
 }
@@ -2336,8 +2350,8 @@ static const scene_t SCENES[] = {
     { "facing-same-names-off", scene_facing_same_names_off },
     { "facing-same-card", scene_facing_same_card },
     { "facing-same-ring", scene_facing_same_ring },
-    { "facing-setting", scene_facing_setting },
-    { "facing-setting-portrait", scene_facing_setting_portrait },
+    { "facing-setup", scene_facing_setup },
+    { "facing-setup-portrait", scene_facing_setup_portrait },
     { "numbers-1p-icons1", scene_numbers_1p_icons1 },
     { "numbers-1p-icons2-long-name", scene_numbers_1p_icons2_long_name },
     { "numbers-2p-below-hub-22", scene_numbers_2p_below_hub_22 },

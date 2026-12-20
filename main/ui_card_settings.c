@@ -15,7 +15,6 @@ static ui_stepper_t s_brightness;
 static ui_stepper_t s_auto_off;
 static ui_segment_t s_battery;
 static ui_segment_t s_names;
-static ui_segment_t s_facing;
 
 // Write one settings change.
 static void store(const slate_settings_t *settings)
@@ -79,16 +78,6 @@ static void names_cb(ui_segment_t *segment, int index)
     ui_segment_select(segment, index);
 }
 
-// 2P facing: Opposite (index 0, each panel faces its own player) or Same way (both upright for
-// P1). Takes effect when the card closes and the board is rebuilt; no score, timer or history changes.
-static void facing_cb(ui_segment_t *segment, int index)
-{
-    slate_settings_t settings = *counter_settings();
-    settings.facing_2p = (uint8_t)index;   // slate_facing_t order
-    store(&settings);
-    ui_segment_select(segment, index);
-}
-
 // A cell: its label over the control row.
 static lv_obj_t *cell(lv_obj_t *grid, const char *title, int32_t w)
 {
@@ -116,7 +105,6 @@ static void build(ui_card_ctx_t *card)
 {
     static const char *const battery[3] = { "Off", "Icon", "Icon + %" };
     static const char *const names[2] = { "On", "Off" };
-    static const char *const facing[2] = { "Opposite", "Same way" };
     const ui_stepper_cfg_t step = {
         .minus_text = UI_MINUS, .plus_text = "+", .btn_w = 52, .btn_h = 44,
         .btn_font = &slate_font_17, .value_font = &slate_font_17,
@@ -155,16 +143,18 @@ static void build(ui_card_ctx_t *card)
     ui_segment_create(&s_battery, c, battery, 3, &slate_font_13, 44, 6, battery_cb, NULL);
     ui_segment_select(&s_battery, settings->battery_display);
 
-    // The fourth and fifth cells (landscape: right of Battery, then the left of the last
-    // row; portrait: side by side in one row, 96 and 176 px, to keep the column on screen).
-    c = cell(grid, "Names", card->portrait ? 96 : cell_w);
+    // The fourth cell (landscape: right of Battery; portrait: under it).
+    c = cell(grid, "Names", cell_w);
     ui_segment_create(&s_names, c, names, 2, &slate_font_13, 44, 6, names_cb, NULL);
     ui_segment_select(&s_names, settings->names_shown ? 0 : 1);
 
-    c = cell(grid, "2P facing", card->portrait ? cell_w - 96 - 20 : cell_w);
-    ui_segment_create(&s_facing, c, facing, 2, &slate_font_13, 44, 6, facing_cb, NULL);
-    ui_segment_select(&s_facing, settings->facing_2p == SLATE_FACING_SAME ? 1 : 0);
-
+    if (!card->portrait) {
+        // TODO(design): one free cell (the fifth of the 2 x 3 grid; the other was
+        // "Hold step", dropped when a hold became a fixed +/-5). It stays empty so
+        // About keeps its place; portrait is one column and simply has no gap.
+        lv_obj_t *empty = ui_plain(grid);
+        lv_obj_set_size(empty, cell_w, 63);
+    }
     c = cell(grid, "About", cell_w);
     about(c);
 }

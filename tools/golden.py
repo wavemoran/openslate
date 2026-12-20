@@ -55,7 +55,9 @@ SCENE_MAX = {
     "15-keyboard": 2.6,
     "08-reset-card": 7.5,
     "09-game-setup": 5.5,
-    "10-game-setup-portrait": 3.4,
+    # 10 selects 2 players, so the 2P facing row (owner decision 2026-12-19; not in the reference
+    # PNG) shows: 15.87 measured, 2.86 without it.
+    "10-game-setup-portrait": 16.0,
     # 12: the 55 / 75 quick buttons under the stepper (owner decision 2026-12-19)
     # are not in the reference PNG and move the stepper up; measured 14.58.
     "12-timer-card": 14.7,

@@ -1,6 +1,9 @@
 // Game setup card (SPEC section 7, cards 09 and 10): player count, counting
 // mode and Start. Start begins a new game and saves the choices as that player
 // count's default (counting mode in its preset, the count as the last used).
+// With 2 players selected a "2P facing" row shows (Opposite / Same way): it is
+// not part of Start, it is saved at once like the Settings card's choices, and the
+// board uses it when the card closes (Back or Start), so it can change mid-match.
 #include <stdio.h>
 
 #include "counter.h"
@@ -20,6 +23,8 @@ static lv_obj_t *s_number[4];
 static lv_obj_t *s_start;
 static lv_obj_t *s_note;
 static ui_segment_t s_segment;
+static ui_segment_t s_facing;
+static lv_obj_t *s_facing_box;   // the 2P facing row (landscape) or label + segment (portrait); 2 players only
 
 // ---- Seating diagrams (SVG in the design: 54 x 36, 2 px strokes) ----
 
@@ -96,7 +101,8 @@ static void refresh(void)
     char text[160];
     snprintf(text, sizeof(text), "Start \xC2\xB7 %u player%s", s_count, s_count == 1 ? "" : "s");
     ui_button_set_text(s_start, text);
-    if (s_card->portrait) {
+    // The short note in portrait, and in landscape with the 2P facing row shown (it needs the room).
+    if (s_card->portrait || s_count == 2) {
         snprintf(text, sizeof(text), "Damage starts at 0 and counts up to 99.");
     } else {
         snprintf(text, sizeof(text),
@@ -105,6 +111,9 @@ static void refresh(void)
     }
     lv_label_set_text(s_note, text);
     ui_segment_select(&s_segment, s_mode);
+    // Hidden (and out of the flex flow) unless 2 players are selected here.
+    lv_obj_set_hidden(s_facing_box, s_count != 2);
+    ui_segment_select(&s_facing, counter_settings()->facing_2p == SLATE_FACING_SAME ? 1 : 0);
 }
 
 static void tile_cb(lv_event_t *e)
@@ -120,6 +129,16 @@ static void mode_cb(ui_segment_t *segment, int index)
 {
     (void)segment;
     s_mode = (uint8_t)index;
+    refresh();
+}
+
+// 2P facing: saved now, shown by the board when the card closes. No new game, no score, timer or history change.
+static void facing_cb(ui_segment_t *segment, int index)
+{
+    (void)segment;
+    slate_settings_t settings = *counter_settings();
+    settings.facing_2p = (uint8_t)index;   // slate_facing_t order
+    counter_set_settings(&settings, lv_tick_get());
     refresh();
 }
 
@@ -170,6 +189,7 @@ static void build(ui_card_ctx_t *card)
     s_count = counter_game()->player_count;
     s_mode = (uint8_t)counter_counting_mode();
     static const char *const modes[2] = { UI_MINUS " left \xC2\xB7 right +", UI_MINUS " bottom \xC2\xB7 top +" };
+    static const char *const facing[2] = { "Opposite", "Same way" };
 
     lv_obj_t *col = ui_card_column(card, 12);
     lv_obj_t *header = ui_card_header(card, col, "Game setup");
@@ -189,6 +209,13 @@ static void build(ui_card_ctx_t *card)
         ui_segment_create(&s_segment, row, modes, 2, &slate_font_13, 44, 8, mode_cb, NULL);
         lv_obj_set_flex_grow(s_segment.root, 1);
         lv_obj_set_width(s_segment.root, 0);
+        s_facing_box = ui_flex(col, true, 8);
+        lv_obj_set_size(s_facing_box, LV_PCT(100), 44);
+        lv_obj_set_flex_align(s_facing_box, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+        lv_obj_set_width(ui_label(s_facing_box, "2P facing", &slate_font_13, UI_COLOR_MUTED), 96);
+        ui_segment_create(&s_facing, s_facing_box, facing, 2, &slate_font_13, 44, 8, facing_cb, NULL);
+        lv_obj_set_flex_grow(s_facing.root, 1);
+        lv_obj_set_width(s_facing.root, 0);
         spacer(col);
         s_note = ui_label(col, "", &slate_font_13, UI_COLOR_MUTED);
         lv_obj_set_width(s_note, LV_PCT(100));
@@ -203,6 +230,10 @@ static void build(ui_card_ctx_t *card)
         }
         lv_obj_set_height(ui_label(col, "Tap to count", &slate_font_13, UI_COLOR_MUTED), 15);
         ui_segment_create(&s_segment, col, modes, 2, &slate_font_13, 44, 8, mode_cb, NULL);
+        s_facing_box = ui_flex(col, false, 6);
+        lv_obj_set_width(s_facing_box, LV_PCT(100));
+        lv_obj_set_height(ui_label(s_facing_box, "2P facing", &slate_font_13, UI_COLOR_MUTED), 15);
+        ui_segment_create(&s_facing, s_facing_box, facing, 2, &slate_font_13, 44, 8, facing_cb, NULL);
         s_note = ui_label(col, "", &slate_font_13, UI_COLOR_MUTED);
         lv_obj_set_width(s_note, LV_PCT(100));
         spacer(col);
