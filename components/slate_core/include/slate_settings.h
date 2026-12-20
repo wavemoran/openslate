@@ -78,6 +78,14 @@ void slate_settings_step_auto_off(slate_settings_t *settings, int dir);
 // Step the timer duration by SLATE_TIMER_STEP_MINUTES, clamped to the range.
 uint8_t slate_settings_step_timer(uint8_t minutes, int dir);
 
+// The two quick choices of the Timer card (the most common game lengths), in
+// minutes. Both are valid timer lengths, so picking one is the same as
+// stepping to that value.
+#define SLATE_TIMER_QUICK_COUNT 2
+extern const uint8_t SLATE_TIMER_QUICK[SLATE_TIMER_QUICK_COUNT];   // { 55, 75 }
+// Which quick choice a length is (0 or 1), or -1 for any other length.
+int slate_settings_timer_quick_index(uint8_t minutes);
+
 // Step the brightness by SLATE_BRIGHTNESS_STEP percent, clamped to the range.
 uint8_t slate_settings_step_brightness(uint8_t percent, int dir);
 

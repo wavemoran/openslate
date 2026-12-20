@@ -137,6 +137,18 @@ void slate_settings_step_auto_off(slate_settings_t *settings, int dir)
     settings->auto_off_enabled = false;   // past either end is Off (the minutes stay a valid choice)
 }
 
+const uint8_t SLATE_TIMER_QUICK[SLATE_TIMER_QUICK_COUNT] = { 55, 75 };
+
+int slate_settings_timer_quick_index(uint8_t minutes)
+{
+    for (int i = 0; i < SLATE_TIMER_QUICK_COUNT; i++) {
+        if (SLATE_TIMER_QUICK[i] == minutes) {
+            return i;
+        }
+    }
+    return -1;
+}
+
 static int step_clamped(int value, int dir, int step, int lo, int hi)
 {
     if (dir > 0) {

@@ -202,6 +202,23 @@ static void test_step_timer_and_brightness(void)
     TEST_ASSERT_EQUAL_UINT8(100, slate_settings_step_brightness(100, 1));
 }
 
+static void test_timer_quick_choices_are_valid_lengths(void)
+{
+    slate_settings_t t;
+    slate_settings_defaults(&t);
+    TEST_ASSERT_EQUAL_UINT8(55, SLATE_TIMER_QUICK[0]);
+    TEST_ASSERT_EQUAL_UINT8(75, SLATE_TIMER_QUICK[1]);
+    for (int i = 0; i < SLATE_TIMER_QUICK_COUNT; i++) {
+        t.timer_minutes = SLATE_TIMER_QUICK[i];
+        TEST_ASSERT_TRUE(slate_settings_is_valid(&t));
+        // Stepping from the neighbor reaches the same value.
+        TEST_ASSERT_EQUAL_UINT8(SLATE_TIMER_QUICK[i], slate_settings_step_timer((uint8_t)(SLATE_TIMER_QUICK[i] - 5), 1));
+        TEST_ASSERT_EQUAL_INT(i, slate_settings_timer_quick_index(SLATE_TIMER_QUICK[i]));
+    }
+    TEST_ASSERT_EQUAL_INT(-1, slate_settings_timer_quick_index(60));
+    TEST_ASSERT_EQUAL_INT(-1, slate_settings_timer_quick_index(0));
+}
+
 static void customize(void)
 {
     s.brightness = 100;
@@ -400,6 +417,7 @@ int main(void)
     RUN_TEST(test_step_auto_off_walks_every_choice_and_rolls_over);
     RUN_TEST(test_step_auto_off_from_a_value_that_is_not_a_choice);
     RUN_TEST(test_step_auto_off_zero_changes_nothing);
+    RUN_TEST(test_timer_quick_choices_are_valid_lengths);
     RUN_TEST(test_brightness_and_timer_keep_their_ends);
     RUN_TEST(test_auto_off_90_minutes_is_saved_and_loaded);
     RUN_TEST(test_step_timer_and_brightness);

@@ -18,6 +18,7 @@ static lv_obj_t *s_toggle;     // Pause / Start
 static lv_obj_t *s_reset;
 static lv_obj_t *s_off;        // Timer off / Timer on
 static ui_stepper_t s_stepper;
+static lv_obj_t *s_quick[SLATE_TIMER_QUICK_COUNT];   // the 55 and 75 minute buttons
 static char s_time_text[SLATE_TIMER_TEXT_MAX];
 static bool s_time_over;
 
@@ -59,6 +60,10 @@ static void refresh(void)
 
     snprintf(text, sizeof(text), "%u", counter_settings()->timer_minutes);
     ui_stepper_set_value(&s_stepper, text);
+    const int quick = slate_settings_timer_quick_index(counter_settings()->timer_minutes);
+    for (int i = 0; i < SLATE_TIMER_QUICK_COUNT; i++) {
+        ui_button_set_style(s_quick[i], i == quick ? UI_BTN_PRIMARY : UI_BTN_SECONDARY);
+    }
     update_time(lv_tick_get(), true);
 }
 
@@ -92,6 +97,16 @@ static void step_cb(ui_stepper_t *stepper, int dir)
     refresh();
 }
 
+// A quick length (55 or 75 min): the same as stepping to that value, also while
+// the timer runs (counter_set_settings moves the end of the countdown).
+static void quick_cb(lv_event_t *e)
+{
+    slate_settings_t settings = *counter_settings();
+    settings.timer_minutes = SLATE_TIMER_QUICK[(intptr_t)lv_event_get_user_data(e)];
+    counter_set_settings(&settings, lv_tick_get());
+    refresh();
+}
+
 static void tick(ui_card_ctx_t *card, uint32_t now_ms)
 {
     (void)card;
@@ -105,6 +120,20 @@ static lv_obj_t *button_in_row(lv_obj_t *row, const char *text, ui_btn_style_t s
     lv_obj_set_size(btn, 0, 52);
     lv_obj_set_flex_grow(btn, grow);
     return btn;
+}
+
+// Two 44 px buttons under the stepper, the current length in the selected style.
+static void build_quick(lv_obj_t *parent)
+{
+    lv_obj_t *row = ui_flex(parent, true, 8);
+    lv_obj_set_width(row, LV_PCT(100));
+    for (int i = 0; i < SLATE_TIMER_QUICK_COUNT; i++) {
+        char text[8];
+        snprintf(text, sizeof(text), "%u", SLATE_TIMER_QUICK[i]);
+        s_quick[i] = ui_button(row, text, &slate_font_17, UI_BTN_SECONDARY, quick_cb, (void *)(intptr_t)i);
+        lv_obj_set_size(s_quick[i], 0, 44);
+        lv_obj_set_flex_grow(s_quick[i], 1);
+    }
 }
 
 static void footnote(ui_card_ctx_t *card, lv_obj_t *parent)
@@ -127,7 +156,7 @@ static void footnote(ui_card_ctx_t *card, lv_obj_t *parent)
         lv_span_t *over = lv_spangroup_add_span(spans);
         lv_span_set_text(over, "+03:12");
         lv_style_set_text_color(lv_span_get_style(over), UI_COLOR_OVERTIME);
-        lv_span_set_text(lv_spangroup_add_span(spans), ", and the hub turns OVERTIME red.");
+        lv_span_set_text(lv_spangroup_add_span(spans), " in red.");
         lv_spangroup_refresh(spans);
         return;
     }
@@ -153,7 +182,7 @@ static void build(ui_card_ctx_t *card)
         .minus_text = UI_MINUS "5", .plus_text = "+5", .btn_w = 64, .btn_h = 52,
         .btn_font = &slate_font_17, .value_font = &slate_font_28, .unit = "min", .cb = step_cb,
     };
-    lv_obj_t *col = ui_card_column(card, 14);
+    lv_obj_t *col = ui_card_column(card, card->portrait ? 12 : 14);
     lv_obj_t *header = ui_card_header(card, col, "Timer");
     s_status = ui_label(header, "", &slate_font_13, UI_COLOR_MUTED);
 
@@ -168,11 +197,12 @@ static void build(ui_card_ctx_t *card)
         lv_obj_set_height(s_time, 64);   // the design's line-height 1
         lv_obj_set_style_translate_y(s_time, UI_BIG_GLYPH_DROP, 0);
         s_sub = ui_label(left, "", &slate_font_13, UI_COLOR_MUTED);
-        lv_obj_t *right = ui_flex(mid, false, 8);
+        lv_obj_t *right = ui_flex(mid, false, 5);   // label, stepper and the quick row fit the middle band
         lv_obj_set_flex_grow(right, 1);
         lv_obj_set_height(right, LV_SIZE_CONTENT);
         ui_label(right, "Length", &slate_font_13, UI_COLOR_MUTED);
         ui_stepper_create(&s_stepper, right, &step);
+        build_quick(right);
     } else {
         lv_obj_t *left = ui_flex(col, false, 6);
         s_time = ui_label(left, "", &slate_font_64, UI_COLOR_BONE);
@@ -183,9 +213,7 @@ static void build(ui_card_ctx_t *card)
         lv_obj_set_width(right, LV_PCT(100));
         ui_label(right, "Length", &slate_font_13, UI_COLOR_MUTED);
         ui_stepper_create(&s_stepper, right, &step);
-        lv_obj_t *spacer = ui_plain(col);
-        lv_obj_set_size(spacer, 1, 0);
-        lv_obj_set_flex_grow(spacer, 1);
+        build_quick(right);
     }
 
     if (!card->portrait) {

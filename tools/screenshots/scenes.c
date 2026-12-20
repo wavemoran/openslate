@@ -996,10 +996,10 @@ static bool scene_timer_edit(void)
     card_at(UI_CARD_TIMER, SEAT_NEAR_4P);
     touch_tap(124, 235, 200);   // Pause
     check(!slate_timer_running(counter_timer()), "paused");
-    touch_tap(432, 145, 200);   // +5
+    touch_tap(432, 118, 200);   // +5
     check(counter_settings()->timer_minutes == 60, "60 min");
-    touch_tap(268, 145, 200);   // -5
-    touch_tap(268, 145, 200);
+    touch_tap(268, 118, 200);   // -5
+    touch_tap(268, 118, 200);
     check(counter_settings()->timer_minutes == 50, "50 min");
     touch_tap(410, 235, 200);   // Timer off
     check(!counter_settings()->timer_enabled, "timer off");
@@ -1758,6 +1758,36 @@ static bool scene_hub_battery_states(void)
     return render_save("hub-battery-back") && ok && !s_failed;
 }
 
+// ---- Timer quick lengths (step 4) ----
+
+// 75 while the timer runs: the length changes like a step and the countdown follows.
+static bool scene_timer_quick(void)
+{
+    timer_41_08_board(4);
+    card_at(UI_CARD_TIMER, SEAT_NEAR_4P);
+    touch_tap(409, 174, 150);   // 75
+    check(counter_settings()->timer_minutes == 75, "75 min");
+    bool ok = render_save("timer-quick-75");
+    touch_tap(291, 174, 150);   // 55
+    check(counter_settings()->timer_minutes == 55, "55 min");
+    return render_save("timer-quick-55") && ok && !s_failed;
+}
+
+static bool scene_timer_quick_portrait(void)
+{
+    timer_41_08_board(2);
+    card_at(UI_CARD_TIMER, SEAT_NEAR_2P);
+    touch_tap(234, 272, 150);   // 75
+    check(counter_settings()->timer_minutes == 75, "75 min");
+    bool ok = render_save("timer-quick-portrait-75");
+    touch_tap(85, 272, 150);    // 55
+    check(counter_settings()->timer_minutes == 55, "55 min");
+    // A length that is neither: neither button is selected.
+    touch_tap(274, 217, 150);   // +5
+    check(counter_settings()->timer_minutes == 60, "60 min");
+    return render_save("timer-quick-portrait-60") && ok && !s_failed;
+}
+
 static const scene_t SCENES[] = {
     { "persist-settings", scene_persist_settings },
     { "persist-player", scene_persist_player },
@@ -1820,6 +1850,8 @@ static const scene_t SCENES[] = {
     { "multitouch-counting", scene_multitouch_counting },
     { "multitouch-ring", scene_multitouch_ring },
     { "multitouch-objects", scene_multitouch_objects },
+    { "timer-quick", scene_timer_quick },
+    { "timer-quick-portrait", scene_timer_quick_portrait },
     { "hub-battery", scene_hub_battery },
     { "hub-battery-100-overtime", scene_hub_battery_100_overtime },
     { "hub-battery-timer-off", scene_hub_battery_timer_off },

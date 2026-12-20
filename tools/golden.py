@@ -52,7 +52,9 @@ SCENE_MAX = {
     "08-reset-card": 7.5,
     "09-game-setup": 5.5,
     "10-game-setup-portrait": 3.4,
-    "12-timer-card": 6.9,
+    # 12: the 55 / 75 quick buttons under the stepper (owner decision 2026-12-19)
+    # are not in the reference PNG and move the stepper up; measured 14.58.
+    "12-timer-card": 14.7,
     "14-settings-card": 10.0,
     # 17: the firmware no longer draws the dim seams the reference PNG still shows
     # (owner decision 2026-12-19, 560 px); measured 2.81, limit unchanged.
