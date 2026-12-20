@@ -13,7 +13,8 @@ cards, logos and art are property of Disney and/or Fantasy Flight Games.
 
 The aspect icons are not covered by the Apache-2.0 license of this project.
 They are in assets/icons/aspects/ and docs/design/icons/, in converted form in
-main/images/aspect_icons.c, and visible in the screen images under docs/.
+main/images/aspect_icons.c, and visible in the screen images under docs/ and
+site/.
 
 Fonts
 -----
@@ -22,6 +23,13 @@ Atkinson Hyperlegible Next, Bold (https://github.com/googlefonts/atkinson-hyperl
   Copyright 2020-2024 The Atkinson Hyperlegible Next Project Authors.
   SIL Open Font License 1.1 (see fonts/OFL.txt). The OpenSlate wordmark in
   docs/brand/ and the bitmap fonts in main/fonts/ are generated from this font.
+
+Code included in the website
+----------------------------
+
+esptool-js 0.7.0 (https://github.com/espressif/esptool-js)
+  Copyright Espressif Systems (Shanghai) CO LTD. Apache License 2.0 (see
+  site/vendor/esptool-js/LICENSE).
 
 Libraries built into the firmware
 ---------------------------------

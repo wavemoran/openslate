@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'none'; style-src 'self'; img-src 'self' data:; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>OpenSlate: an open-source damage counter you can build</title>
+<meta name="description" content="OpenSlate is a free, open-source touch-screen damage counter for 1 to 4 players of Star Wars: Unlimited. Build it from an off-the-shelf board and a printed case, and install it from your browser.">
+<meta property="og:title" content="OpenSlate: an open-source damage counter you can build">
+<meta property="og:description" content="OpenSlate is a free, open-source touch-screen damage counter for 1 to 4 players of Star Wars: Unlimited. Build it from an off-the-shelf board and a printed case, and install it from your browser.">
+<meta property="og:image" content="https://wavemoran.github.io/openslate/img/openslate-social.png">
+<meta property="og:url" content="https://wavemoran.github.io/openslate/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://wavemoran.github.io/openslate/">
+<link rel="icon" href="img/openslate-favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/openslate-avatar.png">
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+  <a class="logo" href="./" aria-label="OpenSlate home">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="img/openslate-lockup.svg">
+      <img src="img/openslate-lockup-light.svg" alt="OpenSlate" height="30">
+    </picture>
+  </a>
+  <nav aria-label="Main">
+    <a href="build.html">Build</a>
+    <a href="guide.html">Guide</a>
+    <a href="install.html">Install</a>
+    <a href="https://github.com/wavemoran/openslate" aria-label="OpenSlate on GitHub"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.5 7.5 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg><span class="hide-sm">GitHub</span></a>
+  </nav>
+</header>
+
+<main id="main">
+  <section class="hero">
+    <div>
+      <p class="eyebrow">Free and open source</p>
+      <h1>One damage counter for the whole table.</h1>
+      <p class="lede">OpenSlate turns a small touch screen into a damage counter for Star Wars: Unlimited. It lies flat between 1 to 4 players, and everyone gets a side that faces them. Buy the board, print the case and install the software from your browser.</p>
+      <div class="cta">
+        <a class="btn primary" href="build.html">Build one</a>
+        <a class="btn ghost" href="install.html">Install OpenSlate</a>
+      </div>
+      <p class="fine">Already have the board? Go straight to the installer.</p>
+    </div>
+    <img class="slate" src="img/screens/counter-4p.png" alt="Four-player counter: each quarter has its own name, color and damage number, turned to face its player, with the round timer and battery in the center" width="480" height="320">
+  </section>
+
+  <section id="features" class="band" aria-labelledby="features-title">
+    <h2 id="features-title">What it does</h2>
+    <ul class="features">
+      <li>
+        <div class="shot"><img class="slate" src="img/screens/counter-2p.png" alt="Two-player counter with one half turned toward the far player" width="320" height="480" loading="lazy"></div>
+        <h3>One to four players</h3>
+        <p>The screen splits so each player has a big number facing them. Two players can also sit on the same side.</p>
+      </li>
+      <li>
+        <div class="shot"><img class="slate" src="img/screens/counter-1p.png" alt="One-player counter showing 17 damage and a running change of plus 3" width="480" height="320" loading="lazy"></div>
+        <h3>Tap or hold</h3>
+        <p>Tap to change by 1, hold to change by 5. A running change shows what a burst of taps added up to.</p>
+      </li>
+      <li>
+        <div class="shot"><img class="slate" src="img/screens/timer-card.png" alt="Timer screen with 41 minutes left of 55" width="480" height="320" loading="lazy"></div>
+        <h3>Round timer</h3>
+        <p>Set 5 to 90 minutes. It keeps going when you reset the game, so it covers a best-of-three round.</p>
+      </li>
+      <li>
+        <div class="shot"><img class="slate" src="img/screens/history-card.png" alt="History list of damage changes with the player, the change, the new total and the time" width="480" height="320" loading="lazy"></div>
+        <h3>Full history</h3>
+        <p>Look back at the last 200 changes in the game, with who, how much and when.</p>
+      </li>
+      <li>
+        <div class="shot"><img class="slate" src="img/screens/player-card.png" alt="Player screen with name, aspect icons and color choices" width="480" height="320" loading="lazy"></div>
+        <h3>Make it yours</h3>
+        <p>Give each player a name, up to three aspect icons and colors. OpenSlate remembers them.</p>
+      </li>
+      <li class="text-only">
+        <h3>Ready for game night</h3>
+        <p>It runs on a rechargeable battery and charges over USB-C. Your game and settings are still there after you turn it off. Brightness, battery display and auto-off are up to you.</p>
+      </li>
+    </ul>
+  </section>
+
+  <section class="band" aria-labelledby="start-title">
+    <h2 id="start-title">From parts to playing</h2>
+    <p class="section-lede">No soldering and no programming.</p>
+    <ol class="steps">
+      <li><h3>Get the parts</h3><p>A ready-made touch-screen board, a small battery, a 3D-printed case, four screws and some tape.</p></li>
+      <li><h3>Install OpenSlate</h3><p>Connect the board to a computer with a USB-C cable and follow the install page.</p></li>
+      <li><h3>Put it together</h3><p>The battery goes in the case, the screen goes on top, and four screws hold it.</p></li>
+    </ol>
+    <div class="cta center"><a class="btn primary" href="build.html">See the parts and steps</a></div>
+  </section>
+
+  <section class="band" aria-labelledby="faq-title">
+    <h2 id="faq-title">Questions</h2>
+    <div class="faq">
+      <details>
+        <summary>Can I buy one ready-made?</summary>
+        <p>No. OpenSlate is the software and the case design. You buy the parts and put it together yourself.</p>
+      </details>
+      <details>
+        <summary>Which board does it need?</summary>
+        <p>The Waveshare ESP32-S3-Touch-LCD-3.5B, the version without a case. Other boards are not supported.</p>
+      </details>
+      <details>
+        <summary>Do I need the case and the battery?</summary>
+        <p>No. The board also works on its own from a USB-C cable, so you can try OpenSlate before you order the rest.</p>
+      </details>
+      <details>
+        <summary>Does it need Wi-Fi, an app or an account?</summary>
+        <p>No. Once it is installed, it works by itself.</p>
+      </details>
+      <details>
+        <summary>How is it related to OpenPuck?</summary>
+        <p><a href="https://openpuck.win/">OpenPuck</a> is the sibling project: software for a round counter for one or two players.</p>
+      </details>
+      <details>
+        <summary>Something isn't working. Where do I get help?</summary>
+        <p><a href="https://github.com/wavemoran/openslate/issues">Open an issue on GitHub</a> and say what happened. If it was during an install, copy the text under Details on the install page into it.</p>
+      </details>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="foot-inner">
+    <p class="links">
+      <a href="build.html">Build</a>
+      <a href="guide.html">Guide</a>
+      <a href="install.html">Install</a>
+      <a href="https://github.com/wavemoran/openslate/blob/main/SUPPORT.md">Help</a>
+      <a href="https://github.com/wavemoran/openslate">Source code</a>
+    </p>
+    <p>OpenSlate is an independent fan project. It is not affiliated with or endorsed by Disney, Lucasfilm, Fantasy Flight Games or Waveshare. Star Wars characters, cards, logos and art are property of Disney and/or Fantasy Flight Games. The software is under the Apache License 2.0; the aspect icons are not.</p>
+  </div>
+</footer>
+</body>
+</html>

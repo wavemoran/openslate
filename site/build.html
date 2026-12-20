@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'none'; style-src 'self'; img-src 'self' data:; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Build an OpenSlate</title>
+<meta name="description" content="Parts list, 3D-printed case in two button styles and assembly steps for the OpenSlate damage counter. No soldering.">
+<meta property="og:title" content="Build an OpenSlate">
+<meta property="og:description" content="Parts list, 3D-printed case in two button styles and assembly steps for the OpenSlate damage counter. No soldering.">
+<meta property="og:image" content="https://wavemoran.github.io/openslate/img/openslate-social.png">
+<meta property="og:url" content="https://wavemoran.github.io/openslate/build.html">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://wavemoran.github.io/openslate/build.html">
+<link rel="icon" href="img/openslate-favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/openslate-avatar.png">
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+  <a class="logo" href="./" aria-label="OpenSlate home">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="img/openslate-lockup.svg">
+      <img src="img/openslate-lockup-light.svg" alt="OpenSlate" height="30">
+    </picture>
+  </a>
+  <nav aria-label="Main">
+    <a href="build.html" aria-current="page">Build</a>
+    <a href="guide.html">Guide</a>
+    <a href="install.html">Install</a>
+    <a href="https://github.com/wavemoran/openslate" aria-label="OpenSlate on GitHub"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.5 7.5 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg><span class="hide-sm">GitHub</span></a>
+  </nav>
+</header>
+
+<main id="main">
+  <div class="page-title">
+    <h1>Build an OpenSlate</h1>
+    <p class="lede">Five parts, no soldering. You need a small screwdriver and a USB-C cable that carries data.</p>
+  </div>
+
+  <section class="band left" aria-labelledby="parts-title">
+    <h2 id="parts-title">1. Get the parts</h2>
+    <table>
+      <thead><tr><th scope="col">Part</th><th scope="col">How many</th><th scope="col">What to look for</th></tr></thead>
+      <tbody>
+        <tr><td><a href="https://www.waveshare.com/esp32-s3-touch-lcd-3.5b.htm?sku=31137">Waveshare ESP32-S3-Touch-LCD-3.5B</a></td><td data-label="How many">1</td><td>SKU 31137, the version <strong>without</strong> a case. The 3.5B-C comes in a case with no room for a battery.</td></tr>
+        <tr><td>3.7 V LiPo battery, size 603450</td><td data-label="How many">1</td><td>About 1200 mAh, 6 × 34 × 50 mm or smaller, with built-in protection and a 1.25 mm 2-pin plug. The larger 2 mm plugs don't fit.</td></tr>
+        <tr><td>3D-printed case</td><td data-label="How many">1</td><td>Two button styles, below.</td></tr>
+        <tr><td>M2 × 10 mm screws</td><td data-label="How many">4</td><td>Button or pan head. <strong>Never longer than 10 mm</strong>: they can reach the back of the screen.</td></tr>
+        <tr><td>Double-sided foam tape</td><td data-label="How many">1 piece</td><td>About 0.5 mm thick, cut to 34 × 50 mm.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="band left" aria-labelledby="case-title">
+    <h2 id="case-title">2. Choose your case</h2>
+    <p>The two cases are the same apart from the power button. Not sure? Pick <strong>flex</strong>.</p>
+    <div class="choices">
+      <div class="choice">
+        <img src="img/case-flex.png" alt="Case with a springy power button tab cut into its long side" width="699" height="403" loading="lazy">
+        <h3>Flex</h3>
+        <p>The button is a springy tab, part of the case itself.</p>
+        <ul>
+          <li>One part to print and nothing to add</li>
+          <li>Almost flat, with a thin gap around it</li>
+          <li>Needs a nylon that bends, such as MJF PA11</li>
+        </ul>
+        <p><strong>Choose it for</strong> the simplest build.</p>
+      </div>
+      <div class="choice">
+        <img src="img/case-plunger.png" alt="Case with a round hole in its long side for a separate power button pin" width="699" height="403" loading="lazy">
+        <h3>Plunger</h3>
+        <p>The button is a small separate pin in a round hole.</p>
+        <ul>
+          <li>Two files to print: the case and the pins</li>
+          <li>Sticks out a little, so it is easy to find by touch</li>
+          <li>Also works in stiff materials, such as resin</li>
+        </ul>
+        <p><strong>Choose it for</strong> a resin print, or a button you can feel.</p>
+      </div>
+    </div>
+    <p>An online print service can make either one. The <a href="https://github.com/wavemoran/openslate/blob/main/case/README.md#print-it">case guide</a> has the materials and settings that worked for us.</p>
+    <div class="cta"><a class="btn primary" href="https://github.com/wavemoran/openslate/tree/main/case">Get the case files</a></div>
+  </section>
+
+  <section class="band left" aria-labelledby="install-title">
+    <h2 id="install-title">3. Install OpenSlate</h2>
+    <p>Do this before you close the case, so you know the board works. It needs only the board and a USB-C cable.</p>
+    <div class="cta"><a class="btn primary" href="install.html">Open the installer</a></div>
+  </section>
+
+  <section class="band left" aria-labelledby="assembly-title">
+    <h2 id="assembly-title">4. Put it together</h2>
+    <aside class="caution" aria-labelledby="polarity-title">
+      <h3 id="polarity-title">Check the battery plug first</h3>
+      <p>Battery sellers do not all wire these plugs the same way, and a reversed battery can damage the board. Red must meet the &ldquo;+&rdquo; at the socket marked BAT. If it doesn't, don't plug it in.</p>
+    </aside>
+    <ol class="how">
+      <li><h3>Turn off and unplug the board</h3><p>Hold PWR for two seconds, then take out the USB-C cable. If the screen shows the battery level, taking out the cable turns the board off.</p></li>
+      <li><h3>Find the BAT socket</h3><p>It is on the back, near the USB-C end and across from the buttons. Don't use RTC_BKP right beside it, or SPK near the buttons. Check that the red wire lines up with the &ldquo;+&rdquo;.</p></li>
+      <li><h3>Lay in the battery</h3><p>It goes flat between the low ribs, with the wires leaving through a gap at one end. Put the foam tape on top.</p></li>
+      <li><h3>Plunger case only: add the pin</h3><p>Drop one pin into the hole from the inside, wide end toward the inside.</p></li>
+      <li><h3>Plug in and lower the board</h3><p>Plug the battery into BAT. Lower the board in with the screen up and USB-C toward its opening, until the glass is flush with the rim. Don't pinch the wires.</p></li>
+      <li><h3>Add the screws</h3><p>Turn the case over and drive in the four screws, snug but not tight.</p></li>
+    </ol>
+    <p>Press PWR to turn it on. The <a href="guide.html">guide</a> shows how to play with it.</p>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="foot-inner">
+    <p class="links">
+      <a href="build.html">Build</a>
+      <a href="guide.html">Guide</a>
+      <a href="install.html">Install</a>
+      <a href="https://github.com/wavemoran/openslate/blob/main/SUPPORT.md">Help</a>
+      <a href="https://github.com/wavemoran/openslate">Source code</a>
+    </p>
+    <p>OpenSlate is an independent fan project. It is not affiliated with or endorsed by Disney, Lucasfilm, Fantasy Flight Games or Waveshare. Star Wars characters, cards, logos and art are property of Disney and/or Fantasy Flight Games. The software is under the Apache License 2.0; the aspect icons are not.</p>
+  </div>
+</footer>
+</body>
+</html>

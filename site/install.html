@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; connect-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Install OpenSlate</title>
+<meta name="description" content="Install or update OpenSlate on a Waveshare ESP32-S3-Touch-LCD-3.5B from your browser.">
+<meta property="og:title" content="Install OpenSlate">
+<meta property="og:description" content="Install or update OpenSlate on a Waveshare ESP32-S3-Touch-LCD-3.5B from your browser.">
+<meta property="og:image" content="https://wavemoran.github.io/openslate/img/openslate-social.png">
+<meta property="og:url" content="https://wavemoran.github.io/openslate/install.html">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://wavemoran.github.io/openslate/install.html">
+<link rel="icon" href="img/openslate-favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/openslate-avatar.png">
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/install.css">
+</head>
+<body>
+<header class="top">
+  <a class="logo" href="./" aria-label="OpenSlate home">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="img/openslate-lockup.svg">
+      <img src="img/openslate-lockup-light.svg" alt="OpenSlate" height="30">
+    </picture>
+  </a>
+  <div class="tools"><a class="quiet" href="build.html">Build</a> <a class="quiet" href="guide.html">Guide</a> <a class="quiet" href="https://github.com/wavemoran/openslate">GitHub</a></div>
+</header>
+<main id="main">
+  <h1>Install OpenSlate</h1>
+  <p id="status" class="sr-only" aria-live="polite"></p>
+  <noscript><p class="alert">This installer needs JavaScript. You can also <a href="https://github.com/wavemoran/openslate#build-and-flash">build and install it yourself</a>.</p></noscript>
+  <ol id="steps" class="steps" aria-label="Progress" hidden><li aria-current="step">Connect</li><li>Install</li><li>Done</li></ol>
+
+  <section id="intro" class="card" hidden>
+    <h2 tabindex="-1">Before you start</h2>
+    <p>This works for a new board and for updates. Updates keep your saved game and settings.</p>
+    <h3>What you need</h3>
+    <ul class="plain">
+      <li>The <strong>Waveshare ESP32-S3-Touch-LCD-3.5B</strong>. Other boards won't work.</li>
+      <li>A USB-C cable that carries data (some cables only charge)</li>
+      <li>A computer, and a few minutes</li>
+    </ul>
+    <section class="caution" aria-labelledby="caution-title">
+      <h3 id="caution-title">Good to know</h3>
+      <ul>
+        <li>A first install replaces the software that came with the board. If you want to keep a copy, <a href="https://github.com/wavemoran/openslate#build-and-flash">save one first</a>.</li>
+        <li>Don't unplug the board during the install. If it does stop partway, you can run the installer again.</li>
+        <li>OpenSlate is a fan project, provided as is, without warranty.</li>
+      </ul>
+    </section>
+    <div class="actions"><button type="button" id="start" class="btn primary big">Start</button></div>
+  </section>
+
+  <div id="screen" class="card" hidden></div>
+
+  <details class="log">
+    <summary>Details</summary>
+    <p class="note">Technical log, for bug reports.</p>
+    <pre id="log" tabindex="0"></pre>
+    <button type="button" id="copy" class="quiet">Copy</button>
+  </details>
+</main>
+<footer>
+  <p class="disclaimer">OpenSlate is an independent fan project. It is not affiliated with or endorsed by Disney, Lucasfilm, Fantasy Flight Games or Waveshare.</p>
+  <p><a href="https://github.com/wavemoran/openslate/blob/main/SUPPORT.md">Get help</a></p>
+</footer>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
