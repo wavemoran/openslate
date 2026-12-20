@@ -13,50 +13,105 @@ void setUp(void)
 }
 void tearDown(void) {}
 
+#define CHARGING SLATE_CHARGE_START_CHARGING
+#define NORMAL   SLATE_CHARGE_START_NORMAL
+
 void test_start_decision_all_good(void)
 {
-    TEST_ASSERT_TRUE(slate_charge_mode_should_start(&in));
+    TEST_ASSERT_EQUAL(CHARGING, slate_charge_mode_decide(&in));
     in.percent = 0;
-    TEST_ASSERT_TRUE(slate_charge_mode_should_start(&in));
+    TEST_ASSERT_EQUAL(CHARGING, slate_charge_mode_decide(&in));
     in.percent = 100;
     in.source = SLATE_CHARGE_SRC_VBUS | 0x10 | 0x08;   // other bits do not matter
-    TEST_ASSERT_TRUE(slate_charge_mode_should_start(&in));
+    TEST_ASSERT_EQUAL(CHARGING, slate_charge_mode_decide(&in));
 }
 
 void test_start_decision_each_doubt_means_normal_start(void)
 {
     in.power_on_reset = false;
-    TEST_ASSERT_FALSE(slate_charge_mode_should_start(&in));
+    TEST_ASSERT_EQUAL(NORMAL, slate_charge_mode_decide(&in));
     setUp();
     in.pmic_ok = false;
-    TEST_ASSERT_FALSE(slate_charge_mode_should_start(&in));
+    TEST_ASSERT_EQUAL(NORMAL, slate_charge_mode_decide(&in));
     setUp();
     in.source_ok = false;
-    TEST_ASSERT_FALSE(slate_charge_mode_should_start(&in));
+    TEST_ASSERT_EQUAL(NORMAL, slate_charge_mode_decide(&in));
     setUp();
     in.battery_ok = false;
-    TEST_ASSERT_FALSE(slate_charge_mode_should_start(&in));
+    TEST_ASSERT_EQUAL(NORMAL, slate_charge_mode_decide(&in));
     setUp();
     in.source = 0;   // not powered on by USB
-    TEST_ASSERT_FALSE(slate_charge_mode_should_start(&in));
+    TEST_ASSERT_EQUAL(NORMAL, slate_charge_mode_decide(&in));
     setUp();
     in.source = SLATE_CHARGE_SRC_VBUS | SLATE_CHARGE_SRC_PWR_KEY;   // the key switched it on
-    TEST_ASSERT_FALSE(slate_charge_mode_should_start(&in));
+    TEST_ASSERT_EQUAL(NORMAL, slate_charge_mode_decide(&in));
     setUp();
     in.source = SLATE_CHARGE_SRC_PWR_KEY;
-    TEST_ASSERT_FALSE(slate_charge_mode_should_start(&in));
+    TEST_ASSERT_EQUAL(NORMAL, slate_charge_mode_decide(&in));
     setUp();
-    in.vbus_good = false;
-    TEST_ASSERT_FALSE(slate_charge_mode_should_start(&in));
+    in.vbus_good = false;   // a power-on reset with USB gone is not a power-off request
+    TEST_ASSERT_EQUAL(NORMAL, slate_charge_mode_decide(&in));
     setUp();
     in.battery_present = false;
-    TEST_ASSERT_FALSE(slate_charge_mode_should_start(&in));
+    TEST_ASSERT_EQUAL(NORMAL, slate_charge_mode_decide(&in));
     setUp();
     in.percent = -1;
-    TEST_ASSERT_FALSE(slate_charge_mode_should_start(&in));
+    TEST_ASSERT_EQUAL(NORMAL, slate_charge_mode_decide(&in));
     setUp();
     in.percent = 101;
-    TEST_ASSERT_FALSE(slate_charge_mode_should_start(&in));
+    TEST_ASSERT_EQUAL(NORMAL, slate_charge_mode_decide(&in));
+}
+
+void test_requested_restart_needs_no_power_on_source(void)
+{
+    in.power_on_reset = false;
+    in.restart_requested = true;
+    in.source = 0;
+    in.source_ok = false;
+    TEST_ASSERT_EQUAL(CHARGING, slate_charge_mode_decide(&in));
+    in.source = SLATE_CHARGE_SRC_PWR_KEY;   // even a latched key bit
+    in.source_ok = true;
+    TEST_ASSERT_EQUAL(CHARGING, slate_charge_mode_decide(&in));
+}
+
+void test_requested_restart_doubts(void)
+{
+    in.power_on_reset = false;
+    in.restart_requested = true;
+    in.pmic_ok = false;
+    TEST_ASSERT_EQUAL(NORMAL, slate_charge_mode_decide(&in));
+    in.pmic_ok = true;
+    in.battery_ok = false;
+    TEST_ASSERT_EQUAL(NORMAL, slate_charge_mode_decide(&in));
+    in.battery_ok = true;
+    in.battery_present = false;
+    TEST_ASSERT_EQUAL(NORMAL, slate_charge_mode_decide(&in));
+    in.battery_present = true;
+    in.percent = -1;
+    TEST_ASSERT_EQUAL(NORMAL, slate_charge_mode_decide(&in));
+}
+
+void test_requested_restart_without_usb_powers_off(void)
+{
+    in.power_on_reset = false;
+    in.restart_requested = true;
+    in.vbus_good = false;
+    TEST_ASSERT_EQUAL(SLATE_CHARGE_START_POWER_OFF, slate_charge_mode_decide(&in));
+    in.battery_present = false;   // VBUS gone is VBUS gone
+    TEST_ASSERT_EQUAL(SLATE_CHARGE_START_POWER_OFF, slate_charge_mode_decide(&in));
+    in.battery_ok = false;   // but an unread state is doubt
+    TEST_ASSERT_EQUAL(NORMAL, slate_charge_mode_decide(&in));
+}
+
+void test_off_restarts_only_when_everything_is_good(void)
+{
+    TEST_ASSERT_TRUE(slate_charge_mode_off_restarts(true, true, true, 0));
+    TEST_ASSERT_TRUE(slate_charge_mode_off_restarts(true, true, true, 100));
+    TEST_ASSERT_FALSE(slate_charge_mode_off_restarts(false, true, true, 50));
+    TEST_ASSERT_FALSE(slate_charge_mode_off_restarts(true, false, true, 50));
+    TEST_ASSERT_FALSE(slate_charge_mode_off_restarts(true, true, false, 50));
+    TEST_ASSERT_FALSE(slate_charge_mode_off_restarts(true, true, true, -1));
+    TEST_ASSERT_FALSE(slate_charge_mode_off_restarts(true, true, true, 101));
 }
 
 void test_key_press_starts_on_press_not_release(void)
@@ -181,6 +236,10 @@ int main(void)
     UNITY_BEGIN();
     RUN_TEST(test_start_decision_all_good);
     RUN_TEST(test_start_decision_each_doubt_means_normal_start);
+    RUN_TEST(test_requested_restart_needs_no_power_on_source);
+    RUN_TEST(test_requested_restart_doubts);
+    RUN_TEST(test_requested_restart_without_usb_powers_off);
+    RUN_TEST(test_off_restarts_only_when_everything_is_good);
     RUN_TEST(test_key_press_starts_on_press_not_release);
     RUN_TEST(test_key_bounce_does_not_start);
     RUN_TEST(test_key_held_at_the_first_sample_is_ignored_until_let_go);

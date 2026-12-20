@@ -210,6 +210,23 @@ board.
   - Never written: the charger registers. The power-off is the same write as
     for the key (`0x10` bit 0), made after two VBUS reads in a row without USB;
     if the board is still on 3 s later it tries again.
+- **Switching off while plugged in (firmware, not yet tried on the board).**
+  After the save and the dark screen, with USB and the battery good, the
+  power-off paths (hold, auto-off) do not write the PMIC. They leave a one-shot
+  request in RTC_NOINIT memory and call `esp_restart()`; the next start shows
+  the charging screen. On battery, or if the battery read fails, the board
+  switches off for real as before.
+  - The request counts only with reset reason `ESP_RST_SW` plus a magic pair,
+    and is cleared first thing in every start: flashing, a crash or a loop
+    cannot repeat it. The start then needs the PMIC id, VBUS good and a
+    valid battery, not register `0x20`. If USB was pulled meanwhile it switches
+    off (and starts the game only if that write fails).
+  - During the restart (about a second) the backlight pin (GPIO6) leaves the
+    PWM and is a floating input until `display_init` sets it up. Whether the
+    backlight stays dark depends on the board, unknown. The panel is not lit
+    again until its first frame is drawn.
+  - The earlier fact above (holding PWR while plugged in switches off and it
+    stays off) is the behavior before this change.
 - **Still to check:** the charging screen while the battery is really charging
   (below 100 %), and the current draw.
 - **Two players at once (2026-12-19):** 10 of 10 simultaneous taps counted on

@@ -3,8 +3,9 @@
 // starting the game. This module holds the decisions only (no hardware, no
 // clock of its own: time is passed in, uint32_t wraparound is handled).
 //
-// 1. slate_charge_mode_should_start: at startup, charging mode or a normal
-//    start. Any doubt is a normal start.
+// 1. slate_charge_mode_decide: at startup, charging mode or a normal start (or,
+//    for a requested restart whose USB is gone, a power-off). Any doubt is a
+//    normal start. slate_charge_mode_off_restarts: the switch-off side.
 // 2. slate_charge_mode_t: while the screen shows, turns samples of the key and
 //    of VBUS into START (leave charging mode and start the game) and
 //    POWER_OFF (USB is gone: switch off).
@@ -29,6 +30,8 @@ extern "C" {
 // other fields of that read are then ignored).
 typedef struct {
     bool power_on_reset;    // esp_reset_reason() == ESP_RST_POWERON
+    bool restart_requested; // reset reason software restart AND the one-shot request left by the
+                            // power-off path (switching off while USB is plugged in) was set
     bool pmic_ok;           // the PMIC answered with the right chip id
     bool source_ok;         // the power-on source register was read
     uint8_t source;         // that register
@@ -38,10 +41,26 @@ typedef struct {
     int percent;            // fuel gauge, 0..100; -1 if not valid
 } slate_charge_start_t;
 
-// True for charging mode: a power-on reset (flashing and every other reset
-// start the game), the PMIC says USB switched the board on and the key did
-// not, USB is good now, and the battery is present with a valid percent.
-bool slate_charge_mode_should_start(const slate_charge_start_t *in);
+typedef enum {
+    SLATE_CHARGE_START_NORMAL,    // start the game
+    SLATE_CHARGE_START_CHARGING,  // show the charging screen
+    SLATE_CHARGE_START_POWER_OFF, // a requested charging start, but USB is gone: switch off
+} slate_charge_start_decision_t;
+
+// Charging mode for a power-on reset (flashing and every other reset start the
+// game) when the PMIC says USB switched the board on and the key did not, USB is
+// good now, and the battery is present with a valid percent.
+// Also charging mode for a requested restart (the board was switched off while
+// plugged in): the power-on source is not needed, the rest is. If that restart
+// finds VBUS gone (read fine, battery read fine, VBUS not good): POWER_OFF.
+// Any other doubt, or any other reset: NORMAL.
+slate_charge_start_decision_t slate_charge_mode_decide(const slate_charge_start_t *in);
+
+// Switching off (hold or auto-off, after the save, the dark screen and the key
+// release): true when the board should restart into charging mode instead of
+// cutting power: the battery state was read, VBUS is good, the battery is
+// present and its percent valid. Any doubt: false, the real power-off.
+bool slate_charge_mode_off_restarts(bool read_ok, bool vbus_good, bool battery_present, int percent);
 
 typedef enum {
     SLATE_CHARGE_EVENT_NONE = 0,

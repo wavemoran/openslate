@@ -20,6 +20,7 @@ static const char *TAG = "openslate";
 
 void app_main(void)
 {
+    charge_mode_take_request();   // first: clears the one-shot request, whatever happens next
     ESP_LOGI(TAG, "OpenSlate %s", esp_app_get_description()->version);
 
     lv_indev_t *touch[DISPLAY_TOUCH_COUNT];

@@ -7,10 +7,26 @@
 
 #include <stdbool.h>
 
+// The very first thing in app_main, before anything that can fail: reads and
+// clears the one-shot request left by charge_mode_off_restart. A request counts
+// only if the reset reason is a software restart; it is cleared at every start,
+// so a crash or reset loop can never repeat it.
+void charge_mode_take_request(void);
+
+// The board is switching off (hold or auto-off, after the save, the dark screen
+// and the key release). If USB is plugged in and the battery state is good:
+// leave the one-shot request and restart into charging mode, and do not return.
+// Returns false (nothing done) on battery or in any doubt: the caller powers off
+// for real.
+bool charge_mode_off_restart(void);
+
 // Decide at startup. Call after display_init and the landscape rotation, before
 // the boot screen is drawn. Returns false (nothing changed on the screen) for a
 // normal start: any reset but power-on (flashing resets with another reason),
-// or any doubt about the PMIC, the power-on source, VBUS or the battery. On true
+// or any doubt about the PMIC, the power-on source, VBUS or the battery. Also
+// charging mode after a software restart requested by charge_mode_off_restart
+// (the power-on source is not needed then). If that restart finds USB gone, it
+// switches the board off here (it returns only if that does not work). On true
 // the charging screen is on the panel and the backlight is at 10 %; call
 // charge_mode_run next.
 bool charge_mode_enter(void);

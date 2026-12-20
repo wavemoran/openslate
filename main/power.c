@@ -4,6 +4,7 @@
 
 #include "battery.h"
 #include "board.h"
+#include "charge_mode.h"
 #include "counter.h"
 #include "display.h"
 #include "esp_io_expander.h"
@@ -68,10 +69,14 @@ bool power_read_key(bool *pressed)
 
 // The key is up and the hold is done (or auto-off is due). Cut power. This only
 // returns if the board is still running, so give up cleanly: light the screen
-// again. The hide call is harmless when no power-off screen is showing
+// again. With USB plugged in it restarts into charging mode instead of cutting
+// power (charge_mode.h). The hide call is harmless when no power-off screen is showing
 // (auto-off).
 static void power_off_or_recover(void)
 {
+    // Plugged in: restart into the charging screen instead (does not return).
+    // On battery or in doubt it returns false and the power goes off here.
+    (void)charge_mode_off_restart();
     for (int i = 0; i < OFF_TRIES; i++) {
         const esp_err_t err = pmic_power_off();
         if (err != ESP_OK) {

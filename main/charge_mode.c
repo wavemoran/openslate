@@ -1,6 +1,7 @@
 #include "charge_mode.h"
 
 #include "display.h"
+#include "esp_attr.h"
 #include "esp_log.h"
 #include "esp_lvgl_port.h"
 #include "esp_system.h"
@@ -32,23 +33,90 @@ static bool due(uint32_t now, uint32_t at)
     return (int32_t)(now - at) >= 0;
 }
 
+// The one-shot request that the power-off path leaves for the next start
+// (switching off while USB is plugged in). RTC_NOINIT memory survives a software
+// restart; a second, inverted word guards against garbage after a power loss.
+#define RESTART_MAGIC 0x43484731u
+static RTC_NOINIT_ATTR uint32_t s_magic;
+static RTC_NOINIT_ATTR uint32_t s_magic_inv;
+static bool s_requested;   // this start follows a request (software restart and the magic)
+
+#define READ_TRIES    3
+#define READ_GAP_MS   50
+#define OFF_TRIES     3
+#define OFF_WAIT_MS   500
+#define RECHECK_MS    100
+
+void charge_mode_take_request(void)
+{
+    s_requested = esp_reset_reason() == ESP_RST_SW && s_magic == RESTART_MAGIC && s_magic_inv == ~RESTART_MAGIC;
+    s_magic = 0;   // one shot: a crash or a loop can never repeat it
+    s_magic_inv = 0;
+}
+
+bool charge_mode_off_restart(void)
+{
+    pmic_battery_t b = { 0 };
+    const bool ok = pmic_read_battery(&b) == ESP_OK;
+    if (!slate_charge_mode_off_restarts(ok, ok && b.usb, ok && b.present, ok ? b.percent : -1)) {
+        return false;   // on battery, or in doubt: the real power-off
+    }
+    ESP_LOGI(TAG, "USB is plugged in: restarting into charging mode instead of powering off");
+    s_magic = RESTART_MAGIC;
+    s_magic_inv = ~RESTART_MAGIC;
+    // The backlight duty is 0 already (the screen went dark at HOLD_DONE). During
+    // the restart the LEDC output stops and GPIO6 is a floating input until
+    // display_init sets it up again: see docs/hardware.md.
+    esp_restart();
+}
+
+// A requested charging start found USB gone: switch off for real. Returns only
+// if the board stays on (then the game starts normally). Backlight is off.
+static void power_off_at_start(void)
+{
+    vTaskDelay(pdMS_TO_TICKS(RECHECK_MS));
+    pmic_battery_t b = { 0 };
+    if (pmic_read_battery(&b) != ESP_OK || b.usb) {
+        return;   // not sure, or USB is back: no power-off
+    }
+    ESP_LOGI(TAG, "USB was unplugged during the restart: powering off");
+    for (int i = 0; i < OFF_TRIES; i++) {
+        if (pmic_power_off() == ESP_OK) {
+            vTaskDelay(pdMS_TO_TICKS(OFF_WAIT_MS));
+        } else {
+            vTaskDelay(pdMS_TO_TICKS(READ_GAP_MS));
+        }
+    }
+    ESP_LOGE(TAG, "the board did not power off; starting normally");
+}
+
 bool charge_mode_enter(void)
 {
-    slate_charge_start_t in = { .power_on_reset = esp_reset_reason() == ESP_RST_POWERON, .percent = -1 };
-    if (!in.power_on_reset) {
-        return false;   // flashing, a crash or a software reset: start the game, leave the PMIC alone
+    const bool requested = s_requested;
+    slate_charge_start_t in = { .power_on_reset = esp_reset_reason() == ESP_RST_POWERON,
+                                .restart_requested = requested, .percent = -1 };
+    if (!in.power_on_reset && !requested) {
+        return false;   // flashing, a crash or any other reset: start the game, leave the PMIC alone
     }
     in.pmic_ok = pmic_init(display_i2c_bus()) == ESP_OK;
-    if (in.pmic_ok) {
+    for (int i = 0; in.pmic_ok && i < (requested ? READ_TRIES : 1) && !in.battery_ok; i++) {
+        if (i > 0) {
+            vTaskDelay(pdMS_TO_TICKS(READ_GAP_MS));
+        }
         in.source_ok = pmic_power_on_source(&in.source) == ESP_OK;
         in.battery_ok = pmic_read_battery(&s_batt) == ESP_OK;
         in.vbus_good = s_batt.usb;
         in.battery_present = s_batt.present;
         in.percent = s_batt.percent;
     }
-    ESP_LOGI(TAG, "power-on reset: pmic %d, source 0x%02X (read %d), battery read %d, vbus %d, present %d, %d%%",
-             in.pmic_ok, in.source, in.source_ok, in.battery_ok, in.vbus_good, in.battery_present, in.percent);
-    if (!slate_charge_mode_should_start(&in)) {
+    ESP_LOGI(TAG, "%s: pmic %d, source 0x%02X (read %d), battery read %d, vbus %d, present %d, %d%%",
+             requested ? "switch-off restart" : "power-on reset", in.pmic_ok, in.source, in.source_ok,
+             in.battery_ok, in.vbus_good, in.battery_present, in.percent);
+    const slate_charge_start_decision_t decision = slate_charge_mode_decide(&in);
+    if (decision == SLATE_CHARGE_START_POWER_OFF) {
+        power_off_at_start();
+    }
+    if (decision != SLATE_CHARGE_START_CHARGING) {
         return false;
     }
 
