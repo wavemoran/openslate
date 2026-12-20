@@ -195,8 +195,10 @@ board.
     sets none of them.
 - **Gauge on battery (2026-12-19):** the percent slowly drops, as it should.
 - **Still to check:** the gauge while charging, charging while off and the
-  current draw. Two fingers on the board (the counting, the hold and the ring
-  with the second finger) work on the host; the board test is still to do.
+  current draw.
+- **Two players at once (2026-12-19):** 10 of 10 simultaneous taps counted on
+  both panels; a hold with taps beside it, the ring with a second finger, quick
+  taps and History scrolling all work.
 
 ## Power plan
 
