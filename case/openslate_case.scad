@@ -51,7 +51,7 @@ usb_depth  = 8.7;    // USB-C center below glass top, +x end, centered
 usb_open_w = 12.6;   // room for a cable's plastic overmold
 usb_open_h = 7.2;
 
-// Side buttons on the +y edge: PWR is at x = 25, BOOT at 16.5, RST at 8.
+// Side buttons on the +y edge: PWR is at x = 25, RESET at 16.5, BOOT at 8.
 // Add a position to this list to open the wall for that button too.
 btn_x         = [25.0];
 btn_depth     = 8.2;                // button center below glass top

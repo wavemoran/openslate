@@ -68,10 +68,12 @@ also work for the flex case, but it bends less.
 
 ## Put it together
 
-1. **Check the battery plug first.** Find the BAT socket on the back of the
-   board; an identical socket is for a speaker. The battery's red
-   wire must line up with the "+" beside the BAT socket. Sellers do not all wire
-   these plugs the same way, and **a reversed battery can damage the board**.
+1. **Check the battery plug first.** Find the socket marked **BAT** on the back
+   of the board, near the USB-C end and across from the buttons. Do not use
+   RTC_BKP right beside it, whose "+" is on the other side, or SPK by the
+   buttons. The battery's red wire must line up with the "+" at the BAT socket.
+   Sellers do not all wire these plugs the same way, and **a reversed battery can
+   damage the board**.
 2. Lay the battery flat between the low ribs on the floor, with the wires
    leaving through a gap at one end. Put the foam tape on top of it.
 3. Plunger case only: drop one pin into the hole from the inside, with its wide
