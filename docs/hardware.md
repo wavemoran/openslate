@@ -1,7 +1,8 @@
 # Hardware
 
 OpenSlate targets the **Waveshare ESP32-S3-Touch-LCD-3.5B** (SKU 31137, the
-standard version without a case) in a 3D-printed case with an internal LiPo.
+standard version without a case) in a 3D-printed case with an internal
+LiPo. The case files are not in this repository.
 
 Sources: Waveshare's [product page](https://www.waveshare.com/esp32-s3-touch-lcd-3.5b.htm?sku=31137),
 [documentation](https://docs.waveshare.com/ESP32-S3-Touch-LCD-3.5B), the V2
@@ -21,7 +22,7 @@ schematic and the BSP in Waveshare's
 | IO expander | **TCA9554** at address `0x20` (A0..A2 low) |
 | Other | QMI8658 IMU, PCF85063 RTC, ES8311 audio codec with speaker socket and microphone, microSD (1-bit SDMMC), DVP camera connector |
 | USB | USB-C on the ESP32-S3's native USB (USB-Serial-JTAG), so the browser installer approach from OpenPuck applies (verified: it enumerates as USB-Serial-JTAG) |
-| Battery | MX1.25 2-pin socket (BAT) on the back, charged by the AXP2101. The build uses a 603450 1200 mAh LiPo. Check polarity before plugging in; see the BOM. |
+| Battery | MX1.25 2-pin socket (BAT) on the back, charged by the AXP2101. The build uses a 603450 1200 mAh LiPo. **Check the polarity before plugging in**; connectors are not wired the same way by every seller. |
 
 ## Pin map
 
@@ -64,7 +65,7 @@ schematic and the BSP in Waveshare's
   AXP2101's PWRON pin, so power on and hard power off (long press) are handled
   by the PMIC itself, and the firmware can turn the system off through the
   PMIC. A short press is visible on EXIO6 or in the AXP2101's IRQ status
-  registers, so it can still be "back" as on OpenPuck.
+  registers; the firmware reads EXIO6 and uses it as "back", as on OpenPuck.
 - **Battery data comes from the AXP2101** (voltage and fuel gauge over I2C),
   not from an ADC divider. The firmware reads the fuel gauge percent (reg
   0xA4), battery present, VBUS good and charging (regs 0x00, 0x01) every 10 s
@@ -78,13 +79,13 @@ schematic and the BSP in Waveshare's
 - **Two fingers (verified 2026-12-19).** Waveshare's driver reports one point,
   but the vendor read has room for two, with stable ids 0 and 1 (see "Touch
   reads"). Three or more fingers were not tested.
-- **Unused parts to keep off:** camera (hold CAM_PWDN high), speaker
-  amplifier (PA_CTRL low), codec, IMU and SD card, unless a feature needs
-  them. Measure the idle current with each one off.
+- **Unused parts:** the firmware holds the camera powered down (CAM_PWDN
+  high), the speaker amplifier off (PA_CTRL low) and the SD card deselected.
+  The codec, IMU and RTC are left alone. Their idle current is not measured.
 
 ## Case and orientation
 
-The case (`waveshare_3.5b_case.scad`, 96.6 × 65.2 × 20.1 mm) puts the three
+The case (96.6 × 65.2 × 20.1 mm) puts the three
 side buttons on one long edge and the USB-C opening on a short end. In play:
 
 | Players | How the board sits | Seats |
@@ -101,7 +102,7 @@ board.
 ## Measured on the first board (2026-11-30)
 
 - **Chip:** ESP32-S3 (QFN56) rev v0.2, 16 MB flash, 8 MB octal PSRAM, matching
-  the build. The stock Waveshare firmware is backed up outside the repo.
+  the build. The stock firmware was backed up first.
 - **Expander:** the esp_io_expander driver refuses levels on input pins, so
   the directions are set first. The TCA9554's latch powers up high, so every
   output is briefly high before it is set.

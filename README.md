@@ -33,7 +33,7 @@ yourself.
 - **Running change** shows how much a burst of taps added up to.
 - **Round timer** from 5 to 90 minutes, then overtime. It keeps going when you
   reset the game, for best-of-three rounds.
-- **History** of every change in the game.
+- **History** of the last 200 changes in the game.
 - **Players:** a name, up to three aspect icons and colors for each, remembered
   separately for each number of players.
 - **Battery** display, adjustable brightness and auto-off.
@@ -54,8 +54,12 @@ With its environment active and the board connected over USB:
 idf.py build flash
 ```
 
-This replaces the software that came with the board. Back it up first if you
-want to be able to go back.
+This replaces the software that came with the board. To be able to go back, save
+a copy of it first:
+
+```sh
+esptool --chip esp32s3 read-flash 0 0x1000000 stock-backup.bin
+```
 
 ## Run the tests
 

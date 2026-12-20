@@ -286,7 +286,7 @@ static void panel_init(void)
 // TODO: measure on the device whether partial windows (a dirty rectangle at an
 // arbitrary row) work, or whether the controller's column/row window can be set
 // some other way. Until then a one-digit tap costs a full-frame transfer
-// (about 15 ms at 40 MHz QSPI, to be measured) plus the packing time. If
+// (18.6 to 19.9 ms, measured with the packing overlapped). If
 // partial windows turn out to work, change only this function (and the render
 // mode in display_init).
 static void flush_frame(lv_display_t *disp, const uint16_t *frame)

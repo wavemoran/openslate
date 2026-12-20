@@ -1,12 +1,12 @@
-# OpenSlate UI spec (v0.1 design handoff)
+# OpenSlate UI spec
 
 OpenSlate is open-source firmware for a 1–4 player touch-screen **damage counter for Star Wars: Unlimited**. It runs on a Waveshare ESP32-S3-Touch-LCD-3.5B (320 × 480 IPS, capacitive touch) in a printed case, lying flat on the table between the players. It is the rectangular sibling of OpenPuck (a round 1–2 player counter) and shares its look and habits.
 
-This folder is the design handoff:
+This spec describes the screens as the firmware draws them. The folder also holds the original v0.1 design:
 
-- `screens/*.png`: every screen at exact device pixels (1:1). **These are the source of truth for layout.**
+- `screens/*.png`: every screen at exact device pixels (1:1). They are the source of truth for layout **except where an owner decision below says otherwise**; the decisions are newer, and the pictures were not redrawn. `tools/golden.py` lists the scenes that differ and why.
 - `html/*.html`: the same screens as plain HTML/CSS. Open one in a browser, or read it for exact positions, sizes and colors.
-- `icons/*.png`: the six aspect icons (vigilance, command, aggression, cunning, villainy, heroism). They need converting to small bitmaps for the firmware.
+- `icons/*.png`: the six aspect icons (vigilance, command, aggression, cunning, villainy, heroism). `tools/gen_images.py` converts them to small bitmaps for the firmware.
 
 ---
 
@@ -16,12 +16,12 @@ This folder is the design handoff:
 | --- | --- | --- |
 | Screen | 3.5" IPS, 320 × 480 native (portrait), ~165 ppi | 1 px ≈ 0.15 mm. Touch targets ≥ 44 × 44 px (~7 mm). |
 | Color | RGB565 | No alpha blending in the design: every tint is a solid, pre-blended color. No gradients (they band). |
-| Display bus | QSPI, ~40 MHz, **no hardware rotation** | A full-screen redraw costs ~15 ms to send plus drawing (to be measured). Redraw only what changed (one panel's number, the hub's time). No full-screen animated transitions. |
-| Touch | Capacitive, polled over I2C | Generous targets. Expect a short delay on the first touch after the screen sleeps. Multi-touch: two fingers are supported (the controller reports two with stable ids), so two players can tap at the same moment and both count; three or more are not tested. |
+| Display bus | QSPI, ~40 MHz, **no hardware rotation** | Sending a full frame takes about 19 ms, plus drawing. Redraw only what changed (one panel's number, the hub's time). No full-screen animated transitions. |
+| Touch | Capacitive, polled over I2C | Generous targets. Multi-touch: two fingers are supported (the controller reports two with stable ids), so two players can tap at the same moment and both count; three or more are not tested. |
 | Buttons | Power (hold 0.5 s shows the power-off screen, hold 2 s = off, short press = **back**), BOOT, reset, all on one long edge | Every screen still needs an on-screen way back. |
-| Fonts | One family, Atkinson Hyperlegible Next **Bold**, pre-rendered at fixed sizes | Six sizes (below). The 236, 200 and 88 px sizes only need digits and `+ −`. |
+| Fonts | One family, Atkinson Hyperlegible Next **Bold**, pre-rendered at fixed sizes | Eight sizes (below). The 236, 200 and 88 px sizes only need digits and `+ −`. |
 
-Panels face different players, so text is drawn at 0°, 90° or 180°. The display has no hardware rotation, so this must be done in software. Choose an approach that keeps per-tap redraws small, e.g. pre-rotated glyph caches, or rendering each panel into its own buffer and blitting it rotated.
+Panels face different players, so text is drawn at 0° or 180°. The display has no hardware rotation, so this is done in software, and only what changed is redrawn (see `docs/hardware.md`).
 
 ## 2. Tokens
 
@@ -53,7 +53,7 @@ Panels face different players, so text is drawn at 0°, 90° or 180°. The displ
 
 On a panel that isn't the default, all of that panel's chrome (name, −/+ hints, running change) uses the panel's text color. On default panels the hints are MUTED and the running change is AMBER.
 
-**Type scale** (Atkinson Hyperlegible Next Bold): 22 (the 2P name; the second 1P name size), 236 (damage, 1P), 200 (damage, 2P), 88 (damage in small frames), 64 (big card numbers, e.g. timer), 28 (running change, −/+ hints, card headings, the 1P name), 17 (names, labels, buttons), 13 (secondary text).
+**Type scale** (Atkinson Hyperlegible Next Bold): 236 (damage, 1P), 200 (damage, 2P), 88 (damage in small frames), 64 (big card numbers, e.g. timer), 28 (running change, −/+ hints, card headings, the 1P name), 22 (the 2P name; the second 1P name size), 17 (other names, labels, buttons), 13 (secondary text).
 
 ## 3. Seating and panel geometry
 
@@ -66,26 +66,26 @@ Seams are 2 px AMBER. Seat order: see the owner decision below. Each panel is la
 | 3 | Landscape, the 4P board with one empty seat | P1 near-left and P2 near-right upright, P3 far-left at 180°; the far-right seat is empty (black, not a counting target) | 239 × 159 |
 | 4 | Landscape 2 × 2 | P1 near-left upright, P2 near-right upright, P3 far-left 180°, P4 far-right 180°; each 239 × 159 | 239 × 159 |
 
-**Owner decision (2026-11-21):** the T-shaped 3P layout and its 90° end seat were dropped. Three players use the 4P board with one seat empty, so no panel, card or menu is ever drawn at 90°. Everything below that mentions the 3P end seat (big-frame rules for it, the `07` ring, portrait end-seat cards, the "3P end seat" setting) no longer applies. The firmware uses LVGL 9.6, like OpenPuck.
+**Owner decision (2026-11-21):** the T-shaped 3P layout and its 90° end seat were dropped. Three players use the 4P board with one seat empty, so no panel, card or menu is ever drawn at 90°. The `07` ring and the "3P end seat" setting in the pictures no longer apply. The firmware uses LVGL 9.6, like OpenPuck.
 
 **Owner decision (2026-11-30): seat order.** The seats are numbered from the near side (the bottom half, rotation 0) and then the far side (the top half, rotation 180), left to right as seen from the near side. 4P: P1 near-left, P2 near-right, P3 far-left, P4 far-right. 3P: the same board with the far-right seat empty. 2P: P1 near (bottom, upright), P2 far (top, 180°). 1P is unchanged. This replaces the clockwise order shown in the reference PNGs (`03`, `04`, `05`, `06`, `07` and anything else that shows a board), and the default names and colors below (§7) replace theirs too: the PNGs in `docs/design/screens` predate these decisions and still show the old order. `tools/golden.py` lists the scenes that deviate for this reason.
 
 ## 4. Counter panel
 
-Coordinates are in the player's frame. "Small" = 239 × 159, "big" = 320 × 239 (2P and the 3P end seat).
+Coordinates are in the player's frame. "Small" = 239 × 159, "big" = 320 × 239 (2P).
 
 | Element | Small frame | Big frame |
 | --- | --- | --- |
 | Aspect icons | Up to 3, 16 × 18 each, **stacked vertically**, gap 3, top 10 / left 10 | 28 × 32, gap 3, top 12 / left 6 (1P: 40 × 45, gap 4, top 14 / left 16) |
-| Name | 17 px, centered horizontally, top 10 | 17 px, top 12 |
-| Running change | 28 px, centered, top 30 | 28 px, centered, top 52 |
+| Name | 17 px, centered horizontally, top 10 | 2P: 22 px, right 12, top 12. 1P: 28 px, centered, top 22 |
+| Running change | 28 px, centered, top 30 | 28 px, centered, top 52 (1P: top 62) |
 | −/+ hints | 28 px, left 12 / right 12, vertically centered in the area below `top 30` | left/right 16, area below `top 65` |
 | Damage | 88 px, centered in the area below `top 30` | 2P: 200 px, centered in the area below `top 65`. 1P: 236 px, centered in the area below `top 37` |
 
 Placement rules (these came out of review, so follow them):
 
 1. **Icons sit top left.** They move to the **top right** only where the center hub would cover them. Today that's P2 (near-right) and P3 (far-left), the same in 3P and 4P. Compute it from the hub's rectangle, don't hard-code it.
-2. **The name is centered at the top.** If the hub would cover it, push the name down below the hub and shift the damage area down to match. Today that's the 3P end seat: name top 52, damage area from top 72.
+2. **The name is centered at the top** in 1P, 3P and 4P, clear of the hub.
 3. **In 2P the names sit top right** (right 12), because the hub sits on the seam at the center of both frames' top edges.
 4. **2P battery** (when enabled) sits on the seam at the far right: right 6, vertically centered on the seam, BG behind it, 13 px MUTED "80%" plus a battery glyph.
 
@@ -93,7 +93,7 @@ Placement rules (these came out of review, so follow them):
 
 **Bigger numbers (owner decisions 2026-12-19, three times).** 2P went from 128 to 188 and then 200 px (200 is the largest that lets the number sit 6 px or more higher than at 188 with 8 px clear of the running change; 204 would have allowed only 5), 1P from 128 to 236 px. The running change in 2P sits at top 52 (it clears a 22 px name below the hub by 8 px with a descender, 13 without) and the damage areas start at top 65 (2P) and top 37 (1P). In the 2P near seat the number's center is 6.5 px higher than at 188. Measured with 88, 99 and 20, 1 to 3 icons and a +20 running change: 1P keeps 12 px from the running change above and 13 px from the pill below; 2P keeps 8 px from the running change, 17 px from the panel edge, 10 px from the 28 × 32 icons (third icon included) and 12 px from the − hint; the name keeps 8 px or more from the hub (2P, below it), the icons, the battery and the running change (22 px in 1P). The −/+ hints stay on the number's middle line. 3P and 4P keep 88 px.
 
-**2P facing (owner decision 2026-12-19).** Setting "2P facing" (in the Game setup card, see card 09/10): **Opposite** (default; P2's panel is turned 180 toward the far player, exactly as before) or **Same way** (both panels upright for P1). Same way changes only how P2's panel is drawn and read: P2 stays the far panel with its own seat, colors, score, history and timer; its minus is on P1's left and its plus on P1's right, and the tap and hold areas are the halves of what is drawn. In the upright far panel the frame's top is the panel's far edge and the hub and the seam battery are at its **bottom**, so the layout is its own: aspect icons 28 × 32 top left (top 12, left 6), the name right aligned in the top row (22 px if it fits in the 266 px between the icons and the right margin; the name never moves below the hub there), the running change at top 37, and the damage area from top 60 down to the hub's top (frame y 218), the 188 px number centered in it. Measured (88/99, +3/+20, 1 to 3 icons): the 200 px numbers and 22 px names of the other seat fit unchanged. The name ends 13 px (10 with a descender) above the running change, the number keeps 10 px from the running change above and 10 px from the hub below (the seam battery sits lower), 44 px from the left and right edges (10 px from the icons) and 12 px from the −/+ hints. Everything opened from P2's panel (player card, color, keyboard, ring menu, hints, History) faces P1, because it follows the panel's rotation; names off and the hold on the name's spot work the same (the spot is at the top right of the screen). The hub opens the ring for P1 as always. 1P, 3P and 4P are unaffected. The choice is saved the moment it is tapped and the board uses it when the card closes (Back or Start); changing only the facing never starts a game and changes no score, timer or history.
+**2P facing (owner decision 2026-12-19).** Setting "2P facing" (in the Game setup card, see card 09/10): **Opposite** (default; P2's panel is turned 180 toward the far player, exactly as before) or **Same way** (both panels upright for P1). Same way changes only how P2's panel is drawn and read: P2 stays the far panel with its own seat, colors, score, history and timer; its minus is on P1's left and its plus on P1's right, and the tap and hold areas are the halves of what is drawn. In the upright far panel the frame's top is the panel's far edge and the hub and the seam battery are at its **bottom**, so the layout is its own: aspect icons 28 × 32 top left (top 12, left 6), the name right aligned in the top row (22 px if it fits in the 266 px between the icons and the right margin; the name never moves below the hub there), the running change at top 37, and the damage area from top 60 down to the hub's top (frame y 218), the 200 px number centered in it. Measured (88/99, +3/+20, 1 to 3 icons): the 200 px numbers and 22 px names of the other seat fit unchanged. The name ends 13 px (10 with a descender) above the running change, the number keeps 10 px from the running change above and 10 px from the hub below (the seam battery sits lower), 44 px from the left and right edges (10 px from the icons) and 12 px from the −/+ hints. Everything opened from P2's panel (player card, color, keyboard, ring menu, hints, History) faces P1, because it follows the panel's rotation; names off and the hold on the name's spot work the same (the spot is at the top right of the screen). The hub opens the ring for P1 as always. 1P, 3P and 4P are unaffected. The choice is saved the moment it is tapped and the board uses it when the card closes (Back or Start); changing only the facing never starts a game and changes no score, timer or history.
 
 Behavior:
 
@@ -127,14 +127,14 @@ Sectors, clockwise from the top. Each has a 17 px label and a 13 px MUTED value 
 | Upper right | Timer | "41:08 left" | Timer card |
 | Lower right | Game setup | "4 players" | Game setup card |
 | Bottom | Settings | "battery 80%" | Settings card |
-| Lower left | Players | "names · icons" | Player picker (not yet designed), then the player card |
+| Lower left | Players | "names · icons" | The opener's own player card (see §10) |
 | Upper left | Reset | "start over" | Reset card |
 
 **Back:** a short press of power always goes back one step. Every card also has an on-screen back: a VIOLET chevron plus the title, 44 px tall, top left. From a card opened in the ring menu, both go back to the ring menu, and from there to the counter (owner, 2026-12-19, after trying the board). A card opened by holding a name goes back to the counter. Finishing a card (Done on the player card, Start, Reset game) goes straight to the counter.
 
 ## 7. Cards
 
-Cards fill the screen and face their opener. **Cards facing a 2P player or the 3P end seat are portrait (320 × 480 in the player's frame).** Only Game setup has a portrait layout so far (`10`); derive the others the same way (stack the columns).
+Cards fill the screen and face their opener. **Cards facing a 2P player are portrait (320 × 480 in the player's frame).** Only Game setup has a portrait picture (`10`); the others stack their columns the same way.
 
 Common: padding 12/16, gaps 12, buttons ≥ 44 px tall. Primary button VIOLET with VIOLET_INK text; secondary PANEL with a LINE_STRONG border; selected tile VIOLET_PRESSED with a 2 px VIOLET border.
 
@@ -149,9 +149,9 @@ Common: padding 12/16, gaps 12, buttons ≥ 44 px tall. Primary button VIOLET wi
 - **17 Hold to power off:** a ring around the mark fills while power is held. Only the ring, mark and text show, on black: no dim seams (owner decision 2026-12-19; the reference PNG still shows them). "Keep holding to turn off" / "Let go to cancel". It faces the power-button edge. It appears after 0.5 s of holding; the ring fills from 0.5 s to 2 s. Letting go before 2 s cancels (and is not a "back"). At 2 s the game is saved and the screen goes dark; power cuts when the key is released. With USB plugged in the board does not go dark for good: it restarts into card 18 (owner decision 2026-12-19).
 - **18 Charging** (off and plugged in): a battery outline with 5 segments (VIOLET filled, VIOLET_PRESSED empty) and "62%" (64 px) with "charging". Dim (~10%). Only the next segment blinks once a second.
 
-  **When it shows (owner brief 2026-12-19):** plugging USB into a switched-off board powers it on by itself; the app then shows this screen instead of the boot screen and the game. It shows only after a power-on of that kind (not after flashing, a crash or a restart, and not if anything about the power chip or battery is unclear). The screen stays dark until it is drawn, then dims to 10 %. Touch does nothing. Percent and charging refresh every 10 s. A press of PWR starts the game normally (boot screen first); that press is not "back" and holding it does not switch off. Unplugging USB switches the board off. Switching off with a hold of PWR, or by auto-off, while USB is plugged in ends on this screen too (owner decision 2026-12-19; tried on the board): the game is saved as for any power-off, the screen goes dark, and the board restarts into this screen at 10 %. It stays until PWR (starts the game) or unplugging (off). On battery the board switches off for real.
+  **When it shows (owner decision 2026-12-19):** plugging USB into a switched-off board powers it on by itself; the app then shows this screen instead of the boot screen and the game. It shows only after a power-on of that kind (not after flashing, a crash or a restart, and not if anything about the power chip or battery is unclear). The screen stays dark until it is drawn, then dims to 10 %. Touch does nothing. Percent and charging refresh every 10 s. A press of PWR starts the game normally (boot screen first); that press is not "back" and holding it does not switch off. Unplugging USB switches the board off. Switching off with a hold of PWR, or by auto-off, while USB is plugged in ends on this screen too (owner decision 2026-12-19; tried on the board): the game is saved as for any power-off, the screen goes dark, and the board restarts into this screen at 10 %. It stays until PWR (starts the game) or unplugging (off). On battery the board switches off for real.
 
-  **Wording not in the design (decided in the brief, to confirm):** at 100 % and not charging the word is "charged" (all 5 segments lit, no blink). Plugged in but not charging below 100 % it is "plugged in" (percent kept, no blink).
+  **Wording that is not in the pictures:** at 100 % and not charging the word is "charged" (all 5 segments lit, no blink). Plugged in but not charging below 100 % it is "plugged in" (percent kept, no blink).
 
 ## 8. Persistence and defaults
 
@@ -159,22 +159,22 @@ Saved across power cycles:
 
 - **Per player count:** counting mode, and each seat's name, icons (ordered, up to 3) and colors.
 - **Settings:** brightness, auto-off, battery display, names on/off, timer length and on/off, and the 2P facing (set in Game setup). The saved format is version 4 (version 4 adds the 2P facing byte; versions 3 and 2 still load with every name, color and setting kept, facing Opposite and, for version 2, names On; a saved timer length of 95, the old longest, loads as 90).
-- **Auto-off (owner decision 2026-12-19):** when on (default 15 min; choices Off, 5, 15, 30, 60 and 90; the - and + buttons roll over in both directions: 90 + gives Off, Off + gives 5, 5 - gives Off, Off - gives 90; brightness stops at its ends; owner decisions 2026-12-19). A value an older firmware saved (1, 2, 10, 20 or 45 minutes) still loads and works as saved, and + or - moves from it to the next choice in that direction (45 + gives 60, 45 - gives 30, 1 - gives Off); the saved format stays version 3, the board saves and switches itself off after that long with no touch and no press of PWR. Until then the screen stays at the set brightness: no dimming, no dark idle state, and every touch counts as normal. A running game timer, overtime included, keeps the board on until it is paused, reset or turned off; then the full idle time starts again. Changing the setting also starts the idle time again. It works the same on USB power and on battery, except that with USB plugged in it ends on the charging screen (card 18), where auto-off does not run. PWR switches the board on again.
+- **Auto-off (owner decision 2026-12-19):** when on, the board saves and switches itself off after the set time with no touch and no press of PWR. The choices are Off, 5, 15 (default), 30, 60 and 90 minutes, and the − and + buttons roll over in both directions: 90 + gives Off, Off + gives 5, 5 − gives Off, Off − gives 90. (Brightness stops at its ends.) A value an older firmware saved (1, 2, 10, 20 or 45 minutes) still loads and works as saved, and + or − moves from it to the next choice in that direction (45 + gives 60, 45 − gives 30, 1 − gives Off). Until then the screen stays at the set brightness: no dimming, no dark idle state, and every touch counts as normal. A running game timer, overtime included, keeps the board on until it is paused, reset or turned off; then the full idle time starts again. Changing the setting also starts the idle time again. It works the same on USB power and on battery, except that with USB plugged in it ends on the charging screen (card 18), where auto-off does not run. PWR switches the board on again.
 - **Timer length:** default 55 min.
 
 Reset keeps everything above, including the timer, and clears damage and history; the saved timer is refreshed with the zeros, so a power cycle right after a reset restores both (the timer comes back paused with its time).
 
 ## 9. Not in scope
 
-Life totals, poison, commander damage and damage mode were all removed. There's also no low-battery screen, no identity stripes, and nothing from MetalFab's Life Board (code, art, screens or names).
+Life totals, poison, commander damage and damage mode. There's also no low-battery screen and no identity stripes. Nothing is taken from any other product's firmware (code, art, screens or names).
 
-## 10. Decisions on the former open questions (owner, 2026-11-21)
+## 10. Other decisions (owner, 2026-11-21)
 
 1. **Players sector** opens the opener's own card directly. Other seats' cards open by holding their name. A seat picker can come later behind the same hook.
 2. **Base HP:** not tracked. No defeated state.
 3. **Star Wars: Unlimited extras:** no initiative marker, and no round counter for now.
 4. **Reset** keeps the confirm card (`08`).
-5. **Discovering the holds:** both of these, not yet drawn:
+5. **Discovering the holds:** both of these are in the firmware, but not in the pictures:
    - A tap on the hub or on a name shows a short hint facing that player ("Hold for menu" / "Hold to edit"), which fades after about 1.5 s.
    - While the hub is pressed, its outline fills with VIOLET over the hold time, like the power-off ring.
    - The text style and placement still need a quick design pass.

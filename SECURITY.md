@@ -17,6 +17,6 @@ Only the latest release is supported. Please update to it before reporting.
 
 ## What counts
 
-OpenSlate is not expected to use Wi-Fi or Bluetooth, so the most likely
+OpenSlate does not use Wi-Fi or Bluetooth, so the most likely
 problems are about saved data being read back or the build and release
 process. Report anything you think could harm an owner or their device.
