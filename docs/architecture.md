@@ -55,6 +55,8 @@ app that drives it, with LVGL 9.6, is in `main/`.
 starts. `tools/screenshots.sh` builds the same UI files for your computer with
 the hardware stubbed out.
 
+The website and browser installer are in `site/` (see `website.md`).
+
 ## Coordinates
 
 `slate_core` works in the spec's logical screen: 480 x 320 landscape for 1, 3

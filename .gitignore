@@ -3,7 +3,7 @@ build/
 build-host/
 build-dev/
 build-screenshots/
-build-installer/
+build-site/
 sdkconfig
 sdkconfig.old
 managed_components/
