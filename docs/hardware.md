@@ -210,7 +210,7 @@ board.
   - Never written: the charger registers. The power-off is the same write as
     for the key (`0x10` bit 0), made after two VBUS reads in a row without USB;
     if the board is still on 3 s later it tries again.
-- **Switching off while plugged in (firmware, not yet tried on the board).**
+- **Switching off while plugged in (verified 2026-12-19, hold and auto-off).**
   After the save and the dark screen, with USB and the battery good, the
   power-off paths (hold, auto-off) do not write the PMIC. They leave a one-shot
   request in RTC_NOINIT memory and call `esp_restart()`; the next start shows
@@ -222,11 +222,23 @@ board.
     valid battery, not register `0x20`. If USB was pulled meanwhile it switches
     off (and starts the game only if that write fails).
   - During the restart (about a second) the backlight pin (GPIO6) leaves the
-    PWM and is a floating input until `display_init` sets it up. Whether the
-    backlight stays dark depends on the board, unknown. The panel is not lit
-    again until its first frame is drawn.
+    PWM and floats. A floating GPIO6 lights the backlight: the owner saw a
+    bright flash there (2026-12-19), and also at every power-on before the boot
+    logo.
   - The earlier fact above (holding PWR while plugged in switches off and it
     stays off) is the behavior before this change.
+- **Backlight flash fixes (2026-12-19, not yet tried on the board).**
+  - Restart: before `esp_restart()` the app stops the PWM, drives GPIO6 low as a
+    plain output and holds the pad (`display_backlight_hold_off`). The hold
+    survives resets, so `backlight_init` always releases it, with the pin
+    driven low first and the PWM taking over at duty 0.
+  - Power-on: a bootloader hook (`bootloader_components/backlight_off`) drives
+    GPIO6 low with five register writes before anything else in the second
+    stage bootloader. The ROM's own start (tens of ms) is before it and cannot
+    be covered.
+  - The bootloader changed, so flash it too (a full flash, not just the app).
+    A build directory made before the new component needs
+    `rm -rf build/bootloader` once.
 - **Still to check:** the charging screen while the battery is really charging
   (below 100 %), and the current draw.
 - **Two players at once (2026-12-19):** 10 of 10 simultaneous taps counted on

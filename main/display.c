@@ -16,6 +16,7 @@
 #include "esp_lcd_panel_io.h"
 #include "esp_lcd_panel_ops.h"
 #include "esp_log.h"
+#include "esp_rom_gpio.h"
 #include "esp_lvgl_port.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
@@ -23,6 +24,7 @@
 #include "freertos/task.h"
 #include "frame_pack.h"
 #include "slate_touch.h"
+#include "soc/gpio_sig_map.h"
 
 static const char *TAG = "display";
 
@@ -98,8 +100,31 @@ static void expander_init(void)
 
 // ---- Backlight ----
 
+_Static_assert(BOARD_PIN_BACKLIGHT == GPIO_NUM_6,
+               "bootloader_components/backlight_off drives GPIO6 low at power-on: update it with the pin");
+
+// Before a restart: drive the backlight pin low as a plain GPIO output and hold
+// the pad, so it stays low through the reset (a floating pin lights the
+// backlight). backlight_init releases the hold. Call it with the brightness 0.
+void display_backlight_hold_off(void)
+{
+    ledc_stop(LEDC_LOW_SPEED_MODE, BACKLIGHT_LEDC_CHANNEL, 0);   // the PWM output idles low: low now
+    gpio_set_level(BOARD_PIN_BACKLIGHT, 0);                      // the latch low before the pad takes it
+    esp_rom_gpio_connect_out_signal(BOARD_PIN_BACKLIGHT, SIG_GPIO_OUT_IDX, false, false);   // plain GPIO output
+    gpio_set_direction(BOARD_PIN_BACKLIGHT, GPIO_MODE_OUTPUT);
+    gpio_hold_en(BOARD_PIN_BACKLIGHT);
+}
+
 static void backlight_init(void)
 {
+    // A previous run may have left the pad held low (display_backlight_hold_off
+    // survives resets, also a flash or a crash). Always release it, but only
+    // with the pin driven low as a plain GPIO, so there is no glitch; the PWM
+    // takes the pin over at duty 0 (ledc_channel_config sets the duty before it
+    // routes the signal to the pin).
+    gpio_set_level(BOARD_PIN_BACKLIGHT, 0);
+    gpio_set_direction(BOARD_PIN_BACKLIGHT, GPIO_MODE_OUTPUT);
+    gpio_hold_dis(BOARD_PIN_BACKLIGHT);
     const ledc_timer_config_t timer = {
         .speed_mode = LEDC_LOW_SPEED_MODE,
         .duty_resolution = LEDC_TIMER_10_BIT,

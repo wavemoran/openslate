@@ -20,6 +20,12 @@ void display_init(lv_indev_t *touch[DISPLAY_TOUCH_COUNT]);
 // Backlight brightness, 0-100 %.
 void display_set_brightness(int percent);
 
+// Drive the backlight pin low as a plain GPIO and hold it, so it stays dark
+// through a restart (esp_restart) or a reset. display_init releases the hold
+// (always, whatever the reset reason). Call it with the brightness at 0, right
+// before esp_restart.
+void display_backlight_hold_off(void);
+
 // Turn the display: LV_DISPLAY_ROTATION_0 / _180 are portrait (320x480), _90 /
 // _270 landscape (480x320). BOARD_LANDSCAPE_ROTATION is the normal landscape
 // (orientation.h). LVGL rotates in software and maps touch coordinates itself.

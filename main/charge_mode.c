@@ -64,9 +64,9 @@ bool charge_mode_off_restart(void)
     ESP_LOGI(TAG, "USB is plugged in: restarting into charging mode instead of powering off");
     s_magic = RESTART_MAGIC;
     s_magic_inv = ~RESTART_MAGIC;
-    // The backlight duty is 0 already (the screen went dark at HOLD_DONE). During
-    // the restart the LEDC output stops and GPIO6 is a floating input until
-    // display_init sets it up again: see docs/hardware.md.
+    // The backlight is off already (duty 0). Hold the pin low through the reset:
+    // floating, it lights the backlight (seen 2026-12-19).
+    display_backlight_hold_off();
     esp_restart();
 }
 
