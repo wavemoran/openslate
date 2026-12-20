@@ -87,6 +87,20 @@ void test_wraparound(void)
     TEST_ASSERT_FALSE(slate_auto_off_check(&a, true, 1, false, start + 60000u));
 }
 
+void test_ninety_minutes(void)
+{
+    slate_auto_off_check(&a, true, 90, false, 1000);
+    TEST_ASSERT_FALSE(slate_auto_off_check(&a, true, 90, false, 1000 + 90 * MIN - 1));
+    TEST_ASSERT_TRUE(slate_auto_off_check(&a, true, 90, false, 1000 + 90 * MIN));
+    TEST_ASSERT_EQUAL_UINT32(5400000u, 90u * MIN);
+    // Across the wrap of the millisecond counter.
+    const uint32_t start = 0xFFFFFFFFu - 45u * MIN;
+    slate_auto_off_init(&a, start);
+    slate_auto_off_check(&a, true, 90, false, start);
+    TEST_ASSERT_FALSE(slate_auto_off_check(&a, true, 90, false, start + 90u * MIN - 1u));
+    TEST_ASSERT_TRUE(slate_auto_off_check(&a, true, 90, false, start + 90u * MIN));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -100,5 +114,6 @@ int main(void)
     RUN_TEST(test_inhibited_counts_as_activity);
     RUN_TEST(test_activity_newer_than_now_is_not_idle);
     RUN_TEST(test_wraparound);
+    RUN_TEST(test_ninety_minutes);
     return UNITY_END();
 }

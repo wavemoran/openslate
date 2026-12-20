@@ -49,25 +49,13 @@ static void brightness_cb(ui_stepper_t *stepper, int dir)
     show_brightness();
 }
 
-// Auto-off steps through Off, 1, 2, 5 ... 60 min: minus at 1 min turns it off,
-// plus from Off turns it on at the minutes it had.
+// Auto-off steps through Off, 1, 2, 5 ... 90 min and rolls over at both ends
+// (slate_settings_step_auto_off).
 static void auto_off_cb(ui_stepper_t *stepper, int dir)
 {
     (void)stepper;
     slate_settings_t settings = *counter_settings();
-    if (!settings.auto_off_enabled) {
-        if (dir > 0) {
-            settings.auto_off_enabled = true;
-            settings.auto_off_minutes = slate_settings_step_auto_off(settings.auto_off_minutes, 0);
-        }
-    } else {
-        const uint8_t lowest = slate_settings_step_auto_off(1, -1);
-        if (dir < 0 && settings.auto_off_minutes <= lowest) {
-            settings.auto_off_enabled = false;
-        } else {
-            settings.auto_off_minutes = slate_settings_step_auto_off(settings.auto_off_minutes, dir);
-        }
-    }
+    slate_settings_step_auto_off(&settings, dir);
     store(&settings);
     show_auto_off();
 }

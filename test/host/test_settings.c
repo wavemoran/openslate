@@ -94,21 +94,98 @@ static void test_validity_checks(void)
     TEST_ASSERT_FALSE(slate_settings_is_valid(&bad));
 }
 
-static void test_step_auto_off(void)
+static void auto_off_step(slate_settings_t *t, int dir)
 {
-    TEST_ASSERT_EQUAL_UINT8(15, slate_settings_step_auto_off(10, 1));
-    TEST_ASSERT_EQUAL_UINT8(5, slate_settings_step_auto_off(10, -1));
-    TEST_ASSERT_EQUAL_UINT8(60, slate_settings_step_auto_off(60, 1));
-    TEST_ASSERT_EQUAL_UINT8(1, slate_settings_step_auto_off(1, -1));
-    TEST_ASSERT_EQUAL_UINT8(15, slate_settings_step_auto_off(12, 1));
-    TEST_ASSERT_EQUAL_UINT8(10, slate_settings_step_auto_off(12, -1));
-    TEST_ASSERT_EQUAL_UINT8(60, slate_settings_step_auto_off(200, 1));
-    TEST_ASSERT_EQUAL_UINT8(1, slate_settings_step_auto_off(0, -1));
-    TEST_ASSERT_EQUAL_UINT8(10, slate_settings_step_auto_off(11, 0));
-    TEST_ASSERT_EQUAL_UINT8(15, slate_settings_step_auto_off(14, 0));
-    TEST_ASSERT_EQUAL_UINT8(1, slate_settings_step_auto_off(0, 0));
-    TEST_ASSERT_EQUAL_UINT8(5, slate_settings_step_auto_off(5, 0));
-    TEST_ASSERT_EQUAL_UINT8(2, slate_settings_step_auto_off(3, 0));   // tie keeps the smaller
+    slate_settings_step_auto_off(t, dir);
+}
+
+static void test_step_auto_off_walks_every_choice_and_rolls_over(void)
+{
+    static const uint8_t order[] = { 1, 2, 5, 10, 15, 20, 30, 45, 60, 90 };
+    slate_settings_t t;
+    slate_settings_defaults(&t);
+    t.auto_off_enabled = false;                  // Off
+    for (size_t i = 0; i < sizeof(order); i++) {
+        auto_off_step(&t, 1);
+        TEST_ASSERT_TRUE(t.auto_off_enabled);
+        TEST_ASSERT_EQUAL_UINT8(order[i], t.auto_off_minutes);
+        TEST_ASSERT_TRUE(slate_settings_is_valid(&t));
+    }
+    auto_off_step(&t, 1);                        // 90 + gives Off
+    TEST_ASSERT_FALSE(t.auto_off_enabled);
+    TEST_ASSERT_EQUAL_UINT8(90, t.auto_off_minutes);   // the minutes stay a valid choice
+    TEST_ASSERT_TRUE(slate_settings_is_valid(&t));
+    auto_off_step(&t, 1);                        // Off + gives 1
+    TEST_ASSERT_TRUE(t.auto_off_enabled);
+    TEST_ASSERT_EQUAL_UINT8(1, t.auto_off_minutes);
+    auto_off_step(&t, -1);                       // 1 - gives Off
+    TEST_ASSERT_FALSE(t.auto_off_enabled);
+    auto_off_step(&t, -1);                       // Off - gives 90
+    TEST_ASSERT_TRUE(t.auto_off_enabled);
+    TEST_ASSERT_EQUAL_UINT8(90, t.auto_off_minutes);
+    for (int i = 8; i >= 0; i--) {               // and down through the rest
+        auto_off_step(&t, -1);
+        TEST_ASSERT_EQUAL_UINT8(order[i], t.auto_off_minutes);
+    }
+}
+
+static void test_step_auto_off_from_a_value_that_is_not_a_choice(void)
+{
+    slate_settings_t t;
+    slate_settings_defaults(&t);
+    t.auto_off_minutes = 12;
+    auto_off_step(&t, 1);
+    TEST_ASSERT_EQUAL_UINT8(15, t.auto_off_minutes);
+    t.auto_off_minutes = 12;
+    auto_off_step(&t, -1);
+    TEST_ASSERT_EQUAL_UINT8(10, t.auto_off_minutes);
+    t.auto_off_minutes = 200;
+    auto_off_step(&t, 1);                        // past the last choice
+    TEST_ASSERT_FALSE(t.auto_off_enabled);
+    t.auto_off_enabled = true;
+    t.auto_off_minutes = 0;
+    auto_off_step(&t, -1);                       // below the first choice
+    TEST_ASSERT_FALSE(t.auto_off_enabled);
+}
+
+static void test_step_auto_off_zero_changes_nothing(void)
+{
+    slate_settings_t t, before;
+    slate_settings_defaults(&t);
+    before = t;
+    auto_off_step(&t, 0);
+    TEST_ASSERT_EQUAL_MEMORY(&before, &t, sizeof(t));
+    t.auto_off_enabled = false;
+    before = t;
+    auto_off_step(&t, 0);
+    TEST_ASSERT_EQUAL_MEMORY(&before, &t, sizeof(t));
+}
+
+static void test_brightness_and_timer_keep_their_ends(void)
+{
+    TEST_ASSERT_EQUAL_UINT8(10, slate_settings_step_brightness(10, -1));
+    TEST_ASSERT_EQUAL_UINT8(100, slate_settings_step_brightness(100, 1));
+    TEST_ASSERT_EQUAL_UINT8(5, slate_settings_step_timer(5, -1));
+    TEST_ASSERT_EQUAL_UINT8(95, slate_settings_step_timer(95, 1));
+}
+
+static void test_auto_off_90_minutes_is_saved_and_loaded(void)
+{
+    slate_settings_t t, back;
+    uint8_t buf[SLATE_SETTINGS_ENCODED_MAX];
+    slate_settings_defaults(&t);
+    t.auto_off_minutes = 90;
+    size_t n = slate_settings_encode(&t, buf, sizeof(buf));
+    TEST_ASSERT_TRUE(n > 0);
+    slate_settings_defaults(&back);
+    TEST_ASSERT_EQUAL_INT(SLATE_STATE_OK, slate_settings_decode(buf, n, &back));
+    TEST_ASSERT_TRUE(back.auto_off_enabled);
+    TEST_ASSERT_EQUAL_UINT8(90, back.auto_off_minutes);
+    t.auto_off_enabled = false;                  // Off keeps its minutes and loads as Off
+    n = slate_settings_encode(&t, buf, sizeof(buf));
+    TEST_ASSERT_EQUAL_INT(SLATE_STATE_OK, slate_settings_decode(buf, n, &back));
+    TEST_ASSERT_FALSE(back.auto_off_enabled);
+    TEST_ASSERT_EQUAL_UINT8(90, back.auto_off_minutes);
 }
 
 static void test_step_timer_and_brightness(void)
@@ -320,7 +397,11 @@ int main(void)
     RUN_TEST(test_preset_lookup_rejects_bad_counts);
     RUN_TEST(test_reset_preset_restores_only_that_mode);
     RUN_TEST(test_validity_checks);
-    RUN_TEST(test_step_auto_off);
+    RUN_TEST(test_step_auto_off_walks_every_choice_and_rolls_over);
+    RUN_TEST(test_step_auto_off_from_a_value_that_is_not_a_choice);
+    RUN_TEST(test_step_auto_off_zero_changes_nothing);
+    RUN_TEST(test_brightness_and_timer_keep_their_ends);
+    RUN_TEST(test_auto_off_90_minutes_is_saved_and_loaded);
     RUN_TEST(test_step_timer_and_brightness);
     RUN_TEST(test_encode_decode_round_trip);
     RUN_TEST(test_defaults_round_trip);

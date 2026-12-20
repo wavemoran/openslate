@@ -1,6 +1,5 @@
 #include "slate_settings.h"
 
-#include <stdlib.h>
 #include <string.h>
 
 #include "le.h"
@@ -20,7 +19,7 @@ static const uint8_t MAGIC[4] = { 'O', 'S', 'S', 'T' };
 
 _Static_assert(V1_SIZE <= SLATE_SETTINGS_ENCODED_MAX, "SLATE_SETTINGS_ENCODED_MAX too small");
 
-static const uint8_t AUTO_OFF_CHOICES[] = { 1, 2, 5, 10, 15, 20, 30, 45, 60 };
+static const uint8_t AUTO_OFF_CHOICES[] = { 1, 2, 5, 10, 15, 20, 30, 45, 60, 90 };
 #define AUTO_OFF_COUNT (sizeof(AUTO_OFF_CHOICES) / sizeof(AUTO_OFF_CHOICES[0]))
 
 void slate_preset_defaults(slate_preset_t *preset, uint8_t player_count)
@@ -109,34 +108,33 @@ bool slate_settings_reset_preset(slate_settings_t *settings, uint8_t player_coun
     return true;
 }
 
-uint8_t slate_settings_step_auto_off(uint8_t minutes, int dir)
+void slate_settings_step_auto_off(slate_settings_t *settings, int dir)
 {
+    if (dir == 0) {
+        return;
+    }
+    if (!settings->auto_off_enabled) {   // Off: + turns on at the shortest, - at the longest
+        settings->auto_off_enabled = true;
+        settings->auto_off_minutes = dir > 0 ? AUTO_OFF_CHOICES[0] : AUTO_OFF_CHOICES[AUTO_OFF_COUNT - 1];
+        return;
+    }
+    const uint8_t minutes = settings->auto_off_minutes;
     if (dir > 0) {
         for (size_t i = 0; i < AUTO_OFF_COUNT; i++) {
             if (AUTO_OFF_CHOICES[i] > minutes) {
-                return AUTO_OFF_CHOICES[i];
+                settings->auto_off_minutes = AUTO_OFF_CHOICES[i];
+                return;
             }
         }
-        return AUTO_OFF_CHOICES[AUTO_OFF_COUNT - 1];
-    }
-    if (dir < 0) {
+    } else {
         for (size_t i = AUTO_OFF_COUNT; i > 0; i--) {
             if (AUTO_OFF_CHOICES[i - 1] < minutes) {
-                return AUTO_OFF_CHOICES[i - 1];
+                settings->auto_off_minutes = AUTO_OFF_CHOICES[i - 1];
+                return;
             }
         }
-        return AUTO_OFF_CHOICES[0];
     }
-    uint8_t best = AUTO_OFF_CHOICES[0];
-    int best_dist = abs((int)minutes - (int)best);
-    for (size_t i = 1; i < AUTO_OFF_COUNT; i++) {
-        int dist = abs((int)minutes - (int)AUTO_OFF_CHOICES[i]);
-        if (dist < best_dist) {  // strict: ties keep the smaller choice
-            best = AUTO_OFF_CHOICES[i];
-            best_dist = dist;
-        }
-    }
-    return best;
+    settings->auto_off_enabled = false;   // past either end is Off (the minutes stay a valid choice)
 }
 
 static int step_clamped(int value, int dir, int step, int lo, int hi)

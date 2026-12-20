@@ -66,11 +66,14 @@ slate_preset_t *slate_settings_preset(slate_settings_t *settings, uint8_t player
 // Restore one mode's defaults; returns false for a count out of range.
 bool slate_settings_reset_preset(slate_settings_t *settings, uint8_t player_count);
 
-// Auto-off choices, in minutes: 1, 2, 5, 10, 15, 20, 30, 45, 60.
-// Step to the next (dir > 0) or previous (dir < 0) choice, clamped at the
-// ends. A value that isn't a choice steps to the nearest choice in that
-// direction; dir == 0 snaps to the nearest choice.
-uint8_t slate_settings_step_auto_off(uint8_t minutes, int dir);
+// Auto-off choices, in order: Off, then 1, 2, 5, 10, 15, 20, 30, 45, 60, 90
+// minutes. One step of the whole setting (auto_off_enabled and
+// auto_off_minutes): it rolls over in both directions, so + at 90 gives Off,
+// + at Off gives 1, - at 1 gives Off and - at Off gives 90. A minutes value
+// that is not a choice steps to the next choice in that direction. dir == 0
+// changes nothing. Turning Off keeps the minutes. Only auto-off rolls over;
+// brightness and the timer length stop at their ends.
+void slate_settings_step_auto_off(slate_settings_t *settings, int dir);
 
 // Step the timer duration by SLATE_TIMER_STEP_MINUTES, clamped to the range.
 uint8_t slate_settings_step_timer(uint8_t minutes, int dir);
