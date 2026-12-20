@@ -55,7 +55,9 @@ p { margin: 0 0 16px; }
 
 /* A screen picture in a plain device frame */
 .slate { display: block; margin: 0 auto; background: #000; border: 1px solid var(--line-strong); border-radius: 16px; padding: 14px; width: 100%; height: auto; }
-.hero .slate { max-width: 480px; box-shadow: 0 18px 40px var(--shadow); }
+.render { margin: 0; text-align: center; }
+.render img { display: block; width: 100%; max-width: 620px; height: auto; margin: 0 auto; }
+.render figcaption { color: var(--muted); font-size: 0.95rem; margin-top: 4px; }
 .slate.tall { max-width: 210px; }
 
 /* Page title (build, guide) */

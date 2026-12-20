@@ -6,8 +6,9 @@
 </picture>
 
 A 3D-printed case for the Waveshare ESP32-S3-Touch-LCD-3.5B with room for a
-1200 mAh battery. It is one tray, 96.6 × 65.2 × 20.1 mm: the screen's glass
-closes the top, and four screws from below hold everything together.
+1200 mAh battery. It is one tray, 96.6 × 65.2 × 20.1 mm, about the size of a
+deck of cards. The screen's glass closes the top, and four screws from below hold
+everything together.
 
 Only the **PWR** button can be reached from outside. It turns OpenSlate on, a short
 press goes back, and holding it for 2 seconds turns OpenSlate off. The board's
