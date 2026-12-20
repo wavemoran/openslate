@@ -35,13 +35,18 @@ better and keep a spare.
 
 ## Print it
 
-The design is made for an online print service.
+The design is made for an online print service. These settings, ordered from
+JLC3DP, gave a good fit and a good button in both styles:
 
-| File | Process | Material |
-|---|---|---|
-| `openslate_case_flex.stl` | MJF | PA11 nylon; PA12 also works but bends less |
-| `openslate_case_plunger.stl` | MJF or resin (SLA) | Nylon or a tough resin |
-| `openslate_plunger_sprue.stl` | MJF | Nylon |
+| File | Process | Material | Color | Finish |
+|---|---|---|---|---|
+| `openslate_case_flex.stl` | MJF | PA11-HP nylon | Black | None |
+| `openslate_case_plunger.stl` | SLA (resin) | JLC Black Resin | Black | General sanding |
+| `openslate_plunger_sprue.stl` | MJF | PA11-HP nylon | Black | None |
+
+Those prints had openings for all three buttons. The files here only close the
+BOOT and RST openings and change nothing else in the case. PA12 nylon should
+also work for the flex case, but it bends less.
 
 - The files are in millimeters. Check that the shop's preview shows
   96.6 × 65.2 × 20.1 mm.
