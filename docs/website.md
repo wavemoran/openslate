@@ -63,5 +63,6 @@ Open <http://localhost:8000/>. The install page really writes to the board.
 ## Publishing
 
 `release.yml` builds the firmware for each release, signs where it came from and
-calls `pages.yml`, which publishes `site/` with that firmware on GitHub Pages. To
+calls `pages.yml`, which publishes `site/` with that firmware on GitHub Pages at
+<https://openslate.win/>. To
 publish a website fix between releases, run the Pages workflow by hand.
