@@ -53,7 +53,7 @@ SCENE_MAX = {
     "11-player-card": 3.6,
     "13-history-card": 4.6,
     "15-keyboard": 2.6,
-    "08-reset-card": 7.5,
+    "08-reset-card": 7.7,
     "09-game-setup": 5.5,
     # 10 selects 2 players, so the 2P facing row (owner decision 2026-12-19; not in the reference
     # PNG) shows: 15.87 measured, 2.86 without it.

@@ -33,7 +33,7 @@ only `slate_core` for now.
 | `slate_history` | Ring buffer of 200 changes (player, delta, new total, game time), with combining of quick bursts. Versioned, CRC-protected save format. |
 | `slate_settings` | Global settings (brightness, auto-off, battery display, names on/off, timer length and on/off, last player count) plus one preset per player count (counting mode and four player profiles). Step helpers (auto-off steps the whole enabled + minutes setting through Off, 5, 15, 30, 60, 90 and rolls over; older saved values still load and step to the next choice; the timer length steps 5 to 90 and rolls over, a saved 95 loads as 90) and a versioned, CRC-protected save format. |
 | `slate_state_codec` | Versioned, CRC-protected save format for the running game, plus the shared CRC-32 and result codes. |
-| `slate_timer` | Game timer: countdown, overtime, display text (`MM:SS`, `+MM:SS`), saved form. |
+| `slate_timer` | Game timer: countdown, overtime, display text (`MM:SS`, `+MM:SS`), saved form, and the Reset card's timer line (Reset game itself leaves the timer alone). |
 | `slate_save_policy` | Decides when to write to flash (idle delay, maximum delay). |
 | `slate_battery` | Battery voltage to a smoothed percent. Unused fallback: the firmware reads the PMIC's fuel gauge. The divider and curve are unverified. |
 | `slate_color` | Player color presets, the 27-swatch custom grid, RGB565 conversion and snapping, readable text color. |

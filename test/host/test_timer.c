@@ -239,6 +239,14 @@ static void test_a_saved_95_minute_timer_decodes_and_takes_the_90_minute_length(
     TEST_ASSERT_EQUAL_INT32(-2 * 60000, slate_timer_remaining_ms(&out, 0));
 }
 
+static void test_reset_note_says_what_happens_to_the_timer(void)
+{
+    TEST_ASSERT_NULL(slate_timer_reset_note(false, false));
+    TEST_ASSERT_NULL(slate_timer_reset_note(false, true));
+    TEST_ASSERT_EQUAL_STRING("Timer keeps running", slate_timer_reset_note(true, true));
+    TEST_ASSERT_EQUAL_STRING("Timer stays paused", slate_timer_reset_note(true, false));
+}
+
 static void test_encode_rejects_small_buffer(void)
 {
     uint8_t buf[SLATE_TIMER_STATE_SIZE];
@@ -398,6 +406,7 @@ int main(void)
     RUN_TEST(test_format_overtime);
     RUN_TEST(test_format_rejects_small_buffer);
     RUN_TEST(test_a_saved_95_minute_timer_decodes_and_takes_the_90_minute_length);
+    RUN_TEST(test_reset_note_says_what_happens_to_the_timer);
     RUN_TEST(test_encode_rejects_small_buffer);
     RUN_TEST(test_encode_matches_v1_fixture);
     RUN_TEST(test_v1_fixture_decodes);

@@ -36,12 +36,15 @@ bool counter_set_player(uint8_t seat, const slate_player_t *player, uint32_t now
 int16_t counter_adjust(uint8_t player, int16_t delta, uint32_t now_ms);
 
 // Start a new game at 0 with this many players: clears the history and resets
-// the timer to the duration from the settings. The count becomes the settings'
+// the timer to idle at the duration from the settings (also for the same count). The count becomes the settings'
 // last used player count.
 void counter_new_game(uint8_t player_count, uint32_t now_ms);
 
-// Reset the game in place (the Reset card): damage to 0, history cleared, the
-// timer back to its length and paused. Players, names, icons and colors stay.
+// Reset the game in place (the Reset card): damage to 0 and the history cleared.
+// The timer is not touched (running stays running with no time lost or added,
+// paused stays paused, overtime stays overtime): a match is several games. The
+// saved timer is refreshed together with the zeros. Players, names, icons and
+// colors stay. (counter_new_game, used by Game setup, does reset the timer.)
 void counter_reset_game(uint32_t now_ms);
 
 const slate_history_t *counter_history(void);

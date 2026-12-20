@@ -739,6 +739,57 @@ static bool scene_reset_card(void)
     return render_save("08-reset-card") && !s_failed;
 }
 
+// The Reset card's timer line: kept running, kept paused, and none with the timer off.
+static bool reset_card_timer_states(uint8_t players, uint8_t seat, const char *prefix)
+{
+    char name[48];
+    timer_41_08_board(players);
+    card_at(UI_CARD_RESET, seat);
+    snprintf(name, sizeof(name), "%s-running", prefix);
+    bool ok = render_save(name);
+    check(ui_back(), "back");
+    counter_timer_toggle(render_now());           // pause
+    card_at(UI_CARD_RESET, seat);
+    snprintf(name, sizeof(name), "%s-paused", prefix);
+    ok = render_save(name) && ok;
+    check(ui_back(), "back");
+    counter_set_timer_enabled(false, render_now());
+    card_at(UI_CARD_RESET, seat);
+    snprintf(name, sizeof(name), "%s-timer-off", prefix);
+    return render_save(name) && ok && !s_failed;
+}
+
+static bool scene_reset_card_timer_landscape(void)
+{
+    return reset_card_timer_states(4, SEAT_NEAR_4P, "reset-card");
+}
+
+static bool scene_reset_card_timer_portrait(void)
+{
+    return reset_card_timer_states(2, SEAT_NEAR_2P, "reset-card-portrait");
+}
+
+// Reset game with the timer paused or in overtime: the timer stays as it was.
+static bool scene_reset_keeps_timer_states(void)
+{
+    timer_41_08_board(2);
+    counter_adjust(0, 5, render_now());
+    counter_timer_toggle(render_now());           // paused at 41:08 (or so)
+    const int32_t paused_remaining = slate_timer_remaining_ms(counter_timer(), render_now());
+    counter_reset_game(render_now());
+    render_advance(3000);
+    check(!slate_timer_running(counter_timer()), "stays paused");
+    check(slate_timer_remaining_ms(counter_timer(), render_now()) == paused_remaining, "paused time kept");
+    check(counter_game()->damage[0] == 0, "damage cleared");
+    counter_timer_toggle(render_now());           // run on into overtime
+    render_jump(55 * 60 * 1000 + 120 * 1000);
+    check(slate_timer_remaining_ms(counter_timer(), render_now()) < 0, "overtime");
+    counter_reset_game(render_now());
+    check(slate_timer_running(counter_timer()) && slate_timer_remaining_ms(counter_timer(), render_now()) < 0,
+          "overtime goes on");
+    return !s_failed;
+}
+
 static bool scene_reset_portrait(void)
 {
     game_begin(2);
@@ -949,11 +1000,15 @@ static bool scene_reset_e2e(void)
     open_ring_at(HUB_NEAR_4P);
     touch_tap(154, 100, 150);   // Reset, upper left of the ring
     check(ui_card_is_open(), "reset card open");
+    const int32_t before = slate_timer_remaining_ms(counter_timer(), render_now());
     touch_tap(320, 280, 200);   // Reset game
     check(!ui_card_is_open(), "back on the board");
     check(counter_game()->damage[0] == 0 && counter_game()->damage[SEAT_P1] == 0, "damage cleared");
     check(slate_history_count(counter_history()) == 0, "history cleared");
-    check(!slate_timer_running(counter_timer()), "timer paused");
+    // The timer is not touched: still running, and the remaining time only went down by the real time that passed.
+    const int32_t after = slate_timer_remaining_ms(counter_timer(), render_now());
+    check(slate_timer_running(counter_timer()), "timer still running");
+    check(before > 0 && after <= before && before - after < 2000, "remaining time kept");
     check(counter_game()->player_count == 4, "players kept");
     return render_save("reset-e2e") && !s_failed;
 }
@@ -1450,13 +1505,18 @@ static bool scene_persist_reset(void)
     render_advance(SAVE_SETTLE_MS);
     check(damage_is(0, 9, 4, 0), "damage before reset");
     counter_reset_game(render_now());
+    const uint32_t elapsed_at_reset = slate_timer_elapsed_ms(counter_timer(), render_now());
+    check(slate_timer_running(counter_timer()) && elapsed_at_reset > 0, "the reset left the timer running");
     render_advance(SAVE_SETTLE_MS);
     const slate_settings_t kept = *counter_settings();
     power_cycle();
     check(damage_is(0, 0, 0, 0), "damage is 0");
     check(counter_history()->count == 0, "history is empty");
-    check(!slate_timer_running(counter_timer()) && slate_timer_elapsed_ms(counter_timer(), render_now()) == 0,
-          "timer idle at 0");
+    // The saved timer came with the zeros: it was running at the reset, so it comes back paused
+    // with the time it had at the reset plus what ran until the save (not idle at 0).
+    const uint32_t elapsed_back = slate_timer_elapsed_ms(counter_timer(), render_now());
+    check(!slate_timer_running(counter_timer()) && elapsed_back >= elapsed_at_reset &&
+          elapsed_back <= elapsed_at_reset + SAVE_SETTLE_MS + 1000, "timer comes back paused, kept");
     check(same_settings(counter_settings(), &kept), "settings kept");
     check(counter_settings()->brightness == 80, "brightness kept");
     check(strcmp(counter_player(1)->name, "Kit") == 0, "names kept");
@@ -2283,6 +2343,9 @@ static const scene_t SCENES[] = {
     { "player-pick-e2e", scene_player_pick_e2e },
     { "custom-color-e2e", scene_custom_color_e2e },
     { "08-reset-card", scene_reset_card },
+    { "reset-card-timer-landscape", scene_reset_card_timer_landscape },
+    { "reset-card-timer-portrait", scene_reset_card_timer_portrait },
+    { "reset-keeps-timer-states", scene_reset_keeps_timer_states },
     { "reset-portrait", scene_reset_portrait },
     { "09-game-setup", scene_game_setup },
     { "10-game-setup-portrait", scene_game_setup_portrait },

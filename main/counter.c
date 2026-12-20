@@ -182,7 +182,12 @@ void counter_new_game(uint8_t player_count, uint32_t now_ms)
 
 void counter_reset_game(uint32_t now_ms)
 {
-    counter_new_game(s_game.player_count, now_ms);
+    // Damage and history only: the timer is left exactly as it is (the match goes on over several
+    // games). The timer is marked changed so that it is saved with the zeros, as of now.
+    if (slate_game_new(&s_game, s_game.player_count)) {
+        slate_history_clear(&s_history);
+        note_change(true, true, true, false, now_ms);
+    }
 }
 
 const slate_history_t *counter_history(void)

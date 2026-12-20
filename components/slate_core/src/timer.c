@@ -142,3 +142,11 @@ slate_state_result_t slate_timer_decode(const uint8_t *buf, size_t len, slate_ti
     timer->state = (state == SLATE_TIMER_IDLE) ? SLATE_TIMER_IDLE : SLATE_TIMER_PAUSED;
     return SLATE_STATE_OK;
 }
+
+const char *slate_timer_reset_note(bool timer_enabled, bool running)
+{
+    if (!timer_enabled) {
+        return NULL;
+    }
+    return running ? "Timer keeps running" : "Timer stays paused";
+}

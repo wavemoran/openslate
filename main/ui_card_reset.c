@@ -91,11 +91,11 @@ static void build(ui_card_ctx_t *card)
         snprintf(text, sizeof(text), "Damage back to 0 for all %u players", players);
     }
     list_item(list, true, text);
-    if (counter_settings()->timer_enabled) {
-        snprintf(text, sizeof(text), "Timer back to %02u:00, paused", counter_settings()->timer_minutes);
-        list_item(list, true, text);
-    }
     list_item(list, true, "History cleared");
+    const char *timer_note = slate_timer_reset_note(counter_settings()->timer_enabled, slate_timer_running(counter_timer()));
+    if (timer_note) {
+        list_item(list, false, timer_note);   // the timer is kept: in the "stays" group
+    }
     list_item(list, false, "Players, names, icons and colors stay");
 
     lv_obj_t *row = ui_flex(col, true, 8);

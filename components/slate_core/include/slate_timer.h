@@ -70,6 +70,11 @@ size_t slate_timer_encode(const slate_timer_t *timer, uint32_t now_ms, uint8_t *
 // time. *timer is untouched on error.
 slate_state_result_t slate_timer_decode(const uint8_t *buf, size_t len, slate_timer_t *timer);
 
+// The line on the Reset card about the timer, which Reset game leaves alone:
+// NULL when the timer is off (no line), "Timer keeps running" when it runs
+// (overtime included) and "Timer stays paused" when it is paused or not started.
+const char *slate_timer_reset_note(bool timer_enabled, bool running);
+
 #ifdef __cplusplus
 }
 #endif
