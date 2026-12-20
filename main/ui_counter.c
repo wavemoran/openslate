@@ -145,7 +145,7 @@ static lv_obj_t *add_label(const seat_t *seat, const lv_font_t *font, lv_color_t
 
 static const lv_font_t *damage_font(const seat_t *seat)
 {
-    return seat->pl.damage_px >= 128 ? &slate_font_128 : &slate_font_88;
+    return seat->pl.damage_px >= 200 ? &slate_font_200 : seat->pl.damage_px >= 152 ? &slate_font_152 : &slate_font_88;
 }
 
 static int16_t area_height(const seat_t *seat)

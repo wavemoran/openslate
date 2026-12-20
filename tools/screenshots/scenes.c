@@ -1788,6 +1788,83 @@ static bool scene_timer_quick_portrait(void)
     return render_save("timer-quick-portrait-60") && ok && !s_failed;
 }
 
+// ---- Big numbers (step 5): two digits against everything around them ----
+
+// A board with default colors and a visible running change: damage `from`, then
+// `taps` taps on `x`, `y` (the plus half adds, the minus half takes away).
+static void numbers_board(uint8_t players, uint8_t from_damage, int32_t x, int32_t y, int taps_count, const char *name)
+{
+    game_begin(players);
+    edit_t edit;
+    edit_begin(&edit, players);
+    for (uint8_t i = 0; i < players; i++) {
+        set_color(&edit, i, SLATE_PRESET_DEFAULT);
+        set_icons(&edit, i, SLATE_ICON_VILLAINY, SLATE_ICON_COMMAND, SLATE_ICON_AGGRESSION);
+        if (name) {
+            set_name(&edit, i, name);
+        }
+    }
+    edit_commit(&edit);
+    for (uint8_t i = 0; i < players; i++) {
+        counter_adjust(i, from_damage, render_now());
+    }
+    timer_running_at_41_08();
+    ui_up();
+    jump_to_41_08();
+    taps(x, y, taps_count);
+}
+
+static bool scene_numbers_1p_88(void)
+{
+    numbers_board(1, 85, 360, 150, 3, "Dedra");
+    check(counter_game()->damage[0] == 88, "88");
+    return render_save("numbers-1p-88") && !s_failed;
+}
+
+static bool scene_numbers_1p_99(void)
+{
+    numbers_board(1, 96, 360, 150, 3, "Dedra");
+    check(counter_game()->damage[0] == 99, "99");
+    return render_save("numbers-1p-99") && !s_failed;
+}
+
+static bool scene_numbers_1p_20_minus(void)
+{
+    numbers_board(1, 23, 120, 150, 3, "Dedra");   // the minus half
+    check(counter_game()->damage[0] == 20, "20");
+    return render_save("numbers-1p-20-minus") && !s_failed;
+}
+
+// 2P: the near seat is the bottom; both seats show the same digits.
+static bool scene_numbers_2p_88(void)
+{
+    numbers_board(2, 85, 260, 380, 3, "Dedra");
+    check(counter_game()->damage[0] == 88, "88");
+    return render_save("numbers-2p-88") && !s_failed;
+}
+
+static bool scene_numbers_2p_99(void)
+{
+    numbers_board(2, 96, 260, 380, 3, "Dedra");
+    check(counter_game()->damage[0] == 99, "99");
+    return render_save("numbers-2p-99") && !s_failed;
+}
+
+static bool scene_numbers_2p_20_minus(void)
+{
+    numbers_board(2, 23, 60, 380, 3, "Dedra");
+    check(counter_game()->damage[0] == 20, "20");
+    return render_save("numbers-2p-20-minus") && !s_failed;
+}
+
+// Far seat (turned), with a long name that moved below the hub.
+static bool scene_numbers_2p_far_88_long_name(void)
+{
+    numbers_board(2, 85, 60, 100, 3, WWW);   // the far seat's plus half is the screen's left
+    check(counter_game()->damage[SEAT_FAR_2P] == 88, "88");
+    return render_save("numbers-2p-far-88-long-name") && !s_failed;
+}
+
 static const scene_t SCENES[] = {
     { "persist-settings", scene_persist_settings },
     { "persist-player", scene_persist_player },
@@ -1850,6 +1927,13 @@ static const scene_t SCENES[] = {
     { "multitouch-counting", scene_multitouch_counting },
     { "multitouch-ring", scene_multitouch_ring },
     { "multitouch-objects", scene_multitouch_objects },
+    { "numbers-1p-88", scene_numbers_1p_88 },
+    { "numbers-1p-99", scene_numbers_1p_99 },
+    { "numbers-1p-20-minus", scene_numbers_1p_20_minus },
+    { "numbers-2p-88", scene_numbers_2p_88 },
+    { "numbers-2p-99", scene_numbers_2p_99 },
+    { "numbers-2p-20-minus", scene_numbers_2p_20_minus },
+    { "numbers-2p-far-88-long-name", scene_numbers_2p_far_88_long_name },
     { "timer-quick", scene_timer_quick },
     { "timer-quick-portrait", scene_timer_quick_portrait },
     { "hub-battery", scene_hub_battery },

@@ -106,7 +106,7 @@ typedef struct {
     int16_t change_top;         // top of the running change (28 px text, centered)
     int16_t area_top;           // top of the damage and -/+ hints area; it runs to the frame bottom
     int16_t hint_inset;         // -/+ hints sit this far from the left and right edges
-    int16_t damage_px;          // damage font size: 88 small frames, 128 big and 1P
+    int16_t damage_px;          // damage font size: 88 small frames, 152 2P, 200 1P
 } slate_placement_t;
 
 // Placement for a player with icon_count picked icons (0..3, larger values

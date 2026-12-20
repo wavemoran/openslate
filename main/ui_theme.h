@@ -26,9 +26,10 @@
 #define UI_COLOR_DIM_NUMBER     lv_color_hex(0x1B1B26)       // damage numbers dimmed behind the ring menu
 
 // Atkinson Hyperlegible Next Bold, pre-rendered (tools/gen_fonts.sh).
-// 128 and 88: digits, + and U+2212. 64: digits, : + U+2212 %. The rest:
+// 200, 152 and 88: digits, + and U+2212. 64: digits, : + U+2212 %. The rest:
 // printable ASCII plus U+2212, U+00B7 and U+2026 (no arrow glyph in the font).
-LV_FONT_DECLARE(slate_font_128);   // damage, big frames
+LV_FONT_DECLARE(slate_font_200);   // damage, 1P
+LV_FONT_DECLARE(slate_font_152);   // damage, 2P
 LV_FONT_DECLARE(slate_font_88);    // damage, small frames
 LV_FONT_DECLARE(slate_font_64);    // big card numbers (timer, charge)
 LV_FONT_DECLARE(slate_font_28);    // running change, -/+ hints, card headings

@@ -30,8 +30,11 @@ THRESHOLD = 24
 # replace --max for those scenes; tighten them if the references are re-rendered
 # with fonts/AtkinsonHyperlegibleNext-Bold.ttf.
 SCENE_MAX = {
-    "02-counter-1p": 4.0,
-    "03-counter-2p": 5.5,
+    # 02 and 03: bigger numbers (owner decision 2026-12-19: 200 px in 1P, 152 px
+    # in 2P, the references still draw 128 px; the 1P name is 22 px, the reference
+    # 17 px). Measured 02 8.30, 03 7.21.
+    "02-counter-1p": 8.4,
+    "03-counter-2p": 7.3,
     "05-counter-4p": 5.5,
     # Measured 7.01: about half is the dimmed damage numbers behind the ring (the
     # same fallback-font glyph shapes), the rest the ring's 17 and 13 px text.

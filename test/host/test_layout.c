@@ -380,9 +380,9 @@ static void test_big_frame_metrics_2p(void)
         TEST_ASSERT_EQUAL_INT16(12, pl.name.y);
         TEST_ASSERT_EQUAL_INT16(320 - 12, pl.name.x + pl.name.w);
         TEST_ASSERT_EQUAL_INT16(44, pl.change_top);
-        TEST_ASSERT_EQUAL_INT16(40, pl.area_top);
+        TEST_ASSERT_EQUAL_INT16(64, pl.area_top);
         TEST_ASSERT_EQUAL_INT16(16, pl.hint_inset);
-        TEST_ASSERT_EQUAL_INT16(128, pl.damage_px);
+        TEST_ASSERT_EQUAL_INT16(152, pl.damage_px);
     }
 }
 
@@ -398,9 +398,9 @@ static void test_one_player_metrics(void)
     TEST_ASSERT_EQUAL_UINT8(SLATE_NAME_CENTER, pl.name_align);
     TEST_ASSERT_EQUAL_INT16(22, pl.name.y);
     TEST_ASSERT_EQUAL_INT16(62, pl.change_top);
-    TEST_ASSERT_EQUAL_INT16(0, pl.area_top);
+    TEST_ASSERT_EQUAL_INT16(37, pl.area_top);
     TEST_ASSERT_EQUAL_INT16(22, pl.hint_inset);
-    TEST_ASSERT_EQUAL_INT16(128, pl.damage_px);
+    TEST_ASSERT_EQUAL_INT16(200, pl.damage_px);
 }
 
 static void test_no_icons_gives_an_empty_stack(void)

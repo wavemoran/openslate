@@ -21,7 +21,7 @@ Design canvas (owner only): https://claude.ai/artifact/W6n323AqBjNia2H3a18prZ ·
 | Display bus | QSPI, ~40 MHz, **no hardware rotation** | A full-screen redraw costs ~15 ms to send plus drawing (to be measured). Redraw only what changed (one panel's number, the hub's time). No full-screen animated transitions. |
 | Touch | Capacitive, polled over I2C | Generous targets. Expect a short delay on the first touch after the screen sleeps. Multi-touch: two fingers are supported (the controller reports two with stable ids), so two players can tap at the same moment and both count; three or more are not tested. |
 | Buttons | Power (hold 0.5 s shows the power-off screen, hold 2 s = off, short press = **back**), BOOT, reset, all on one long edge | Every screen still needs an on-screen way back. |
-| Fonts | One family, Atkinson Hyperlegible Next **Bold**, pre-rendered at fixed sizes | Six sizes (below). The 128 and 88 px sizes only need digits and `+ −`. |
+| Fonts | One family, Atkinson Hyperlegible Next **Bold**, pre-rendered at fixed sizes | Six sizes (below). The 200, 152 and 88 px sizes only need digits and `+ −`. |
 
 Panels face different players, so text is drawn at 0°, 90° or 180°. The display has no hardware rotation, so this must be done in software. Choose an approach that keeps per-tap redraws small, e.g. pre-rotated glyph caches, or rendering each panel into its own buffer and blitting it rotated.
 
@@ -55,7 +55,7 @@ Panels face different players, so text is drawn at 0°, 90° or 180°. The displ
 
 On a panel that isn't the default, all of that panel's chrome (name, −/+ hints, running change) uses the panel's text color. On default panels the hints are MUTED and the running change is AMBER.
 
-**Type scale** (Atkinson Hyperlegible Next Bold): 128 (damage in big frames), 88 (damage in small frames), 64 (big card numbers, e.g. timer), 28 (running change, −/+ hints, card headings), 17 (names, labels, buttons), 13 (secondary text).
+**Type scale** (Atkinson Hyperlegible Next Bold): 200 (damage, 1P), 152 (damage, 2P), 88 (damage in small frames), 64 (big card numbers, e.g. timer), 28 (running change, −/+ hints, card headings), 17 (names, labels, buttons), 13 (secondary text).
 
 ## 3. Seating and panel geometry
 
@@ -82,7 +82,7 @@ Coordinates are in the player's frame. "Small" = 239 × 159, "big" = 320 × 239 
 | Name | 17 px, centered horizontally, top 10 | 17 px, top 12 |
 | Running change | 28 px, centered, top 30 | 28 px, centered, top 44 |
 | −/+ hints | 28 px, left 12 / right 12, vertically centered in the area below `top 30` | left/right 16, area below `top 40` |
-| Damage | 88 px, centered in the area below `top 30` | 128 px, centered in the area below `top 40` |
+| Damage | 88 px, centered in the area below `top 30` | 2P: 152 px, centered in the area below `top 64`. 1P: 200 px, centered in the area below `top 37` |
 
 Placement rules (these came out of review, so follow them):
 
@@ -92,6 +92,8 @@ Placement rules (these came out of review, so follow them):
 4. **2P battery** (when enabled) sits on the seam at the far right: right 6, vertically centered on the seam, BG behind it, 13 px MUTED "80%" plus a battery glyph.
 
 5. **Long names (owner decision 2026-12-19; up to 16 characters).** The name takes the largest size that fits, then the next: 17 px, then 13 px, then 13 px cut with "…". 1P, 3P and 4P (centered): the room is the widest span symmetric around the panel's center that stays 8 px from the icons, the hub, the panel edge and, in 1P, the battery. 2P (right aligned, ending at right 12): 17 px beside the hub if it fits with 8 px to spare (98 px); otherwise the name moves down to just below the hub's edge (frame y 22, clear of the icons; the running change starts at 44) at 17 px, and only then 13 px and "…". The name's touch target follows the text (8 px past it on each side, at least 44 wide) and is 44 px tall. The same fallbacks apply wherever a name is shown: History (the name stops 8 px short of the change column), the player card's name row, the keyboard field (a long name shows its end, with "…" at the start), and the custom color preview (the number after the name stays whole). The decisions are `slate_layout_name_fit` / `slate_name_size` / `slate_name_keep`; `main/ui_text.c` measures and cuts.
+
+**Bigger numbers (owner decision 2026-12-19).** 2P went from 128 to 152 px and 1P from 128 to 200 px (the sizes the owner was told). Damage areas start at top 64 (2P) and top 37 (1P), which centers a two-digit number between its neighbors: 1P keeps about 23 px from the running change and 23 px from the pill, 2P about 30 px from the running change and 36 px from the panel edge, and both keep about 40 px from the −/+ hints. The −/+ hints stay on the number's middle line. 3P and 4P keep 88 px.
 
 Behavior:
 
@@ -103,7 +105,7 @@ Behavior:
 
 ### 1 player (`02-counter-1p`)
 
-Landscape, black. Aspect icons stack down the top left (22 × 24). The name is centered at top 22, the battery top right (13 px, can be hidden in Settings). The running change is centered at top 62 and the damage at 128 px, centered on the screen. The timer is a pill at `186,272 108×32` (2 px VIOLET_LINE border, radius 16, a pause glyph plus "41:08"). The **menu button is the OpenSlate mark**, 44 px, inside a 52 × 52 target at the lower right (right 8, bottom 8).
+Landscape, black. Aspect icons stack down the top left (22 × 24). The name is centered at top 22, the battery top right (13 px, can be hidden in Settings). The running change is centered at top 62 and the damage at 200 px, centered in the area below `top 37` (about 18 px lower than the screen's center, so a two-digit number keeps about 23 px from the running change and from the pill). The timer is a pill at `186,272 108×32` (2 px VIOLET_LINE border, radius 16, a pause glyph plus "41:08"). The **menu button is the OpenSlate mark**, 44 px, inside a 52 × 52 target at the lower right (right 8, bottom 8).
 
 ## 5. Hub (2–4 players)
 
