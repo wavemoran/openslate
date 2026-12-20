@@ -25,6 +25,8 @@ permissions: {}
 jobs:
   scorecard:
     name: Scorecard analysis
+    # Scorecard can't read a private repository with the built-in token.
+    if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-26.04
     permissions:
       contents: read          # check out the repo
