@@ -1903,6 +1903,60 @@ static bool scene_numbers_2p_far_88_long_name(void)
     return render_save("numbers-2p-far-88-long-name") && !s_failed;
 }
 
+// ---- 1P on light backgrounds (step 6): the menu button and the pill sit on black ----
+
+static void solo_light(uint32_t bg, uint32_t text, bool overtime)
+{
+    game_begin(1);
+    edit_t edit;
+    edit_begin(&edit, 1);
+    edit.preset->players[0].bg = bg;
+    edit.preset->players[0].text = text;
+    set_name(&edit, 0, "Dedra");
+    set_icons(&edit, 0, SLATE_ICON_VILLAINY, SLATE_ICON_COMMAND, SLATE_ICON_NONE);
+    edit_commit(&edit);
+    counter_adjust(0, 14, render_now());
+    timer_running_at_41_08();
+    ui_up();
+    if (overtime) {
+        render_jump(55 * 60 * 1000 + (3 * 60 + 12) * 1000 + 300);
+        render_advance(100);
+    } else {
+        jump_to_41_08();
+    }
+}
+
+static bool scene_solo_white(void)
+{
+    solo_light(0xFFFFFF, 0x000000, false);
+    return render_save("solo-white") && !s_failed;
+}
+
+static bool scene_solo_yellow(void)
+{
+    solo_light(SLATE_COLOR_PRESETS[SLATE_PRESET_YELLOW_BG].background, SLATE_COLOR_PRESETS[SLATE_PRESET_YELLOW_BG].text, false);
+    return render_save("solo-yellow") && !s_failed;
+}
+
+static bool scene_solo_yellow_overtime_paused(void)
+{
+    solo_light(SLATE_COLOR_PRESETS[SLATE_PRESET_YELLOW_BG].background, SLATE_COLOR_PRESETS[SLATE_PRESET_YELLOW_BG].text, true);
+    return render_save("solo-yellow-overtime") && !s_failed;
+}
+
+static bool scene_solo_default(void)
+{
+    solo_light(0x000000, 0xECEBF5, false);
+    return render_save("solo-default") && !s_failed;
+}
+
+static bool scene_solo_blue_hint(void)
+{
+    solo_light(SLATE_COLOR_PRESETS[SLATE_PRESET_BLUE_BG].background, SLATE_COLOR_PRESETS[SLATE_PRESET_BLUE_BG].text, false);
+    touch_tap(446, 286, 100);   // a tap on the menu button: the hint
+    return render_save("solo-blue-hint") && !s_failed;
+}
+
 static const scene_t SCENES[] = {
     { "persist-settings", scene_persist_settings },
     { "persist-player", scene_persist_player },
@@ -1965,6 +2019,11 @@ static const scene_t SCENES[] = {
     { "multitouch-counting", scene_multitouch_counting },
     { "multitouch-ring", scene_multitouch_ring },
     { "multitouch-objects", scene_multitouch_objects },
+    { "solo-white", scene_solo_white },
+    { "solo-yellow", scene_solo_yellow },
+    { "solo-yellow-overtime", scene_solo_yellow_overtime_paused },
+    { "solo-default", scene_solo_default },
+    { "solo-blue-hint", scene_solo_blue_hint },
     { "numbers-1p-88", scene_numbers_1p_88 },
     { "numbers-1p-99", scene_numbers_1p_99 },
     { "numbers-1p-20-minus", scene_numbers_1p_20_minus },

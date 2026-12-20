@@ -19,6 +19,9 @@
 #define PILL_Y          272
 #define PILL_W          108
 #define PILL_H          32
+#define MENU_BACK_W     52      // the mark (44 x 33) plus 4 px all round
+#define MENU_BACK_H     41
+#define MENU_BACK_RADIUS 11     // the mark's corner radius (7) plus the 4 px
 #define PILL_EXT        6       // the pill's touch area grows to 44 px tall
 #define GLYPH_W         10
 #define GLYPH_H         12
@@ -220,8 +223,8 @@ static void update_timer(uint32_t now_ms)
             set_hidden(s_pill, false);
             if (changed) {
                 lv_label_set_text(s_pill_label, text);
-                lv_obj_set_style_text_color(s_pill_label,
-                                            overtime ? UI_COLOR_OVERTIME : text_color_of_player0(), 0);
+                // The pill is always on black, so its text is BONE whatever the player's colors.
+                lv_obj_set_style_text_color(s_pill_label, overtime ? UI_COLOR_OVERTIME : UI_COLOR_BONE, 0);
             }
             const bool running = slate_timer_running(timer);
             if (running != s_glyph_running) {
@@ -619,6 +622,8 @@ static void build_solo(lv_obj_t *screen)
     lv_obj_set_ext_click_area(s_pill, PILL_EXT);
     lv_obj_set_pos(s_pill, PILL_X, PILL_Y);
     lv_obj_set_size(s_pill, PILL_W, PILL_H);
+    lv_obj_set_style_bg_color(s_pill, UI_COLOR_BG, 0);   // solid black: readable on light backgrounds
+    lv_obj_set_style_bg_opa(s_pill, LV_OPA_COVER, 0);
     lv_obj_set_style_border_color(s_pill, UI_COLOR_VIOLET_LINE, 0);
     lv_obj_set_style_border_width(s_pill, 2, 0);
     lv_obj_set_style_border_opa(s_pill, LV_OPA_COVER, 0);
@@ -639,6 +644,15 @@ static void build_solo(lv_obj_t *screen)
     lv_obj_set_clickable(s_menu, true);
     lv_obj_set_pos(s_menu, m->x, m->y);
     lv_obj_set_size(s_menu, m->w, m->h);
+    // A solid black rounded rectangle behind the mark (its outline plus 4 px all
+    // round, so 52 x 41 with radius 11) keeps it visible on light backgrounds; the
+    // 52 x 52 target stays the touch area.
+    lv_obj_t *backing = ui_plain(s_menu);
+    lv_obj_set_size(backing, MENU_BACK_W, MENU_BACK_H);
+    lv_obj_align(backing, LV_ALIGN_CENTER, 0, 0);
+    lv_obj_set_style_bg_color(backing, UI_COLOR_BG, 0);
+    lv_obj_set_style_bg_opa(backing, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(backing, MENU_BACK_RADIUS, 0);
     lv_obj_t *mark = logo_create(s_menu, LOGO_WIDTH_MENU);
     lv_obj_align(mark, LV_ALIGN_CENTER, 0, 0);
     lv_obj_add_event_cb(s_menu, menu_event, LV_EVENT_ALL, NULL);
