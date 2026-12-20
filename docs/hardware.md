@@ -254,6 +254,13 @@ board.
 - **Two players at once (2026-12-19):** 10 of 10 simultaneous taps counted on
   both panels; a hold with taps beside it, the ring with a second finger, quick
   taps and History scrolling all work.
+- **Views (verified 2026-12-19, firmware cc68ba7).** The owner confirmed the 1P
+  and 2P number, name and icon sizes, the 2P facing option, the battery in the
+  3P/4P hub, hidden names, the auto-off and timer rollover, and that Reset game
+  leaves the timer running or paused. Settings saved by older firmware loaded.
+- **Failed flash connection (2026-12-19, seen once).** esptool reported "No serial
+  data received" although the board restarted on request. Cause unknown.
+  Switching the board off and reconnecting USB cleared it.
 
 ## Power plan
 
