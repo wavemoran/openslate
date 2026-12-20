@@ -43,9 +43,15 @@ website with a browser installer will go live with the first release.
 
 OpenSlate runs on the **Waveshare ESP32-S3-Touch-LCD-3.5B** with a 3.7 V LiPo
 battery. Other boards are not supported. [case/](case/README.md) has a
-3D-printable case in two button styles, the parts list and assembly steps.
+3D-printable case in two button styles, the parts list and assembly steps with
+pictures.
 **Check the battery's polarity before you plug it in.** The technical details are
 in [docs/hardware.md](docs/hardware.md).
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/assembly/dark/D-finished-dark.png">
+  <img src="docs/images/assembly/light/D-finished-light.png" width="480" height="360" alt="Finished OpenSlate with the four-player counter on its screen, the USB-C opening on a short end and the power button, which is also the back button, on a long side">
+</picture>
 
 ## Build and flash
 
