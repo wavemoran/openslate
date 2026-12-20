@@ -1,6 +1,7 @@
 # Getting help
 
-OpenSlate is in early development. There is no release or easy installer yet.
+OpenSlate is in early development. You can
+install it [from your browser](https://wavemoran.github.io/openslate/install.html).
 
 1. **[README](README.md)** and **[architecture notes](docs/architecture.md)**:
    what it does, how to build it and how it is organized.

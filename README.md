@@ -21,9 +21,13 @@ round counter for 1 or 2 players.
 |:---:|:---:|:---:|
 | <img src="docs/images/counter-4p.png" width="260" alt="Four player counter, each quarter facing its player, with the timer and battery in the center"> | <img src="docs/images/counter-1p.png" width="260" alt="One player counter with the name, aspect icons, damage and timer"> | <img src="docs/images/menu.png" width="260" alt="Ring menu with History, Timer, Game setup, Settings, Players and Reset"> |
 
-**Status: early development.** The firmware runs on the board and is being
-tested in play. There is no release yet; for now you build it yourself. A
-website with a browser installer will go live with the first release.
+**[Install it from your browser](https://wavemoran.github.io/openslate/install.html)** ·
+[Build one](https://wavemoran.github.io/openslate/build.html) ·
+[How to use it](https://wavemoran.github.io/openslate/guide.html)
+
+**Status: early development.** The first version is out and is being tested in
+play. See the [release notes](https://github.com/wavemoran/openslate/releases)
+for what is new and what is still untested.
 
 ## What it does
 
