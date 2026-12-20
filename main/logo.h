@@ -12,6 +12,7 @@
 #define LOGO_WIDTH_BOOT    172   // 3.125 px per grid unit: the 480x320 boot splash
 #define LOGO_WIDTH_MENU    44    // hub, 1P menu button
 #define LOGO_WIDTH_RING    32    // ring menu center
+#define LOGO_WIDTH_HUB_BATTERY 28   // 3P/4P hub, timer off and battery on (21 px tall)
 #define LOGO_WIDTH_SMALL   16
 
 // Draw the OpenSlate mark (a slate, one chevron facing each side of the

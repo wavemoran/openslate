@@ -34,15 +34,15 @@ static const slate_layout_t *s_layout;
 static lv_obj_t *s_hub;
 static lv_obj_t *s_hub_label;
 static lv_obj_t *s_hub_mark;
+static lv_obj_t *s_hub_mark_small;   // 3P, 4P: the mark where the time would be, over the battery
 // The battery inside the hub (3P, 4P): a row of the percent and the glyph.
 static lv_obj_t *s_hub_bat;
 static lv_obj_t *s_hub_bat_label;
 static lv_obj_t *s_hub_bat_glyph;
-typedef enum { HUB_MARK, HUB_TIME, HUB_TIME_BATTERY, HUB_BATTERY } hub_state_t;
-static int s_hub_state;          // hub_state_t, plus 0x10 when the battery shows no percent
+typedef enum { HUB_MARK, HUB_TIME, HUB_TIME_BATTERY, HUB_MARK_BATTERY } hub_state_t;
+static int s_hub_state;          // hub_state_t
 static bool s_hub_time_on;      // the timer is on
 static bool s_hub_battery_on;   // the battery shows (setting and a known percent)
-static bool s_hub_icon_only;    // ... and the setting is Icon (no percent)
 static int32_t s_hub_progress;      // pixels of the outline filled so far
 static lv_point_t s_hub_press;
 static ui_owner_t s_hub_owner;      // the finger that is pressing the hub
@@ -152,13 +152,12 @@ static void set_hidden(lv_obj_t *obj, bool hidden)
 
 // The hub's inside is 80 x 40 (84 x 44 less the 2 px border). Timer only: the
 // time in the middle. Timer and battery: the time moves up and the battery sits
-// under it, centered (13 px text, a 18 x 9 glyph, MUTED). Battery alone: the
-// percent in 17 px with an 18 x 10 glyph, BONE, in the middle. Neither: the mark.
-// Only a change of that state moves or restyles anything.
-#define HUB_BAT_SMALL_GLYPH_W 18
-#define HUB_BAT_SMALL_GLYPH_H 9
-#define HUB_BAT_BIG_GLYPH_W   18
-#define HUB_BAT_BIG_GLYPH_H   10
+// under it, centered (13 px text, an 18 x 9 glyph, MUTED). Battery alone (owner
+// decision 2026-12-19): the small mark (28 px wide) where the time would be and
+// the same battery under it, in the same place and size. Neither: the 44 px
+// mark in the middle. Only a change of that state moves or restyles anything.
+#define HUB_BAT_GLYPH_W 18
+#define HUB_BAT_GLYPH_H 9
 
 static void hub_apply(void)
 {
@@ -166,34 +165,29 @@ static void hub_apply(void)
         return;
     }
     const hub_state_t state = s_hub_time_on ? (s_hub_battery_on ? HUB_TIME_BATTERY : HUB_TIME)
-                                            : (s_hub_battery_on ? HUB_BATTERY : HUB_MARK);
-    const int key = state | (s_hub_icon_only ? 0x10 : 0);
-    if (key == s_hub_state) {
+                                            : (s_hub_battery_on ? HUB_MARK_BATTERY : HUB_MARK);
+    if ((int)state == s_hub_state) {
         return;
     }
-    s_hub_state = key;
+    s_hub_state = state;
     set_hidden(s_hub_mark, state != HUB_MARK);
+    if (s_hub_mark_small) {
+        set_hidden(s_hub_mark_small, state != HUB_MARK_BATTERY);
+    }
     set_hidden(s_hub_label, state != HUB_TIME && state != HUB_TIME_BATTERY);
-    set_hidden(s_hub_bat, state != HUB_TIME_BATTERY && state != HUB_BATTERY);
+    set_hidden(s_hub_bat, state != HUB_TIME_BATTERY && state != HUB_MARK_BATTERY);
     if (state == HUB_TIME) {
         lv_obj_align(s_hub_label, LV_ALIGN_CENTER, 0, 0);
-    } else if (state == HUB_TIME_BATTERY) {
-        lv_obj_align(s_hub_label, LV_ALIGN_TOP_MID, 0, 1);
+    } else if (state != HUB_MARK) {   // HUB_TIME_BATTERY or HUB_MARK_BATTERY: the battery under the top row
+        if (state == HUB_TIME_BATTERY) {
+            lv_obj_align(s_hub_label, LV_ALIGN_TOP_MID, 0, 1);
+        }
         lv_obj_set_style_text_font(s_hub_bat_label, &slate_font_13, 0);
         lv_obj_set_style_text_color(s_hub_bat_label, UI_COLOR_MUTED, 0);
         lv_obj_set_style_text_color(s_hub_bat_glyph, UI_COLOR_MUTED, 0);
-        lv_obj_set_size(s_hub_bat_glyph, HUB_BAT_SMALL_GLYPH_W, HUB_BAT_SMALL_GLYPH_H);
+        lv_obj_set_size(s_hub_bat_glyph, HUB_BAT_GLYPH_W, HUB_BAT_GLYPH_H);
         lv_obj_set_style_pad_column(s_hub_bat, 4, 0);
         lv_obj_align(s_hub_bat, LV_ALIGN_BOTTOM_MID, 0, -1);
-    } else if (state == HUB_BATTERY) {
-        lv_obj_set_style_text_font(s_hub_bat_label, &slate_font_17, 0);
-        lv_obj_set_style_text_color(s_hub_bat_label, UI_COLOR_BONE, 0);
-        lv_obj_set_style_text_color(s_hub_bat_glyph, UI_COLOR_BONE, 0);
-        // Icon only: the glyph alone, larger.
-        lv_obj_set_size(s_hub_bat_glyph, s_hub_icon_only ? 38 : HUB_BAT_BIG_GLYPH_W,
-                        s_hub_icon_only ? 18 : HUB_BAT_BIG_GLYPH_H);
-        lv_obj_set_style_pad_column(s_hub_bat, 4, 0);
-        lv_obj_align(s_hub_bat, LV_ALIGN_CENTER, 0, 0);
     }
 }
 
@@ -280,7 +274,6 @@ static void update_battery(void)
     const bool show = mode != SLATE_BATTERY_DISPLAY_OFF && percent >= 0;
     if (s_hub) {
         s_hub_battery_on = show && s_hub_bat;   // only 3P and 4P have one in the hub
-        s_hub_icon_only = mode == SLATE_BATTERY_DISPLAY_ICON;
         hub_apply();
     }
     if (!s_battery && !s_hub_bat) {
@@ -540,6 +533,9 @@ static void build_hub(lv_obj_t *screen)
     lv_obj_set_hidden(s_hub_mark, true);
 
     if (s_layout->player_count >= 3) {
+        s_hub_mark_small = logo_create(s_hub, LOGO_WIDTH_HUB_BATTERY);
+        lv_obj_align(s_hub_mark_small, LV_ALIGN_TOP_MID, 0, 1);
+        lv_obj_set_hidden(s_hub_mark_small, true);
         s_hub_bat = ui_plain(s_hub);
         lv_obj_set_size(s_hub_bat, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
         lv_obj_set_flex_flow(s_hub_bat, LV_FLEX_FLOW_ROW);
@@ -556,7 +552,6 @@ static void build_hub(lv_obj_t *screen)
     s_hub_state = -1;
     s_hub_time_on = false;
     s_hub_battery_on = false;
-    s_hub_icon_only = false;
 
     lv_obj_add_event_cb(s_hub, hub_event, LV_EVENT_ALL, NULL);
     lv_obj_add_event_cb(s_hub, hub_draw_progress, LV_EVENT_DRAW_POST, NULL);
@@ -704,7 +699,7 @@ void ui_hub_destroy(void)
         lv_anim_delete(s_hub, hub_progress_cb);
     }
     ui_owner_drop(&s_hub_owner);
-    s_hub = s_hub_label = s_hub_mark = s_hub_bat = s_hub_bat_label = s_hub_bat_glyph = NULL;
+    s_hub = s_hub_label = s_hub_mark = s_hub_mark_small = s_hub_bat = s_hub_bat_label = s_hub_bat_glyph = NULL;
     s_pill = s_pill_label = s_pill_glyph = s_menu = NULL;
     s_battery = s_battery_label = s_battery_glyph = NULL;
     s_hint = NULL;
