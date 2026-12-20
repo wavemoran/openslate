@@ -197,26 +197,21 @@ board.
 - **Plugging in while off (2026-12-19):** the board powers on by itself.
   Holding PWR while plugged in switches it off and it stays off. The red LED is
   only a power light (on when the board is on).
-- **Charging mode (firmware, not yet tried on the board).** The firmware shows
-  the charging screen when the board was switched on by USB. It relies on:
-  - Verified: the PMIC chip id (`0x03` = `0x4A`), VBUS good (`0x00` bit 5),
-    battery present (`0x00` bit 3) and the PWR key level on EXIO6.
-  - Not verified: that the chip reports a power-on reset (`ESP_RST_POWERON`)
-    after plugging in. If it reports another reason, charging mode never
-    starts and the game starts as before.
-  - Not verified: AXP2101 register `0x20`, the power-on source, one bit each:
-    bit 0 PWR key, bit 1 IRQ, bit 2 VBUS inserted, bit 3 battery charged above
-    3.3 V, bit 4 battery inserted, bit 5 EN. Charging mode needs bit 2 set and
-    bit 0 clear. Whether the register stays latched over an ESP32 reset is
-    unknown; the firmware only reads it after a power-on reset, so a flash or
-    restart starts the game whatever it says. Any read that fails or looks
-    wrong also starts the game.
+- **Charging mode (verified 2026-12-19).** The firmware shows the charging
+  screen when USB switched the board on. Plugging in while off shows it (seen:
+  "100% charged"), PWR starts the game, unplugging switches the board off, and
+  a start with PWR goes straight to the game, on battery and on USB.
+  - So after plugging in, the reset reason is `ESP_RST_POWERON` and AXP2101
+    register `0x20` (power-on source) has bit 2 (VBUS inserted) set and bit 0
+    (PWR key) clear.
+  - Not checked: whether `0x20` stays latched over the RST button. The firmware
+    only reads it after a power-on reset, so a flash or a software restart
+    starts the game. Any read that fails or looks wrong also starts the game.
   - Never written: the charger registers. The power-off is the same write as
     for the key (`0x10` bit 0), made after two VBUS reads in a row without USB;
     if the board is still on 3 s later it tries again.
-- **Still to check:** the gauge while charging, charging while off, the current
-  draw, and charging mode on the board (register `0x20` after plugging in, with
-  and without the key).
+- **Still to check:** the charging screen while the battery is really charging
+  (below 100 %), and the current draw.
 - **Two players at once (2026-12-19):** 10 of 10 simultaneous taps counted on
   both panels; a hold with taps beside it, the ring with a second finger, quick
   taps and History scrolling all work.
