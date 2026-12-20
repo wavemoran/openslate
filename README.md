@@ -42,8 +42,10 @@ yourself.
 ## Hardware
 
 OpenSlate runs on the **Waveshare ESP32-S3-Touch-LCD-3.5B** with a 3.7 V LiPo
-battery. Other boards are not supported. See [docs/hardware.md](docs/hardware.md)
-for the details, and check the battery's polarity before you plug it in.
+battery. Other boards are not supported. [case/](case/README.md) has a
+3D-printable case in two button styles, the parts list and assembly steps.
+**Check the battery's polarity before you plug it in.** The technical details are
+in [docs/hardware.md](docs/hardware.md).
 
 ## Build and flash
 
