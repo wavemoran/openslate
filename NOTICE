@@ -7,13 +7,13 @@ except for the aspect icons described below.
 Trademarks
 ----------
 
-OpenSlate is an independent fan project. It is in no way affiliated with or
-endorsed by MetalFab Tokens; "Life Board" and "Life Puck" are used only to
-describe compatible hardware. OpenSlate is in no way affiliated with Disney
-or Fantasy Flight Games. Star Wars characters, cards, logos, and art are
-property of Disney and/or Fantasy Flight Games. The aspect icons in
-assets/icons/aspects/ are not covered by the Apache-2.0 license of this
-project.
+OpenSlate is an independent fan project. It is not affiliated with or endorsed
+by Disney, Lucasfilm, Fantasy Flight Games or Waveshare. Star Wars characters,
+cards, logos and art are property of Disney and/or Fantasy Flight Games.
+
+The aspect icons are not covered by the Apache-2.0 license of this project.
+They are in assets/icons/aspects/ and docs/design/icons/, in converted form in
+main/images/aspect_icons.c, and visible in the screen images under docs/.
 
 Fonts
 -----
@@ -21,7 +21,24 @@ Fonts
 Atkinson Hyperlegible Next, Bold (https://github.com/googlefonts/atkinson-hyperlegible-next)
   Copyright 2020-2024 The Atkinson Hyperlegible Next Project Authors.
   SIL Open Font License 1.1 (see fonts/OFL.txt). The OpenSlate wordmark in
-  docs/brand/ is generated from this font.
+  docs/brand/ and the bitmap fonts in main/fonts/ are generated from this font.
+
+Libraries built into the firmware
+---------------------------------
+
+They are not stored in this repository; the build downloads them.
+
+LVGL (https://github.com/lvgl/lvgl)
+  Copyright (c) 2025 LVGL Kft. MIT License.
+
+ESP-IDF (https://github.com/espressif/esp-idf)
+  Copyright Espressif Systems (Shanghai) CO LTD. Apache License 2.0. It
+  includes parts under other licenses, listed in its documentation.
+
+Espressif components (https://components.espressif.com): cmake_utilities,
+esp_io_expander, esp_io_expander_tca9554, esp_lcd_axs15231b, esp_lcd_touch and
+esp_lvgl_port
+  Copyright Espressif Systems (Shanghai) CO LTD. Apache License 2.0.
 
 Used only for development and testing (not part of the firmware)
 -----------------------------------------------------------------

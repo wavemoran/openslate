@@ -1,45 +1,84 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/openslate-lockup.svg">
+    <img src="docs/brand/openslate-lockup-light.svg" alt="OpenSlate" width="360">
+  </picture>
+</p>
+
+<p align="center">
+  <a href="https://github.com/wavemoran/openslate/actions/workflows/ci.yml"><img src="https://github.com/wavemoran/openslate/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+</p>
+
 # OpenSlate
 
-Open-source firmware for the Life Board, a rectangular touch-screen life
-counter for card games (1 to 4 players, battery powered). It is the sibling of
-[OpenPuck](https://github.com/wavemoran/openpuck), which does the same for a
-round 1 to 2 player device.
+OpenSlate is free, open-source firmware for a touch-screen damage counter for
+Star Wars: Unlimited. It lies flat on the table between 1 to 4 players and runs
+on a small battery-powered board you can buy off the shelf. It is the
+rectangular sibling of [OpenPuck](https://github.com/wavemoran/openpuck), a
+round counter for 1 or 2 players.
 
-**Status: early development, hardware bring-up in progress.** There is no
-installable firmware yet. What exists today is `components/slate_core`, the
-hardware-independent game logic, with host unit tests.
+| Four players | One player | Menu |
+|:---:|:---:|:---:|
+| <img src="docs/images/counter-4p.png" width="260" alt="Four player counter, each quarter facing its player, with the timer and battery in the center"> | <img src="docs/images/counter-1p.png" width="260" alt="One player counter with the name, aspect icons, damage and timer"> | <img src="docs/images/menu.png" width="260" alt="Ring menu with History, Timer, Game setup, Settings, Players and Reset"> |
 
-## What it will do
+**Status: early development.** The firmware runs on the board and is being
+tested in play. There is no release or easy installer yet; for now you build it
+yourself.
 
-- Life, poison and commander damage for 1 to 4 players, with each player's
-  numbers rotated to face their seat.
-- Tap (±1) and hold (±5, once) counting, in up/down or left/right mode.
-- Per-player name, icon and color, with separate defaults for each player count.
-- History of changes, game timer and battery display.
+## What it does
+
+- **Count damage** for 1 to 4 players, from 0 to 99. Tap to add or subtract 1,
+  hold to change by 5. Two players can tap at the same moment.
+- **Faces each player.** With two players, both sides can also face the same way.
+- **Running change** shows how much a burst of taps added up to.
+- **Round timer** from 5 to 90 minutes, then overtime. It keeps going when you
+  reset the game, for best-of-three rounds.
+- **History** of every change in the game.
+- **Players:** a name, up to three aspect icons and colors for each, remembered
+  separately for each number of players.
+- **Battery** display, adjustable brightness and auto-off.
+- **Remembers** your game and settings when it is switched off.
+
+## Hardware
+
+OpenSlate runs on the **Waveshare ESP32-S3-Touch-LCD-3.5B** with a 3.7 V LiPo
+battery. Other boards are not supported. See [docs/hardware.md](docs/hardware.md)
+for the details, and check the battery's polarity before you plug it in.
+
+## Build and flash
+
+You need [ESP-IDF 6.1](https://docs.espressif.com/projects/esp-idf/en/v6.1/esp32s3/get-started/index.html).
+With its environment active and the board connected over USB:
+
+```sh
+idf.py build flash
+```
+
+This replaces the software that came with the board. Back it up first if you
+want to be able to go back.
 
 ## Run the tests
 
-The logic lives in `components/slate_core` (plain C99, no ESP-IDF) and is
-tested on your computer:
+The game logic lives in `components/slate_core` (plain C99, no ESP-IDF) and is
+tested on your computer. You need cmake and a C compiler:
 
 ```sh
-pip install gcovr     # once
-tools/test.sh         # build, run tests with sanitizers, print coverage
+pip install gcovr       # once
+tools/test.sh           # unit tests with sanitizers and coverage
+tools/screenshots.sh    # render the real screens to PNG files
 ```
 
-You need cmake and a C compiler. The run fails if line coverage of
-`slate_core` drops below 95%. See [docs/architecture.md](docs/architecture.md)
-for the modules and [CONTRIBUTING.md](CONTRIBUTING.md) to help.
+See [docs/architecture.md](docs/architecture.md) for how it fits together and
+[CONTRIBUTING.md](CONTRIBUTING.md) to help. Questions and problems:
+[SUPPORT.md](SUPPORT.md).
 
 ## Trademarks
 
-OpenSlate is an independent fan project. It is in no way affiliated with or
-endorsed by MetalFab Tokens; "Life Board" and "Life Puck" are used only to
-describe compatible hardware. OpenSlate is in no way affiliated with Disney
-or Fantasy Flight Games. Star Wars characters, cards, logos, and art are
-property of Disney and/or Fantasy Flight Games. The aspect icons in
-assets/icons/aspects/ are not covered by the Apache-2.0 license of this
-project.
+OpenSlate is an independent fan project. It is not affiliated with or endorsed
+by Disney, Lucasfilm, Fantasy Flight Games or Waveshare. Star Wars characters,
+cards, logos and art are property of Disney and/or Fantasy Flight Games. The
+aspect icons are not covered by this project's license; [NOTICE](NOTICE) lists
+where they are used.
 
 ## License
 

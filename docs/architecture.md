@@ -14,8 +14,7 @@ wraparound handled) instead of reading a clock. Every public symbol starts with
 library for the host tests.
 
 The target is the Waveshare ESP32-S3-Touch-LCD-3.5B (see `hardware.md`). The
-LVGL 9.6 app code that drives it is still to come, so this repository holds
-only `slate_core` for now.
+app that drives it, with LVGL 9.6, is in `main/`.
 
 ## Modules
 

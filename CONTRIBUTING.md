@@ -3,8 +3,8 @@
 Thanks for helping. Bug reports, ideas, docs fixes and code are all welcome.
 Please read the [Code of Conduct](CODE_OF_CONDUCT.md) first.
 
-OpenSlate is in early development: the hardware is still being brought up, so
-for now the work is in the hardware-independent logic in `components/slate_core`.
+OpenSlate is in early development. The firmware runs on the board; see the
+[README](README.md) for how to build it.
 
 ## Ground rule
 
@@ -32,9 +32,14 @@ there is built and run automatically.
 
 ```
 components/slate_core/  device-independent game logic (no ESP-IDF), unit-tested
+main/                   the app: screens (LVGL), display, touch, power, storage
 test/host/              Unity unit tests for slate_core
 tools/test.sh           run unit tests with a coverage report
-docs/architecture.md    the slate_core modules and how they fit together
+tools/screenshots.sh    render the real screens on your computer
+tools/golden.py         compare those screens with the design
+docs/architecture.md    the modules and how they fit together
+docs/design/SPEC.md     how every screen looks and behaves
+docs/hardware.md        the board, its pins and what we measured
 ```
 
 The rule of thumb: **`slate_core` holds the logic and is tested; anything that

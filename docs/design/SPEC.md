@@ -8,8 +8,6 @@ This folder is the design handoff:
 - `html/*.html`: the same screens as plain HTML/CSS. Open one in a browser, or read it for exact positions, sizes and colors.
 - `icons/*.png`: the six aspect icons (vigilance, command, aggression, cunning, villainy, heroism). They need converting to small bitmaps for the firmware.
 
-Design canvas (owner only): https://claude.ai/artifact/W6n323AqBjNia2H3a18prZ · Brief: https://claude.ai/artifact/DBobUAEaKTDuobwpUFXQiK
-
 ---
 
 ## 1. Hardware constraints

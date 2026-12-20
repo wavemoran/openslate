@@ -1,9 +1,9 @@
 # Getting help
 
-OpenSlate is in early development and has no installable firmware yet.
+OpenSlate is in early development. There is no release or easy installer yet.
 
 1. **[README](README.md)** and **[architecture notes](docs/architecture.md)**:
-   what exists today and how it is organized.
+   what it does, how to build it and how it is organized.
 2. **[GitHub issues](https://github.com/wavemoran/openslate/issues)**: for bugs
    and feature ideas. Pick the form that fits and fill in the questions.
    Search first; someone may have reported it already.
