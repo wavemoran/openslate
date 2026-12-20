@@ -33,6 +33,14 @@ typedef enum {
     SLATE_BATTERY_DISPLAY_ICON_PERCENT,
 } slate_battery_display_t;
 
+// 2P board only: how P2's panel faces. OPPOSITE (default) turns it 180 degrees
+// toward the far player; SAME draws it upright for P1, so both read it the same way.
+typedef enum {
+    SLATE_FACING_OPPOSITE = 0,
+    SLATE_FACING_SAME,
+    SLATE_FACING_COUNT
+} slate_facing_t;
+
 // Settings that depend on the number of players. Switching player count
 // switches preset, so each mode keeps its own defaults.
 typedef struct {
@@ -49,6 +57,7 @@ typedef struct {
     bool timer_enabled;          // show and use the timer; default true
     uint8_t player_count;        // last used, 1..4; default 4
     bool names_shown;            // player names on the counter boards (1P to 4P); default true
+    uint8_t facing_2p;           // slate_facing_t, the 2P board only; default OPPOSITE
     slate_preset_t presets[SLATE_MAX_PLAYERS];  // index = player_count - 1
 } slate_settings_t;
 
@@ -91,8 +100,10 @@ int slate_settings_timer_quick_index(uint8_t minutes);
 uint8_t slate_settings_step_brightness(uint8_t percent, int dir);
 
 // Saved form (versioned, CRC-protected, magic "OSST"):
+//   version 4: version 3 plus one global byte after names_shown: facing_2p
+//              (0 or 1). 422 bytes. Written by this firmware.
 //   version 3: version 2 plus one global byte after player_count: names_shown
-//              (0 or 1). 421 bytes. Written by this firmware.
+//              (0 or 1). 421 bytes.
 //   version 2: the layout the board saved before names could be turned off:
 //              header (5), then 7 global bytes: brightness, auto_off_enabled,
 //              auto_off_minutes, battery_display, timer_minutes,
@@ -100,10 +111,10 @@ uint8_t slate_settings_step_brightness(uint8_t percent, int dir);
 //              and 4 profiles of name (16 bytes, NUL padded), 3 icon bytes,
 //              background R, G, B, text R, G, B (25 bytes each); crc32.
 // Returns bytes written, or 0 if cap is too small.
-#define SLATE_SETTINGS_ENCODED_MAX 424
+#define SLATE_SETTINGS_ENCODED_MAX 425
 size_t slate_settings_encode(const slate_settings_t *settings, uint8_t *buf, size_t cap);
-// Versions 2 and 3 load; a version 2 blob keeps every setting, name and color,
-// and names_shown comes out true. *settings is untouched on error (caller falls back to defaults).
+// Versions 2, 3 and 4 load; an older blob keeps every setting, name and color,
+// and names_shown comes out true (version 2) and facing_2p OPPOSITE (versions 2 and 3). *settings is untouched on error (caller falls back to defaults).
 slate_state_result_t slate_settings_decode(const uint8_t *buf, size_t len, slate_settings_t *settings);
 
 #ifdef __cplusplus

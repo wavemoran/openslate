@@ -55,6 +55,11 @@ typedef struct {
 // 2 px). Returns false (layout untouched) for any other player count.
 bool slate_layout_compute(slate_layout_t *layout, uint8_t player_count);
 
+// As slate_layout_compute, and for 2 players with same_way true P2's panel is
+// upright (rotation 0), drawn for P1, instead of turned 180 toward the far
+// player. Ignored for other player counts.
+bool slate_layout_compute_facing(slate_layout_t *layout, uint8_t player_count, bool same_way);
+
 // Player whose panel contains the point, or -1 for the hub or menu button, a
 // seam, the empty seat, or outside the board. Use this for counting taps.
 int slate_layout_hit(const slate_layout_t *layout, int16_t x, int16_t y);
@@ -104,7 +109,8 @@ typedef struct {
     uint8_t name_align;         // slate_name_align_t
     slate_rect_t name;
     int16_t change_top;         // top of the running change (28 px text, centered)
-    int16_t area_top;           // top of the damage and -/+ hints area; it runs to the frame bottom
+    int16_t area_top;           // top of the damage and -/+ hints area
+    int16_t area_bottom;        // its bottom: the frame bottom, or the hub's top for P2 upright in 2P
     int16_t hint_inset;         // -/+ hints sit this far from the left and right edges
     int16_t damage_px;          // damage font size: 88 small frames, 188 2P, 236 1P
 } slate_placement_t;

@@ -152,7 +152,7 @@ static const lv_font_t *damage_font(const seat_t *seat)
 
 static int16_t area_height(const seat_t *seat)
 {
-    return (int16_t)(seat->pl.frame_h - seat->pl.area_top);
+    return (int16_t)(seat->pl.area_bottom - seat->pl.area_top);
 }
 
 static void show_damage(seat_t *seat, uint8_t index)

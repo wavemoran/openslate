@@ -6,22 +6,25 @@
 
 static const uint8_t MAGIC[4] = { 'O', 'S', 'S', 'T' };
 #define SLATE_TIMER_LEGACY_MAX_MINUTES 95
-#define SETTINGS_VERSION    3
+#define SETTINGS_VERSION    4
+#define SETTINGS_VERSION_V3 3   // before facing_2p; still loads
 #define SETTINGS_VERSION_V2 2   // before names_shown; still loads
 #define HEADER_SIZE      5   // magic + version
 #define CRC_SIZE         4
 #define GLOBAL_BYTES_V2  7
-#define GLOBAL_BYTES     8   // version 3: names_shown after the 7 of version 2
+#define GLOBAL_BYTES_V3  8   // version 3: names_shown after the 7 of version 2
+#define GLOBAL_BYTES     9   // version 4: facing_2p after names_shown
 #define PROFILE_BYTES    (SLATE_NAME_MAX + SLATE_ICON_PICKS + 6)  // name + icons + 2 RGB colors
 #define ICONS_OFFSET     SLATE_NAME_MAX
 #define BG_OFFSET        (ICONS_OFFSET + SLATE_ICON_PICKS)
 #define TEXT_OFFSET      (BG_OFFSET + 3)
 #define PRESET_BYTES     (1 + SLATE_MAX_PLAYERS * PROFILE_BYTES)
-#define V3_SIZE          (HEADER_SIZE + GLOBAL_BYTES + SLATE_MAX_PLAYERS * PRESET_BYTES + CRC_SIZE)
-#define V2_SIZE          (V3_SIZE - (GLOBAL_BYTES - GLOBAL_BYTES_V2))
+#define V4_SIZE          (HEADER_SIZE + GLOBAL_BYTES + SLATE_MAX_PLAYERS * PRESET_BYTES + CRC_SIZE)
+#define V3_SIZE          (V4_SIZE - (GLOBAL_BYTES - GLOBAL_BYTES_V3))
+#define V2_SIZE          (V4_SIZE - (GLOBAL_BYTES - GLOBAL_BYTES_V2))
 #define MIN_ENCODED_SIZE (HEADER_SIZE + CRC_SIZE)
 
-_Static_assert(V3_SIZE <= SLATE_SETTINGS_ENCODED_MAX, "SLATE_SETTINGS_ENCODED_MAX too small");
+_Static_assert(V4_SIZE <= SLATE_SETTINGS_ENCODED_MAX, "SLATE_SETTINGS_ENCODED_MAX too small");
 
 // What + and - step through (after Off), and the values an older firmware saved
 // that are no longer choices: they load and work as saved; a step moves from them
@@ -67,6 +70,7 @@ void slate_settings_defaults(slate_settings_t *settings)
     settings->timer_enabled = true;
     settings->player_count = SLATE_MAX_PLAYERS;
     settings->names_shown = true;
+    settings->facing_2p = SLATE_FACING_OPPOSITE;
     for (uint8_t n = 1; n <= SLATE_MAX_PLAYERS; n++) {
         slate_preset_defaults(&settings->presets[n - 1], n);
     }
@@ -102,6 +106,7 @@ bool slate_settings_is_valid(const slate_settings_t *settings)
         && settings->brightness >= SLATE_BRIGHTNESS_MIN
         && settings->brightness <= SLATE_BRIGHTNESS_MAX
         && settings->brightness % SLATE_BRIGHTNESS_STEP == 0
+        && settings->facing_2p < SLATE_FACING_COUNT
         && settings->player_count >= 1 && settings->player_count <= SLATE_MAX_PLAYERS;
 }
 
@@ -206,7 +211,7 @@ static uint32_t get_rgb(const uint8_t *p)
 
 size_t slate_settings_encode(const slate_settings_t *settings, uint8_t *buf, size_t cap)
 {
-    if (cap < V3_SIZE) {
+    if (cap < V4_SIZE) {
         return 0;
     }
     memcpy(buf, MAGIC, sizeof(MAGIC));
@@ -220,6 +225,7 @@ size_t slate_settings_encode(const slate_settings_t *settings, uint8_t *buf, siz
     *p++ = settings->timer_enabled ? 1 : 0;
     *p++ = settings->player_count;
     *p++ = settings->names_shown ? 1 : 0;
+    *p++ = settings->facing_2p;
     for (int i = 0; i < SLATE_MAX_PLAYERS; i++) {
         const slate_preset_t *preset = &settings->presets[i];
         *p++ = preset->counting_mode;
@@ -233,8 +239,8 @@ size_t slate_settings_encode(const slate_settings_t *settings, uint8_t *buf, siz
             p += PROFILE_BYTES;
         }
     }
-    slate_put_u32(p, slate_crc32(buf, V3_SIZE - CRC_SIZE));
-    return V3_SIZE;
+    slate_put_u32(p, slate_crc32(buf, V4_SIZE - CRC_SIZE));
+    return V4_SIZE;
 }
 
 // Parse a stored profile; false if the name is not NUL-padded cleanly.
@@ -266,10 +272,11 @@ slate_state_result_t slate_settings_decode(const uint8_t *buf, size_t len, slate
         return SLATE_STATE_ERR_MAGIC;
     }
     const uint8_t version = buf[4];
-    if (version != SETTINGS_VERSION && version != SETTINGS_VERSION_V2) {
+    if (version != SETTINGS_VERSION && version != SETTINGS_VERSION_V3 && version != SETTINGS_VERSION_V2) {
         return SLATE_STATE_ERR_VERSION;
     }
-    if (len != (version == SETTINGS_VERSION ? V3_SIZE : V2_SIZE)) {
+    const size_t want = version == SETTINGS_VERSION ? V4_SIZE : version == SETTINGS_VERSION_V3 ? V3_SIZE : V2_SIZE;
+    if (len != want) {
         return SLATE_STATE_ERR_SIZE;
     }
     if (slate_get_u32(buf + len - CRC_SIZE) != slate_crc32(buf, len - CRC_SIZE)) {
@@ -277,11 +284,12 @@ slate_state_result_t slate_settings_decode(const uint8_t *buf, size_t len, slate
     }
 
     // Fields added by later versions keep their defaults when decoding older data
-    // (names_shown: on).
+    // (names_shown: on, facing_2p: opposite).
     slate_settings_t decoded;
     slate_settings_defaults(&decoded);
     const uint8_t *p = buf + HEADER_SIZE;
-    if (p[1] > 1 || p[5] > 1 || (version == SETTINGS_VERSION && p[GLOBAL_BYTES_V2] > 1)) {
+    if (p[1] > 1 || p[5] > 1 || (version != SETTINGS_VERSION_V2 && p[GLOBAL_BYTES_V2] > 1) ||
+        (version == SETTINGS_VERSION && p[GLOBAL_BYTES_V3] >= SLATE_FACING_COUNT)) {
         return SLATE_STATE_ERR_INVALID;
     }
     decoded.brightness = p[0];
@@ -292,11 +300,16 @@ slate_state_result_t slate_settings_decode(const uint8_t *buf, size_t len, slate
     decoded.timer_minutes = p[4] == SLATE_TIMER_LEGACY_MAX_MINUTES ? SLATE_TIMER_MAX_MINUTES : p[4];
     decoded.timer_enabled = p[5] == 1;
     decoded.player_count = p[6];
-    if (version == SETTINGS_VERSION) {
-        decoded.names_shown = p[GLOBAL_BYTES_V2] == 1;
-        p += GLOBAL_BYTES;
-    } else {
+    if (version == SETTINGS_VERSION_V2) {
         p += GLOBAL_BYTES_V2;   // version 2: names stay on
+    } else {
+        decoded.names_shown = p[GLOBAL_BYTES_V2] == 1;
+        if (version == SETTINGS_VERSION) {
+            decoded.facing_2p = p[GLOBAL_BYTES_V3];
+            p += GLOBAL_BYTES;
+        } else {
+            p += GLOBAL_BYTES_V3;   // version 3: facing stays opposite
+        }
     }
     for (int i = 0; i < SLATE_MAX_PLAYERS; i++) {
         slate_preset_t *preset = &decoded.presets[i];

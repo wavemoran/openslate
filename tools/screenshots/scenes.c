@@ -1850,13 +1850,15 @@ static bool scene_timer_quick_portrait(void)
 
 // A board with default colors and a visible running change: damage `from`, then
 // `taps` taps on `x`, `y` (the plus half adds, the minus half takes away).
-static uint8_t s_numbers_icons = 3;   // how many of the three icons numbers_board gives each player
+static uint8_t s_numbers_icons = 3;
+static uint8_t s_numbers_facing = SLATE_FACING_OPPOSITE;   // 2P: P2 turned (default) or upright   // how many of the three icons numbers_board gives each player
 
 static void numbers_board(uint8_t players, uint8_t from_damage, int32_t x, int32_t y, int taps_count, const char *name)
 {
     game_begin(players);
     edit_t edit;
     edit_begin(&edit, players);
+    edit.settings.facing_2p = s_numbers_facing;
     for (uint8_t i = 0; i < players; i++) {
         set_color(&edit, i, SLATE_PRESET_DEFAULT);
         set_icons(&edit, i, SLATE_ICON_VILLAINY, s_numbers_icons >= 2 ? SLATE_ICON_COMMAND : SLATE_ICON_NONE,
@@ -1873,6 +1875,9 @@ static void numbers_board(uint8_t players, uint8_t from_damage, int32_t x, int32
     ui_up();
     jump_to_41_08();
     taps(x, y, taps_count);
+    if (players == 2 && s_numbers_facing == SLATE_FACING_SAME) {
+        taps(x, 480 - y, taps_count);   // P2, upright: plus on the right of the top half
+    }
 }
 
 static bool scene_numbers_1p_88(void)
@@ -1953,6 +1958,144 @@ static bool scene_numbers_2p_icons1(void)
     s_numbers_icons = 3;
     check(counter_game()->damage[0] == 99, "99");
     return render_save("numbers-2p-icons1") && !s_failed;
+}
+
+// ---- 2P facing "Same way": P2 upright, the hub and the seam battery at its bottom ----
+
+static void facing_same_begin(void)
+{
+    s_numbers_facing = SLATE_FACING_SAME;
+}
+
+static void facing_same_end(void)
+{
+    s_numbers_facing = SLATE_FACING_OPPOSITE;
+}
+
+// A 2P game with P2 upright; names on or off.
+static void game_same_way(bool names)
+{
+    game_begin(2);
+    edit_t edit;
+    edit_begin(&edit, 2);
+    edit.settings.facing_2p = SLATE_FACING_SAME;
+    edit.settings.names_shown = names;
+    edit_commit(&edit);
+}
+
+static bool scene_facing_same_88(void)
+{
+    facing_same_begin();
+    numbers_board(2, 85, 260, 380, 3, "Dedra");
+    facing_same_end();
+    check(counter_game()->damage[0] == 88 && counter_game()->damage[SEAT_FAR_2P] == 88, "88 both");
+    return render_save("facing-same-88") && !s_failed;
+}
+
+static bool scene_facing_same_99_long_name(void)
+{
+    facing_same_begin();
+    numbers_board(2, 79, 260, 380, 20, WWW);
+    facing_same_end();
+    check(counter_game()->damage[SEAT_FAR_2P] == 99, "99");
+    return render_save("facing-same-99-long-name") && !s_failed;
+}
+
+static bool scene_facing_same_icons_names(void)
+{
+    facing_same_begin();
+    s_numbers_icons = 3;
+    numbers_board(2, 79, 260, 380, 20, GAT);
+    facing_same_end();
+    return render_save("facing-same-3-icons-gat") && !s_failed;
+}
+
+static bool scene_facing_same_1icon_minus(void)
+{
+    facing_same_begin();
+    s_numbers_icons = 1;
+    numbers_board(2, 23, 60, 380, 3, "Rey");   // the minus halves
+    s_numbers_icons = 3;
+    facing_same_end();
+    check(counter_game()->damage[SEAT_FAR_2P] == 20, "20");
+    return render_save("facing-same-1-icon-minus") && !s_failed;
+}
+
+// Hit areas follow what is drawn: P2's left half takes away, its right half adds, and a hold is 5.
+static bool scene_facing_same_hit_areas(void)
+{
+    game_same_way(true);
+    ui_up();
+    taps(260, 100, 1);                 // P2, right half
+    check(counter_game()->damage[SEAT_FAR_2P] == 1, "P2 right adds");
+    taps(60, 100, 3);                  // P2, left half
+    check(counter_game()->damage[SEAT_FAR_2P] == 0, "P2 left takes away (clamped at 0)");
+    touch_hold(260, 100, 700, 250);    // P2, right half held
+    check(counter_game()->damage[SEAT_FAR_2P] == 5, "P2 hold adds 5");
+    touch_hold(60, 100, 700, 250);
+    check(counter_game()->damage[SEAT_FAR_2P] == 0, "P2 hold takes away 5");
+    taps(260, 380, 1);                 // P1 unchanged: right adds
+    check(counter_game()->damage[SEAT_NEAR_2P] == 1, "P1 right adds");
+    return render_save("facing-same-hit-areas") && !s_failed;
+}
+
+// Names off: P2's name spot (frame top right, now the screen's top right) still opens its card on a hold.
+static bool scene_facing_same_names_off(void)
+{
+    game_same_way(false);
+    ui_up();
+    bool ok = render_save("facing-same-names-off");
+    touch_hold(262, 24, 700, 250);   // P2's name spot, upright: top right
+    check(ui_card_is_open() && strcmp(ui_card_top()->def->name, "player") == 0, "names off: hold opens P2's card");
+    check(counter_game()->damage[SEAT_FAR_2P] == 0, "the hold counted nothing");
+    return render_save("facing-same-names-off-card") && ok && !s_failed;
+}
+
+// The name's touch target in same-way P2 (names on): a hold on the name opens the card, facing P1.
+static bool scene_facing_same_card(void)
+{
+    game_same_way(true);
+    ui_up();
+    card_at(UI_CARD_PLAYERS, SEAT_FAR_2P);
+    return render_save("facing-same-card") && !s_failed;
+}
+
+static bool scene_facing_same_ring(void)
+{
+    game_same_way(true);
+    ui_up();
+    open_ring_for(SEAT_FAR_2P);
+    return render_save("facing-same-ring") && !s_failed;
+}
+
+// Settings in both orientations; Same way changes the board only after Back and nothing else.
+static bool scene_facing_setting(void)
+{
+    game_begin(4);
+    ui_up();
+    card_at(UI_CARD_SETTINGS, SEAT_NEAR_4P);
+    touch_tap(178, 263, 150);   // 2P facing: Same way
+    check(counter_settings()->facing_2p == SLATE_FACING_SAME, "same way");
+    bool ok = render_save("facing-setting");
+    touch_tap(63, 263, 150);    // Opposite again
+    check(counter_settings()->facing_2p == SLATE_FACING_OPPOSITE, "opposite");
+    return ok && !s_failed;
+}
+
+static bool scene_facing_setting_portrait(void)
+{
+    game_begin(2);
+    counter_adjust(SEAT_FAR_2P, 7, render_now());
+    counter_adjust(SEAT_NEAR_2P, 3, render_now());
+    ui_up();
+    card_at(UI_CARD_SETTINGS, SEAT_NEAR_2P);
+    touch_tap(263, 340, 150);   // 2P facing: Same way
+    check(counter_settings()->facing_2p == SLATE_FACING_SAME, "same way");
+    bool ok = render_save("facing-setting-portrait");
+    check(ui_back(), "back");
+    render_advance(200);
+    check(counter_game()->damage[SEAT_FAR_2P] == 7 && counter_game()->damage[SEAT_NEAR_2P] == 3, "scores kept");
+    return render_save("facing-setting-board") && ok && !s_failed;
 }
 
 // Far seat (turned), with a long name that moved below the hub.
@@ -2100,7 +2243,7 @@ static bool scene_names_setting_portrait(void)
     game_begin(2);
     ui_up();
     card_at(UI_CARD_SETTINGS, SEAT_NEAR_2P);
-    touch_tap(234, 340, 150);   // Names: Off
+    touch_tap(87, 340, 150);    // Names: Off
     check(!counter_settings()->names_shown, "names off");
     return render_save("names-setting-portrait") && !s_failed;
 }
@@ -2185,6 +2328,16 @@ static const scene_t SCENES[] = {
     { "numbers-2p-99", scene_numbers_2p_99 },
     { "numbers-2p-20-minus", scene_numbers_2p_20_minus },
     { "numbers-2p-far-88-long-name", scene_numbers_2p_far_88_long_name },
+    { "facing-same-88", scene_facing_same_88 },
+    { "facing-same-99-long-name", scene_facing_same_99_long_name },
+    { "facing-same-3-icons-gat", scene_facing_same_icons_names },
+    { "facing-same-1-icon-minus", scene_facing_same_1icon_minus },
+    { "facing-same-hit-areas", scene_facing_same_hit_areas },
+    { "facing-same-names-off", scene_facing_same_names_off },
+    { "facing-same-card", scene_facing_same_card },
+    { "facing-same-ring", scene_facing_same_ring },
+    { "facing-setting", scene_facing_setting },
+    { "facing-setting-portrait", scene_facing_setting_portrait },
     { "numbers-1p-icons1", scene_numbers_1p_icons1 },
     { "numbers-1p-icons2-long-name", scene_numbers_1p_icons2_long_name },
     { "numbers-2p-below-hub-22", scene_numbers_2p_below_hub_22 },

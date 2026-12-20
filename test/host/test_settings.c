@@ -297,6 +297,7 @@ static void customize(void)
     s.timer_enabled = false;
     s.player_count = 3;
     s.names_shown = false;
+    s.facing_2p = SLATE_FACING_SAME;
     s.presets[3].counting_mode = SLATE_COUNT_BOTTOM_TOP;
     strcpy(s.presets[3].players[2].name, "Seventeen chars!!");   // truncated below
     s.presets[3].players[2].name[SLATE_NAME_MAX] = '\0';
@@ -313,9 +314,9 @@ static void test_encode_decode_round_trip(void)
     TEST_ASSERT_TRUE(slate_settings_is_valid(&s));
     uint8_t buf[SLATE_SETTINGS_ENCODED_MAX];
     size_t n = slate_settings_encode(&s, buf, sizeof(buf));
-    TEST_ASSERT_EQUAL(421, n);
+    TEST_ASSERT_EQUAL(422, n);
     TEST_ASSERT_EQUAL_MEMORY("OSST", buf, 4);
-    TEST_ASSERT_EQUAL_UINT8(3, buf[4]);
+    TEST_ASSERT_EQUAL_UINT8(4, buf[4]);
     slate_settings_t out;
     TEST_ASSERT_EQUAL(SLATE_STATE_OK, slate_settings_decode(buf, n, &out));
     TEST_ASSERT_EQUAL_MEMORY(&s, &out, sizeof(s));
@@ -326,10 +327,11 @@ static void test_encode_decode_round_trip(void)
     TEST_ASSERT_EQUAL_UINT8(90, buf[9]);                            // timer (no hold step byte)
     TEST_ASSERT_EQUAL_UINT8(3, buf[11]);
     TEST_ASSERT_EQUAL_UINT8(0, buf[12]);                            // names_shown
-    TEST_ASSERT_EQUAL_UINT8(SLATE_COUNT_LEFT_RIGHT, buf[13]);
-    TEST_ASSERT_EQUAL_UINT8(SLATE_ICON_VIGILANCE, buf[14 + 16]);      // P1 first icon
-    TEST_ASSERT_EQUAL_HEX8(0x3B, buf[14 + 19]);                     // P1 bg R
-    TEST_ASSERT_EQUAL_HEX8(0xFF, buf[14 + 22]);                     // P1 text R
+    TEST_ASSERT_EQUAL_UINT8(SLATE_FACING_SAME, buf[13]);            // facing_2p
+    TEST_ASSERT_EQUAL_UINT8(SLATE_COUNT_LEFT_RIGHT, buf[14]);
+    TEST_ASSERT_EQUAL_UINT8(SLATE_ICON_VIGILANCE, buf[15 + 16]);      // P1 first icon
+    TEST_ASSERT_EQUAL_HEX8(0x3B, buf[15 + 19]);                     // P1 bg R
+    TEST_ASSERT_EQUAL_HEX8(0xFF, buf[15 + 22]);                     // P1 text R
 }
 
 static void test_defaults_round_trip(void)
@@ -386,8 +388,8 @@ static void test_decode_rejects_the_old_size_with_a_hold_step_byte(void)
 {
     uint8_t buf[SLATE_SETTINGS_ENCODED_MAX + 1];
     size_t n = slate_settings_encode(&s, buf, sizeof(buf));
-    TEST_ASSERT_EQUAL(421, n);
-    TEST_ASSERT_EQUAL(SLATE_STATE_ERR_SIZE, decode(buf, n + 1));   // 422 bytes: the layout with repeat_step
+    TEST_ASSERT_EQUAL(422, n);
+    TEST_ASSERT_EQUAL(SLATE_STATE_ERR_SIZE, decode(buf, n + 1));   // 423 bytes: no layout has it
 }
 
 static void test_decode_rejects_bad_magic_and_wrong_versions(void)
@@ -399,7 +401,7 @@ static void test_decode_rejects_bad_magic_and_wrong_versions(void)
     copy[0] = 'X';
     TEST_ASSERT_EQUAL(SLATE_STATE_ERR_MAGIC, decode(copy, n));
     for (int v = 0; v < 256; v++) {
-        if (v == 2 || v == 3) {   // the versions that load; version 1 (the life-total layout) is rejected
+        if (v == 2 || v == 3 || v == 4) {   // the versions that load; version 1 (the life-total layout) is rejected
             continue;
         }
         memcpy(copy, buf, n);
@@ -442,11 +444,13 @@ static void test_decode_rejects_invalid_fields_with_a_valid_crc(void)
     expect_invalid_with_byte(10, 2);    // timer_enabled
     expect_invalid_with_byte(11, 0);    // player_count
     expect_invalid_with_byte(12, 2);    // names_shown
-    expect_invalid_with_byte(13, 2);                // counting mode of preset 0
-    expect_invalid_with_byte(14, ' ');              // leading space in a name
-    expect_invalid_with_byte(14 + 16, 6);           // icon out of range
-    expect_invalid_with_byte(14 + 16, SLATE_ICON_NONE);   // first pick empty but the second is set
-    expect_invalid_with_byte(14 + 25 * 2 + 3, '\n');      // control char in a name
+    expect_invalid_with_byte(13, 2);    // facing_2p
+    expect_invalid_with_byte(13, 255);
+    expect_invalid_with_byte(14, 2);                // counting mode of preset 0
+    expect_invalid_with_byte(15, ' ');              // leading space in a name
+    expect_invalid_with_byte(15 + 16, 6);           // icon out of range
+    expect_invalid_with_byte(15 + 16, SLATE_ICON_NONE);   // first pick empty but the second is set
+    expect_invalid_with_byte(15 + 25 * 2 + 3, '\n');      // control char in a name
 }
 
 static void test_decode_rejects_repeated_icons(void)
@@ -533,10 +537,10 @@ static void test_a_version_2_blob_loads_with_names_on_and_nothing_lost(void)
     slate_settings_t dflt;
     slate_settings_defaults(&dflt);
     TEST_ASSERT_EQUAL_MEMORY(&dflt.presets[0], &out.presets[0], sizeof(out.presets[0]));
-    // Saving it again writes version 3 and loads back the same.
+    // Saving it again writes version 4 and loads back the same.
     uint8_t buf[SLATE_SETTINGS_ENCODED_MAX];
     const size_t n = slate_settings_encode(&out, buf, sizeof(buf));
-    TEST_ASSERT_EQUAL(421, n);
+    TEST_ASSERT_EQUAL(422, n);
     slate_settings_t again;
     TEST_ASSERT_EQUAL(SLATE_STATE_OK, slate_settings_decode(buf, n, &again));
     TEST_ASSERT_EQUAL_MEMORY(&out, &again, sizeof(out));
@@ -557,6 +561,98 @@ static void test_version_2_is_checked_like_version_3(void)
     buf[6] = 2;                                           // auto_off_enabled out of range, sealed
     reseal(buf, sizeof(buf));
     TEST_ASSERT_EQUAL(SLATE_STATE_ERR_INVALID, decode(buf, sizeof(buf)));
+}
+
+// Real bytes of a version 3 blob, written by the firmware before the 2P facing option
+// (git 937033e, slate_settings_encode at that commit): the V2 settings above but with
+// the timer at 90 min and Names Off.
+static const uint8_t V3_BLOB[421] = {
+0x4F, 0x53, 0x53, 0x54, 0x03, 0x28, 0x00, 0x1E, 0x01, 0x5A, 0x00, 0x02, 0x00, 0x00, 0x00, 0x00,
+0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x05,
+0xFF, 0x3B, 0x8F, 0xC9, 0xFF, 0xFF, 0xFF, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x04, 0xFF, 0x00, 0x00, 0x00, 0x3F, 0xC0, 0x7A,
+0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+0x03, 0x05, 0xFF, 0x00, 0x00, 0x00, 0xE8, 0xC0, 0x4A, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0x04, 0xFF, 0xC8, 0x37, 0x2D, 0xFF,
+0xFF, 0xFF, 0x01, 0x47, 0x72, 0x61, 0x6E, 0x64, 0x20, 0x41, 0x64, 0x6D, 0x69, 0x72, 0x61, 0x6C,
+0x20, 0x54, 0x68, 0x05, 0x03, 0xFF, 0x12, 0x34, 0x56, 0xE8, 0xC0, 0x4A, 0x42, 0x69, 0x78, 0x00,
+0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x04, 0xFF, 0x00,
+0x00, 0x00, 0x3F, 0xC0, 0x7A, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+0x00, 0x00, 0x00, 0x00, 0x00, 0x03, 0x05, 0xFF, 0x00, 0x00, 0x00, 0xE8, 0xC0, 0x4A, 0x00, 0x00,
+0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0x04,
+0xFF, 0xC8, 0x37, 0x2D, 0xFF, 0xFF, 0xFF, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x05, 0xFF, 0x3B, 0x8F, 0xC9, 0xFF, 0xFF,
+0xFF, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+0x00, 0x01, 0x04, 0xFF, 0x00, 0x00, 0x00, 0x3F, 0xC0, 0x7A, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x03, 0x05, 0xFF, 0x00, 0x00, 0x00,
+0xE8, 0xC0, 0x4A, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+0x00, 0x00, 0x00, 0x02, 0x04, 0xFF, 0xC8, 0x37, 0x2D, 0xFF, 0xFF, 0xFF, 0x00, 0x00, 0x00, 0x00,
+0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x05, 0xFF,
+0x3B, 0x8F, 0xC9, 0xFF, 0xFF, 0xFF, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x04, 0xFF, 0x00, 0x00, 0x00, 0x3F, 0xC0, 0x7A, 0x57,
+0x57, 0x57, 0x57, 0x57, 0x57, 0x57, 0x57, 0x57, 0x57, 0x57, 0x57, 0x57, 0x57, 0x57, 0x57, 0x03,
+0x05, 0xFF, 0x22, 0xA0, 0x5A, 0xFF, 0xFF, 0xFF, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0x04, 0xFF, 0xC8, 0x37, 0x2D, 0xFF, 0xFF,
+0xFF, 0xC0, 0x9F, 0x88, 0xD9,
+};
+
+static void test_a_version_3_blob_loads_with_facing_opposite_and_nothing_lost(void)
+{
+    slate_settings_t out;
+    memset(&out, 0xAA, sizeof(out));
+    TEST_ASSERT_EQUAL(SLATE_STATE_OK, slate_settings_decode(V3_BLOB, sizeof(V3_BLOB), &out));
+    TEST_ASSERT_EQUAL_UINT8(SLATE_FACING_OPPOSITE, out.facing_2p);
+    TEST_ASSERT_FALSE(out.names_shown);
+    TEST_ASSERT_EQUAL_UINT8(40, out.brightness);
+    TEST_ASSERT_FALSE(out.auto_off_enabled);
+    TEST_ASSERT_EQUAL_UINT8(30, out.auto_off_minutes);
+    TEST_ASSERT_EQUAL_UINT8(90, out.timer_minutes);
+    TEST_ASSERT_EQUAL_UINT8(2, out.player_count);
+    TEST_ASSERT_EQUAL_UINT8(SLATE_COUNT_BOTTOM_TOP, out.presets[1].counting_mode);
+    TEST_ASSERT_EQUAL_STRING("Grand Admiral Th", out.presets[1].players[0].name);
+    TEST_ASSERT_EQUAL_STRING("Bix", out.presets[1].players[1].name);
+    TEST_ASSERT_EQUAL_STRING("WWWWWWWWWWWWWWWW", out.presets[3].players[2].name);
+    TEST_ASSERT_EQUAL_HEX32(0x123456, out.presets[1].players[0].bg);
+    TEST_ASSERT_EQUAL_HEX32(0x22A05A, out.presets[3].players[2].bg);
+    // Saving it again writes version 4 and loads back the same.
+    uint8_t buf[SLATE_SETTINGS_ENCODED_MAX];
+    const size_t n = slate_settings_encode(&out, buf, sizeof(buf));
+    TEST_ASSERT_EQUAL(422, n);
+    slate_settings_t again;
+    TEST_ASSERT_EQUAL(SLATE_STATE_OK, slate_settings_decode(buf, n, &again));
+    TEST_ASSERT_EQUAL_MEMORY(&out, &again, sizeof(out));
+}
+
+static void test_version_3_is_checked_like_version_4(void)
+{
+    uint8_t buf[sizeof(V3_BLOB)];
+    memcpy(buf, V3_BLOB, sizeof(buf));
+    TEST_ASSERT_EQUAL(SLATE_STATE_ERR_SIZE, decode(buf, sizeof(buf) - 1));
+    uint8_t longer[sizeof(V3_BLOB) + 1];
+    memcpy(longer, V3_BLOB, sizeof(V3_BLOB));
+    longer[sizeof(V3_BLOB)] = 0;
+    TEST_ASSERT_EQUAL(SLATE_STATE_ERR_SIZE, decode(longer, sizeof(longer)));
+    buf[6] ^= 1;
+    TEST_ASSERT_EQUAL(SLATE_STATE_ERR_CRC, decode(buf, sizeof(buf)));
+    memcpy(buf, V3_BLOB, sizeof(buf));
+    buf[12] = 2;                                          // names_shown out of range, sealed
+    reseal(buf, sizeof(buf));
+    TEST_ASSERT_EQUAL(SLATE_STATE_ERR_INVALID, decode(buf, sizeof(buf)));
+}
+
+static void test_facing_round_trips_and_defaults_to_opposite(void)
+{
+    slate_settings_t t, back;
+    slate_settings_defaults(&t);
+    TEST_ASSERT_EQUAL_UINT8(SLATE_FACING_OPPOSITE, t.facing_2p);
+    t.facing_2p = SLATE_FACING_SAME;
+    TEST_ASSERT_TRUE(slate_settings_is_valid(&t));
+    uint8_t buf[SLATE_SETTINGS_ENCODED_MAX];
+    const size_t n = slate_settings_encode(&t, buf, sizeof(buf));
+    TEST_ASSERT_EQUAL(SLATE_STATE_OK, slate_settings_decode(buf, n, &back));
+    TEST_ASSERT_EQUAL_UINT8(SLATE_FACING_SAME, back.facing_2p);
+    t.facing_2p = SLATE_FACING_COUNT;                     // not a facing
+    TEST_ASSERT_FALSE(slate_settings_is_valid(&t));
 }
 
 static void test_names_off_round_trips_and_defaults_to_on(void)
@@ -615,6 +711,9 @@ int main(void)
     RUN_TEST(test_full_length_name_round_trips);
     RUN_TEST(test_a_version_2_blob_loads_with_names_on_and_nothing_lost);
     RUN_TEST(test_version_2_is_checked_like_version_3);
+    RUN_TEST(test_a_version_3_blob_loads_with_facing_opposite_and_nothing_lost);
+    RUN_TEST(test_version_3_is_checked_like_version_4);
+    RUN_TEST(test_facing_round_trips_and_defaults_to_opposite);
     RUN_TEST(test_names_off_round_trips_and_defaults_to_on);
     return UNITY_END();
 }

@@ -115,7 +115,8 @@ static void tick_cb(lv_timer_t *timer)
 
 void ui_rebuild(void)
 {
-    if (!slate_layout_compute(&s_layout, counter_game()->player_count)) {
+    if (!slate_layout_compute_facing(&s_layout, counter_game()->player_count,
+                                     counter_settings()->facing_2p == SLATE_FACING_SAME)) {
         return;
     }
     // Turn the display first: the new screen is created at the new size.

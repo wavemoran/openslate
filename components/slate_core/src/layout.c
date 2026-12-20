@@ -22,6 +22,11 @@ static slate_rect_t rect(int16_t x, int16_t y, int16_t w, int16_t h)
 
 bool slate_layout_compute(slate_layout_t *layout, uint8_t player_count)
 {
+    return slate_layout_compute_facing(layout, player_count, false);
+}
+
+bool slate_layout_compute_facing(slate_layout_t *layout, uint8_t player_count, bool same_way)
+{
     if (player_count < 1 || player_count > SLATE_MAX_PLAYERS) {
         return false;
     }
@@ -38,7 +43,7 @@ bool slate_layout_compute(slate_layout_t *layout, uint8_t player_count)
         l.width = SCREEN_SHORT;
         l.height = SCREEN_LONG;
         l.panel[0] = panel(0, BIG_H + SLATE_SEAM_PX, SCREEN_SHORT, BIG_H, 0);   // P1 near (bottom)
-        l.panel[1] = panel(0, 0, SCREEN_SHORT, BIG_H, 180);                      // P2 far (top)
+        l.panel[1] = panel(0, 0, SCREEN_SHORT, BIG_H, same_way ? 0 : 180);       // P2 far (top)
         l.hub_valid = true;
         l.hub = rect(118, 218, 84, 44);
         l.seam_count = 1;
@@ -142,6 +147,10 @@ static slate_rect_t hub_local(const slate_layout_t *layout, const slate_panel_t 
     return r;
 }
 
+// 2P, P2 upright (hub at the bottom of its frame): the running change and the area.
+#define FLIPPED_CHANGE_TOP 37
+#define FLIPPED_AREA_TOP   60
+
 static bool intersects(const slate_rect_t *a, const slate_rect_t *b)
 {
     return a->w > 0 && a->h > 0 && b->w > 0 && b->h > 0 &&
@@ -166,6 +175,7 @@ bool slate_layout_panel_placement(const slate_layout_t *layout, uint8_t player, 
     memset(&m, 0, sizeof(m));
     m.frame_w = p->w;
     m.frame_h = p->h;
+    m.area_bottom = p->h;
     int16_t icon_top, icon_margin, name_top, name_right_margin = 12;
     if (solo) {
         m.icon_w = 32; m.icon_h = 36; m.icon_gap = 4;
@@ -181,16 +191,25 @@ bool slate_layout_panel_placement(const slate_layout_t *layout, uint8_t player, 
         m.change_top = 30; m.area_top = 30; m.hint_inset = 12; m.damage_px = 88;
     }
 
+    slate_rect_t hub = { 0, 0, 0, 0 };
+    if (layout->hub_valid) {
+        hub = hub_local(layout, p);
+    }
+    if (big && hub.y > p->h / 2) {
+        // 2P, P2 drawn upright for P1 ("same way"): the frame's top is the panel's far
+        // edge and the hub sits at the bottom, so the name has the top row to itself and
+        // the damage area ends at the hub (SPEC section 4).
+        m.change_top = FLIPPED_CHANGE_TOP;
+        m.area_top = FLIPPED_AREA_TOP;
+        m.area_bottom = hub.y;
+    }
+
     // Icons: top left, mirrored to the top right if the hub would cover them.
     const int16_t stack_h = icon_count == 0 ? 0
         : (int16_t)(icon_count * m.icon_h + (icon_count - 1) * m.icon_gap);
     const int16_t stack_w = icon_count == 0 ? 0 : m.icon_w;
     m.icon_side = SLATE_ICONS_LEFT;
     m.icons = rect(icon_margin, icon_top, stack_w, stack_h);
-    slate_rect_t hub = { 0, 0, 0, 0 };
-    if (layout->hub_valid) {
-        hub = hub_local(layout, p);
-    }
     if (intersects(&m.icons, &hub)) {
         m.icon_side = SLATE_ICONS_RIGHT;
         m.icons.x = (int16_t)(p->w - icon_margin - m.icon_w);

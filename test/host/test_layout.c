@@ -610,6 +610,127 @@ static void test_name_2p_prefers_below_the_hub_over_a_smaller_size_beside_it(voi
     TEST_ASSERT_EQUAL_INT(SLATE_NAME_SIZE_17, f.size);
 }
 
+// ---- 2P "same way": P2 upright for P1 ----
+
+static void compute_same(void)
+{
+    TEST_ASSERT_TRUE(slate_layout_compute_facing(&L, 2, true));
+}
+
+static void test_same_way_turns_only_the_far_panel_upright(void)
+{
+    slate_layout_t opposite;
+    compute(2);
+    opposite = L;
+    compute_same();
+    expect_panel(0, 0, 241, 320, 239, 0);
+    expect_panel(1, 0, 0, 320, 239, 0);             // upright, same rectangle
+    expect_rect(&L.hub, 118, 218, 84, 44);
+    // Everything else is the same as the opposite layout.
+    opposite.panel[1].rotation = 0;
+    TEST_ASSERT_EQUAL_MEMORY(&opposite, &L, sizeof(L));
+    // Opposite (false) is slate_layout_compute, and the other counts ignore the flag.
+    slate_layout_t a, b;
+    TEST_ASSERT_TRUE(slate_layout_compute_facing(&a, 2, false));
+    compute(2);
+    TEST_ASSERT_EQUAL_MEMORY(&L, &a, sizeof(L));
+    for (uint8_t n = 1; n <= 4; n++) {
+        if (n == 2) {
+            continue;
+        }
+        TEST_ASSERT_TRUE(slate_layout_compute_facing(&a, n, true));
+        TEST_ASSERT_TRUE(slate_layout_compute_facing(&b, n, false));
+        TEST_ASSERT_EQUAL_MEMORY(&b, &a, sizeof(a));
+    }
+    TEST_ASSERT_FALSE(slate_layout_compute_facing(&a, 5, true));
+}
+
+// P2's frame is the screen: left is left, +x is right, +y is down.
+static void test_same_way_p2_local_frame_is_the_screen(void)
+{
+    compute_same();
+    int16_t lx, ly, lw, lh;
+    TEST_ASSERT_TRUE(slate_layout_to_local(&L, 1, 10, 20, &lx, &ly, &lw, &lh));
+    TEST_ASSERT_EQUAL_INT16(10, lx);
+    TEST_ASSERT_EQUAL_INT16(20, ly);
+    TEST_ASSERT_EQUAL_INT16(320, lw);
+    TEST_ASSERT_EQUAL_INT16(239, lh);
+    // The opposite layout turns it: the same screen point is 309, 218 in P2's own frame.
+    compute(2);
+    TEST_ASSERT_TRUE(slate_layout_to_local(&L, 1, 10, 20, &lx, &ly, &lw, &lh));
+    TEST_ASSERT_EQUAL_INT16(309, lx);
+    TEST_ASSERT_EQUAL_INT16(218, ly);
+}
+
+// Taps and holds on the left half are -, on the right half +, seen from P1: the screen's left half of
+// the top panel is P2's left half, so its local x is the screen x.
+static void test_same_way_p2_halves_follow_the_screen(void)
+{
+    compute_same();
+    int16_t lx, ly, lw, lh;
+    slate_layout_to_local(&L, 1, 60, 100, &lx, &ly, &lw, &lh);
+    TEST_ASSERT_TRUE(lx < lw / 2);               // the minus half
+    slate_layout_to_local(&L, 1, 260, 100, &lx, &ly, &lw, &lh);
+    TEST_ASSERT_TRUE(lx >= lw / 2);              // the plus half
+    TEST_ASSERT_EQUAL_INT(1, slate_layout_hit(&L, 260, 100));
+    TEST_ASSERT_EQUAL_INT(1, slate_layout_hub_opener(&L, 60, 100));   // outside the hub: the panel
+    TEST_ASSERT_EQUAL_INT(0, slate_layout_hub_opener(&L, 160, 230));  // inside the hub: P1
+}
+
+static void test_same_way_p2_placement_has_the_hub_at_the_bottom(void)
+{
+    compute_same();
+    slate_placement_t pl;
+    TEST_ASSERT_TRUE(slate_layout_panel_placement(&L, 1, 3, &pl));
+    TEST_ASSERT_EQUAL_UINT8(SLATE_ICONS_LEFT, pl.icon_side);
+    expect_rect(&pl.icons, 12, 12, 20, 3 * 22 + 2 * 3);
+    TEST_ASSERT_EQUAL_UINT8(SLATE_NAME_RIGHT, pl.name_align);
+    TEST_ASSERT_EQUAL_INT16(12, pl.name.y);                // the top row: nothing moves it
+    TEST_ASSERT_EQUAL_INT16(37, pl.change_top);
+    TEST_ASSERT_EQUAL_INT16(60, pl.area_top);
+    TEST_ASSERT_EQUAL_INT16(218, pl.area_bottom);          // the hub's top in P2's frame
+    TEST_ASSERT_EQUAL_INT16(188, pl.damage_px);
+    TEST_ASSERT_EQUAL_INT16(16, pl.hint_inset);
+    // 8 px between the area and the hub for the 130 px tall digits: 60 + (158 - 130) / 2 = 74 down to 204.
+    TEST_ASSERT_TRUE((pl.area_top + pl.area_bottom) / 2 + 65 <= 218 - 8);
+    // The near seat and the opposite layout keep the hub at the top.
+    TEST_ASSERT_TRUE(slate_layout_panel_placement(&L, 0, 3, &pl));
+    TEST_ASSERT_EQUAL_INT16(56, pl.change_top);
+    TEST_ASSERT_EQUAL_INT16(239, pl.area_bottom);
+    compute(2);
+    TEST_ASSERT_TRUE(slate_layout_panel_placement(&L, 1, 3, &pl));
+    TEST_ASSERT_EQUAL_INT16(56, pl.change_top);
+    TEST_ASSERT_EQUAL_INT16(239, pl.area_bottom);
+}
+
+static void test_area_bottom_is_the_frame_bottom_everywhere_else(void)
+{
+    for (uint8_t n = 1; n <= 4; n++) {
+        for (uint8_t p = 0; p < n; p++) {
+            slate_placement_t pl = place(n, p, 2);
+            TEST_ASSERT_EQUAL_INT16(pl.frame_h, pl.area_bottom);
+        }
+    }
+}
+
+static void test_name_same_way_p2_stays_in_the_top_row_at_the_largest_size(void)
+{
+    compute_same();
+    slate_name_fit_t f;
+    // 3 icons end at x 32; the room is 40..308 = 268 and the name never moves below the hub.
+    TEST_ASSERT_TRUE(slate_layout_name_fit(&L, 1, 3, 0, 268, 0, 200, 100, &f));
+    TEST_ASSERT_FALSE(f.below_hub);
+    TEST_ASSERT_EQUAL_INT16(12, f.box.y);
+    TEST_ASSERT_EQUAL_INT16(40, f.box.x);
+    TEST_ASSERT_EQUAL_INT16(268, f.box.w);
+    TEST_ASSERT_EQUAL_INT(SLATE_NAME_SIZE_BIG, f.size);
+    TEST_ASSERT_TRUE(slate_layout_name_fit(&L, 1, 3, 0, 269, 0, 200, 100, &f));
+    TEST_ASSERT_EQUAL_INT(SLATE_NAME_SIZE_17, f.size);
+    TEST_ASSERT_FALSE(f.below_hub);
+    slate_rect_t h = slate_layout_name_hit(&f, 100);
+    TEST_ASSERT_EQUAL_INT16(1, h.y);                      // 12 + 11 - 22: 44 px tall around the row, inside the frame
+}
+
 static void test_name_2p_without_a_hub_stays_at_the_top(void)
 {
     compute(2);
@@ -667,6 +788,12 @@ int main(void)
     RUN_TEST(test_rejects_bad_player_counts);
     RUN_TEST(test_one_player);
     RUN_TEST(test_two_players);
+    RUN_TEST(test_same_way_turns_only_the_far_panel_upright);
+    RUN_TEST(test_same_way_p2_local_frame_is_the_screen);
+    RUN_TEST(test_same_way_p2_halves_follow_the_screen);
+    RUN_TEST(test_same_way_p2_placement_has_the_hub_at_the_bottom);
+    RUN_TEST(test_area_bottom_is_the_frame_bottom_everywhere_else);
+    RUN_TEST(test_name_same_way_p2_stays_in_the_top_row_at_the_largest_size);
     RUN_TEST(test_four_players);
     RUN_TEST(test_three_players_use_the_4p_board_with_an_empty_seat);
     RUN_TEST(test_rotations_are_only_0_or_180);
