@@ -2,7 +2,8 @@
 
 OpenSlate targets the **Waveshare ESP32-S3-Touch-LCD-3.5B** (SKU 31137, the
 standard version without a case) in a 3D-printed case with an internal
-LiPo. The case files are not in this repository.
+LiPo. The case files and assembly steps are in
+[case/](../case/README.md).
 
 Sources: Waveshare's [product page](https://www.waveshare.com/esp32-s3-touch-lcd-3.5b.htm?sku=31137),
 [documentation](https://docs.waveshare.com/ESP32-S3-Touch-LCD-3.5B), the V2
