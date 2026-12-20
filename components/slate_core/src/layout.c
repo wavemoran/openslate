@@ -332,9 +332,9 @@ slate_rect_t slate_layout_name_hit(const slate_name_fit_t *fit, int16_t text_w)
     int16_t w = (int16_t)(text_w + 2 * SLATE_NAME_HIT_PAD);
     w = w < SLATE_NAME_HIT_MIN ? SLATE_NAME_HIT_MIN : w;
     const int16_t right_edge = (int16_t)(fit->box.x + fit->box.w);
-    const int16_t x = fit->align == SLATE_NAME_RIGHT
-        ? (int16_t)(right_edge + SLATE_NAME_HIT_PAD - w)
-        : (int16_t)(fit->box.x + fit->box.w / 2 - w / 2);
+    const int16_t x = (int16_t)(fit->align == SLATE_NAME_RIGHT
+        ? right_edge + SLATE_NAME_HIT_PAD - w
+        : fit->box.x + fit->box.w / 2 - w / 2);
     int16_t y = (int16_t)(fit->box.y + fit->box.h / 2 - SLATE_NAME_HIT_MIN / 2);
     y = y < 0 ? 0 : y;
     return (slate_rect_t){ x, y, w, SLATE_NAME_HIT_MIN };
