@@ -20,6 +20,7 @@
 #include "ui_card.h"
 #include "ui_internal.h"
 #include "ui_boot.h"
+#include "src/display/lv_display_private.h"
 
 typedef struct {
     const char *name;
@@ -873,6 +874,74 @@ static bool scene_charging(void)
     return ok && !s_failed;
 }
 
+// ---- Charging mode (the board was off, USB powered it on): no counter, no UI ----
+
+// What the startup has: landscape display, the rotation callback, no
+// brightness hook, no counter, no UI.
+static void charging_startup(void)
+{
+    render_begin();
+    render_set_landscape(true);
+    ui_set_rotate_fn(rotate, BOARD_LANDSCAPE_ROTATION);
+}
+
+static bool scene_charged(void)
+{
+    charging_startup();
+    ui_set_brightness_fn(brightness_hook);   // the startup dims by hand; here the hook shows the level
+    ui_charging_show(100, false);
+    render_advance(1100);   // past the first blink: nothing blinks
+    check(s_brightness == UI_CHARGING_BRIGHTNESS, "dimmed");
+    const bool ok = render_save("charging-charged");
+    ui_charging_hide();
+    return ok && !s_failed;
+}
+
+static bool scene_plugged_in(void)
+{
+    charging_startup();
+    ui_charging_show(62, false);
+    render_advance(1100);   // the blink would have lit the fourth segment by now
+    bool ok = render_save("charging-plugged-in");
+    ui_charging_show(62, true);   // an update to charging: the word and the blink come back
+    render_advance(1000);
+    ok = ok && render_save("charging-plugged-in-then-charging");
+    ui_charging_hide();
+    return ok && !s_failed;
+}
+
+// Charging mode, then PWR: the charging screen goes, the normal start follows
+// as after power-on. Nothing is left behind, the rotation and brightness are right.
+static bool scene_charging_then_start(void)
+{
+    charging_startup();
+    const uint32_t screens_before = lv_display_get_default()->screen_cnt;
+    ui_charging_show(62, true);   // no hook yet: the backlight is not touched
+    render_advance(100);
+    check(s_brightness == -1, "no brightness change before the first frame");
+    check(lv_display_get_rotation(NULL) == BOARD_LANDSCAPE_ROTATION, "charging: landscape");
+    bool ok = render_save("charging-before-start");
+    ui_charging_hide();
+    check(s_brightness == -1, "no brightness restored without a UI");
+    check(lv_display_get_rotation(NULL) == BOARD_LANDSCAPE_ROTATION, "back: landscape");
+    check(lv_display_get_default()->screen_cnt == screens_before, "the charging screen is deleted");
+    check(lv_obj_get_child_count(lv_screen_active()) == 0, "the first screen is empty");
+    ui_boot_show();   // the normal start
+    render_advance(100);
+    ok = ok && render_save("charging-boot-after");
+    ui_set_brightness_fn(brightness_hook);
+    counter_init();
+    ui_start(render_indevs(), rotate);
+    render_advance(1100);
+    check(s_brightness == counter_settings()->brightness, "the saved brightness");
+    check(lv_display_get_default()->screen_cnt == screens_before + 0 || lv_display_get_default()->screen_cnt == screens_before,
+          "one screen: the counter");
+    check(lv_display_get_rotation(NULL) == BOARD_LANDSCAPE_ROTATION, "counter: landscape");
+    check(!ui_back(), "nothing open: no overlay left");
+    ok = ok && render_save("charging-then-start");
+    return ok && !s_failed;
+}
+
 // Hold the hub, Reset, Reset game: the board shows zeros again.
 static bool scene_reset_e2e(void)
 {
@@ -1484,6 +1553,9 @@ static const scene_t SCENES[] = {
     { "card-far-2p", scene_card_facing_2p },
     { "17-power-off", scene_power_off },
     { "18-charging", scene_charging },
+    { "charging-charged", scene_charged },
+    { "charging-plugged-in", scene_plugged_in },
+    { "charging-then-start", scene_charging_then_start },
     { "reset-e2e", scene_reset_e2e },
     { "reset-cancel", scene_reset_cancel },
     { "setup-start", scene_setup_start },

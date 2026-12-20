@@ -26,7 +26,9 @@ void power_start(void);
 // I2C lines stay high. A failure is logged and the app goes on without sleep.
 // There is no wake source for touch or key: everything is polled, so the chip
 // wakes on the RTOS tick timer for the next poll. No light sleep while a USB
-// host is attached (CONFIG_USJ_NO_AUTO_LS_ON_CONNECTION).
+// host is attached (CONFIG_USJ_NO_AUTO_LS_ON_CONNECTION). Charging mode
+// (charge_mode.h) calls it too, once the PMIC is up; a second call after a
+// success does nothing.
 void power_sleep_enable(void);
 
 // A short press of the power key was seen. Callable from any task: it takes the
@@ -48,7 +50,7 @@ void power_prepare_off(void);
 // a hold runs once per hold.
 void power_hold_progress(float progress);
 
-// Show (or update) the charging screen while the device is off and plugged in,
-// or hide it. Callable from any task.
-// TODO(device): call it from the AXP2101 poll task on charger and fuel-gauge changes.
-void power_charging_screen(bool show, int percent, bool charging);
+// Read the power key level (EXIO6, true = pressed). On failure it returns false
+// and leaves *pressed alone; it logs the first failure of a run. Callable from
+// any task once display_init is done.
+bool power_read_key(bool *pressed);

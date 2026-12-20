@@ -6,6 +6,7 @@
 #include "counter.h"
 #include "logo.h"
 #include "orientation.h"
+#include "slate_charge_mode.h"
 #include "ui.h"
 #include "ui_card.h"
 #include "ui_internal.h"
@@ -100,14 +101,14 @@ void ui_power_off_hide(void)
 // The 64 px font draws its glyphs at the top of the 64 px box; the design's line-height 1
 // centers them (10 px lower). The word 'charging' shares the number's baseline.
 #define UI_CHARGING_WORD_DY  (-7)   // measured against the design
-#define CHARGE_DIM    10      // backlight percent while it charges
 
 static lv_obj_t *s_chg_screen;
 static lv_obj_t *s_chg_battery;
 static lv_obj_t *s_chg_text;
+static lv_obj_t *s_chg_word;
 static lv_timer_t *s_chg_timer;
 static int s_chg_filled;       // full segments
-static bool s_chg_charging;
+static bool s_chg_charging;    // the state is "charging": the next segment blinks
 static bool s_chg_blink_on;    // the next segment is lit this second
 
 static lv_area_t segment_area(int i)   // in the battery object's coordinates
@@ -190,19 +191,24 @@ void ui_charging_show(int percent, bool charging)
         s_chg_text = ui_label(row, "", &slate_font_64, UI_COLOR_BONE);
         lv_obj_set_height(s_chg_text, 64);   // the design's line-height 1
         lv_obj_set_style_translate_y(s_chg_text, UI_BIG_GLYPH_DROP, 0);
-        lv_obj_t *word = ui_label(row, "charging", &slate_font_13, UI_COLOR_MUTED);
+        s_chg_word = ui_label(row, "charging", &slate_font_13, UI_COLOR_MUTED);
         // Same baseline as the big number.
-        lv_obj_set_style_translate_y(word, UI_CHARGING_WORD_DY, 0);
+        lv_obj_set_style_translate_y(s_chg_word, UI_CHARGING_WORD_DY, 0);
 
         s_chg_timer = lv_timer_create(blink_cb, 1000, NULL);
         ui_overlay_show(screen);
-        ui_apply_brightness(CHARGE_DIM);
+        ui_apply_brightness(UI_CHARGING_BRIGHTNESS);
     }
     char text[8];
     snprintf(text, sizeof(text), "%d%%", percent);
     lv_label_set_text(s_chg_text, text);
     s_chg_filled = percent / SEG_PERCENT;
-    s_chg_charging = charging;
+    // The wording for "charged" and "plugged in" is not in the design (owner's
+    // brief 2026-12-19): both keep the percent and do not blink.
+    const slate_charge_state_t state = slate_charge_state(percent, charging);
+    s_chg_charging = state == SLATE_CHARGE_STATE_CHARGING;
+    lv_label_set_text(s_chg_word, state == SLATE_CHARGE_STATE_CHARGING ? "charging"
+                                  : state == SLATE_CHARGE_STATE_CHARGED ? "charged" : "plugged in");
     lv_obj_invalidate(s_chg_battery);
 }
 
@@ -211,8 +217,10 @@ void ui_charging_hide(void)
     if (s_chg_screen) {
         lv_timer_delete(s_chg_timer);
         ui_overlay_end(s_chg_screen);
-        s_chg_screen = s_chg_battery = s_chg_text = NULL;
+        s_chg_screen = s_chg_battery = s_chg_text = s_chg_word = NULL;
         s_chg_timer = NULL;
-        ui_apply_brightness(counter_settings()->brightness);
+        if (ui_is_started()) {   // otherwise there is no saved setting to go back to yet
+            ui_apply_brightness(counter_settings()->brightness);
+        }
     }
 }

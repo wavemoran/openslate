@@ -1,3 +1,4 @@
+#include "charge_mode.h"
 #include "counter.h"
 #include "display.h"
 #include "esp_app_desc.h"
@@ -24,6 +25,12 @@ void app_main(void)
     lv_indev_t *touch[DISPLAY_TOUCH_COUNT];
     display_init(touch);
     display_set_rotation(BOARD_LANDSCAPE_ROTATION);   // the boot screen is landscape
+
+    // USB switched a switched-off board on: charge, do not start the game. A
+    // press of PWR (or VBUS back after a failed power-off) comes back here.
+    if (charge_mode_enter()) {
+        charge_mode_run();
+    }
 
     lvgl_port_lock(0);
     ui_boot_show();

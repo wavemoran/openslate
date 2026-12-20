@@ -23,6 +23,11 @@ void ui_set_brightness_fn(ui_brightness_fn_t fn);
 // The touch input devices, one per finger (id 0 and 1 of the touch controller).
 #define UI_TOUCH_COUNT SLATE_TOUCH_FINGERS
 
+// Optional, before ui_start: lets the charging screen (below) turn the display
+// before the counter exists. fn is as for ui_start; current is the rotation the
+// display has now. ui_start sets the callback again.
+void ui_set_rotate_fn(ui_rotate_fn_t fn, lv_display_rotation_t current);
+
 // Build the counter for the game's current player count and make it the active
 // screen (the boot screen is deleted). Call after counter_init, on the LVGL
 // task or under the LVGL lock.
@@ -71,8 +76,14 @@ void ui_power_off_show(float progress);
 void ui_power_off_hide(void);
 
 // Charging-while-off screen (SPEC card 18): 5 segments of 20 %, the next one
-// blinks once a second while charging. Dims the backlight to ~10 % through the
-// brightness hook. Call again to update; ui_charging_hide restores the
-// brightness setting and the previous screen.
+// blinks once a second while charging. The word under it is "charging", or
+// (not in the design, see slate_charge_mode.h) "charged" at 100 % and "plugged
+// in" when it is not charging below 100 %; those two do not blink. Works
+// without the counter and the UI started. The first call dims the backlight to
+// UI_CHARGING_BRIGHTNESS through the brightness hook, if one is set (the
+// startup leaves it unset until the first frame is out and dims by hand).
+// Call again to update. ui_charging_hide brings back the previous screen and
+// rotation, and, if the UI is running, the brightness setting.
+#define UI_CHARGING_BRIGHTNESS 10   // percent
 void ui_charging_show(int percent, bool charging);
 void ui_charging_hide(void);

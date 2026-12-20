@@ -143,6 +143,10 @@ Common: padding 12/16, gaps 12, buttons ≥ 44 px tall. Primary button VIOLET wi
 - **17 Hold to power off:** a ring around the mark fills while power is held. "Keep holding to turn off" / "Let go to cancel". It faces the power-button edge. It appears after 0.5 s of holding; the ring fills from 0.5 s to 2 s. Letting go before 2 s cancels (and is not a "back"). At 2 s the game is saved and the screen goes dark; power cuts when the key is released.
 - **18 Charging** (off and plugged in): a battery outline with 5 segments (VIOLET filled, VIOLET_PRESSED empty) and "62%" (64 px) with "charging". Dim (~10%). Only the next segment blinks once a second.
 
+  **When it shows (owner brief 2026-12-19):** plugging USB into a switched-off board powers it on by itself; the app then shows this screen instead of the boot screen and the game. It shows only after a power-on of that kind (not after flashing, a crash or a restart, and not if anything about the power chip or battery is unclear). The screen stays dark until it is drawn, then dims to 10 %. Touch does nothing. Percent and charging refresh every 10 s. A press of PWR starts the game normally (boot screen first); that press is not "back" and holding it does not switch off. Unplugging USB switches the board off. Holding PWR while plugged in still switches it off for real: no charging screen then.
+
+  **Wording not in the design (decided in the brief, to confirm):** at 100 % and not charging the word is "charged" (all 5 segments lit, no blink). Plugged in but not charging below 100 % it is "plugged in" (percent kept, no blink).
+
 ## 8. Persistence and defaults
 
 Saved across power cycles:

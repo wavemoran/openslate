@@ -14,6 +14,7 @@
 #define BAT_PRESENT_BIT 0x08
 #define REG_STATUS2     0x01   // bits 6:5: 01 charging, 10 discharging, 00 standby
 #define REG_GAUGE       0xA4   // fuel gauge percent
+#define REG_ON_SOURCE   0x20   // power-on source, one bit per source (see slate_charge_mode.h)
 #define I2C_TIMEOUT_MS  100
 
 static const char *TAG = "pmic";
@@ -33,22 +34,23 @@ static esp_err_t reg_write(uint8_t reg, uint8_t value)
 
 esp_err_t pmic_init(i2c_master_bus_handle_t bus)
 {
-    if (!s_dev) {
-        const i2c_device_config_t cfg = {
-            .dev_addr_length = I2C_ADDR_BIT_LEN_7,
-            .device_address = BOARD_I2C_ADDR_AXP2101,
-            .scl_speed_hz = BOARD_I2C_FREQ_HZ,
-        };
-        esp_err_t err = i2c_master_bus_add_device(bus, &cfg, &s_dev);
-        if (err != ESP_OK) {
-            s_dev = NULL;
-            ESP_LOGE(TAG, "cannot add the PMIC to the bus: %s", esp_err_to_name(err));
-            return err;
-        }
+    if (s_dev) {
+        return ESP_OK;   // already added and checked (charging mode starts it early)
+    }
+    const i2c_device_config_t cfg = {
+        .dev_addr_length = I2C_ADDR_BIT_LEN_7,
+        .device_address = BOARD_I2C_ADDR_AXP2101,
+        .scl_speed_hz = BOARD_I2C_FREQ_HZ,
+    };
+    esp_err_t err = i2c_master_bus_add_device(bus, &cfg, &s_dev);
+    if (err != ESP_OK) {
+        s_dev = NULL;
+        ESP_LOGE(TAG, "cannot add the PMIC to the bus: %s", esp_err_to_name(err));
+        return err;
     }
 
     uint8_t id = 0;
-    esp_err_t err = reg_read(REG_CHIP_ID, &id);
+    err = reg_read(REG_CHIP_ID, &id);
     if (err == ESP_OK && id != CHIP_ID) {
         ESP_LOGE(TAG, "unexpected chip id 0x%02X (wanted 0x%02X)", id, CHIP_ID);
         err = ESP_ERR_NOT_FOUND;
@@ -111,4 +113,30 @@ esp_err_t pmic_read_battery(pmic_battery_t *out)
     out->usb = (status1 & VBUS_GOOD_BIT) != 0;
     out->charging = present && ((status2 >> 5) & 0x03) == 0x01;
     return ESP_OK;
+}
+
+esp_err_t pmic_power_on_source(uint8_t *out)
+{
+    if (!s_dev) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    uint8_t value = 0;
+    const esp_err_t err = reg_read(REG_ON_SOURCE, &value);
+    if (err == ESP_OK) {
+        *out = value;
+    }
+    return err;
+}
+
+esp_err_t pmic_vbus_good(bool *out)
+{
+    if (!s_dev) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    uint8_t status1 = 0;
+    const esp_err_t err = reg_read(REG_STATUS1, &status1);
+    if (err == ESP_OK) {
+        *out = (status1 & VBUS_GOOD_BIT) != 0;
+    }
+    return err;
 }

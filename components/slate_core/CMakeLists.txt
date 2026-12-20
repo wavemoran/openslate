@@ -7,6 +7,7 @@ set(SLATE_CORE_SRCS
     src/gesture.c
     src/power_key.c
     src/auto_off.c
+    src/charge_mode.c
     src/touch.c
     src/counting.c
     src/save_policy.c

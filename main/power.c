@@ -20,7 +20,6 @@
 #include "slate_timer.h"
 #include "ui.h"
 
-#define LVGL_LOCK_MS    100   // charging screen
 #define SHOW_LOCK_MS    20    // the ring may be dropped: the next update shows it
 #define CHECK_LOCK_MS   20    // auto-off reads the settings: skip the check when the UI is busy
 #define SAVE_LOCK_MS    1000  // a hung UI must not stop the device from switching off
@@ -50,7 +49,7 @@ static const char *TAG = "power";
 
 // Read the key level. On failure it returns false and keeps the old level:
 // the caller must not feed a guess.
-static bool read_key(bool *pressed)
+bool power_read_key(bool *pressed)
 {
     static bool s_failing;
     uint32_t level = 0;
@@ -164,7 +163,7 @@ static void power_task(void *arg)
         // its release confirmed); the next wait is fast again at the first
         // sample that differs.
         vTaskDelay(pdMS_TO_TICKS(slate_power_key_poll_ms(&key, pressed, display_touch_active())));
-        if (read_key(&pressed)) {
+        if (power_read_key(&pressed)) {
             have_level = true;
         }
         if (!have_level) {
@@ -256,6 +255,10 @@ static void keep_pins_in_sleep(void)
 
 void power_sleep_enable(void)
 {
+    static bool s_enabled;
+    if (s_enabled) {
+        return;   // charging mode turned it on already
+    }
     keep_pins_in_sleep();
     const esp_pm_config_t cfg = {
         .max_freq_mhz = PM_MAX_MHZ,
@@ -265,6 +268,8 @@ void power_sleep_enable(void)
     const esp_err_t err = esp_pm_configure(&cfg);
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "cannot enable frequency scaling and light sleep (%s); going on without", esp_err_to_name(err));
+    } else {
+        s_enabled = true;
     }
 }
 
@@ -313,18 +318,6 @@ void power_hold_progress(float progress)
         // Hiding is never dropped: wait for the lock.
         lvgl_port_lock(0);
         ui_power_off_hide();
-        lvgl_port_unlock();
-    }
-}
-
-void power_charging_screen(bool show, int percent, bool charging)
-{
-    if (lvgl_port_lock(LVGL_LOCK_MS)) {
-        if (show) {
-            ui_charging_show(percent, charging);
-        } else {
-            ui_charging_hide();
-        }
         lvgl_port_unlock();
     }
 }

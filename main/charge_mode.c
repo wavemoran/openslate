@@ -1,0 +1,131 @@
+#include "charge_mode.h"
+
+#include "display.h"
+#include "esp_log.h"
+#include "esp_lvgl_port.h"
+#include "esp_system.h"
+#include "esp_timer.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "orientation.h"
+#include "pmic.h"
+#include "power.h"
+#include "slate_charge_mode.h"
+#include "ui.h"
+
+#define VBUS_MS     1000    // VBUS is read this often
+#define STATUS_MS   10000   // percent and charging are read this often
+#define SHOW_LOCK_MS 100    // an update may be dropped: the next one shows it
+
+static const char *TAG = "charge";
+
+static slate_charge_mode_t s_mode;
+static pmic_battery_t s_batt;   // the last good reading
+
+static uint32_t now_ms(void)
+{
+    return (uint32_t)(esp_timer_get_time() / 1000);
+}
+
+static bool due(uint32_t now, uint32_t at)
+{
+    return (int32_t)(now - at) >= 0;
+}
+
+bool charge_mode_enter(void)
+{
+    slate_charge_start_t in = { .power_on_reset = esp_reset_reason() == ESP_RST_POWERON, .percent = -1 };
+    if (!in.power_on_reset) {
+        return false;   // flashing, a crash or a software reset: start the game, leave the PMIC alone
+    }
+    in.pmic_ok = pmic_init(display_i2c_bus()) == ESP_OK;
+    if (in.pmic_ok) {
+        in.source_ok = pmic_power_on_source(&in.source) == ESP_OK;
+        in.battery_ok = pmic_read_battery(&s_batt) == ESP_OK;
+        in.vbus_good = s_batt.usb;
+        in.battery_present = s_batt.present;
+        in.percent = s_batt.percent;
+    }
+    ESP_LOGI(TAG, "power-on reset: pmic %d, source 0x%02X (read %d), battery read %d, vbus %d, present %d, %d%%",
+             in.pmic_ok, in.source, in.source_ok, in.battery_ok, in.vbus_good, in.battery_present, in.percent);
+    if (!slate_charge_mode_should_start(&in)) {
+        return false;
+    }
+
+    slate_charge_mode_init(&s_mode);
+    // The counter UI does not exist yet: the charging screen needs the rotation
+    // callback, and the backlight stays off until the first frame is out.
+    ui_set_rotate_fn(display_set_rotation, BOARD_LANDSCAPE_ROTATION);
+    lvgl_port_lock(0);
+    ui_charging_show(s_batt.percent, s_batt.charging);
+    display_flush_now();
+    lvgl_port_unlock();
+    display_set_brightness(UI_CHARGING_BRIGHTNESS);
+    ESP_LOGI(TAG, "charging mode: PWR starts the game, unplugging switches off");
+    return true;
+}
+
+static void refresh_status(void)
+{
+    pmic_battery_t b;
+    if (pmic_read_battery(&b) != ESP_OK || !b.present || b.percent < 0) {
+        return;   // keep what the screen shows
+    }
+    s_batt = b;
+    if (lvgl_port_lock(SHOW_LOCK_MS)) {
+        ui_charging_show(b.percent, b.charging);
+        lvgl_port_unlock();
+    }
+}
+
+// The decision to switch off was made: write it, and schedule the retry.
+// Never while the key is down (the board could turn straight back on).
+static void power_off_now(bool key_down)
+{
+    if (key_down) {
+        return;
+    }
+    const esp_err_t err = pmic_power_off();
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "power-off write failed: %s", esp_err_to_name(err));
+    }
+    slate_charge_mode_off_attempted(&s_mode, now_ms());
+}
+
+void charge_mode_run(void)
+{
+    power_sleep_enable();
+    bool pressed = false;
+    uint32_t next_vbus_ms = now_ms() + VBUS_MS;
+    uint32_t next_status_ms = now_ms() + STATUS_MS;
+    for (;;) {
+        vTaskDelay(pdMS_TO_TICKS(slate_power_key_poll_ms(&s_mode.key, pressed, false)));
+        const uint32_t now = now_ms();
+        slate_charge_event_t ev = SLATE_CHARGE_EVENT_NONE;
+        if (power_read_key(&pressed)) {
+            ev = slate_charge_mode_key(&s_mode, pressed, now);
+        }
+        if (ev == SLATE_CHARGE_EVENT_NONE && due(now, next_vbus_ms)) {
+            next_vbus_ms = now + VBUS_MS;
+            bool good = false;
+            const bool ok = pmic_vbus_good(&good) == ESP_OK;
+            ev = slate_charge_mode_vbus(&s_mode, ok, good, now);
+            if (ev == SLATE_CHARGE_EVENT_POWER_OFF) {
+                power_off_now(pressed);
+                ev = SLATE_CHARGE_EVENT_NONE;
+            }
+        }
+        if (ev == SLATE_CHARGE_EVENT_START) {
+            break;
+        }
+        if (due(now, next_status_ms)) {
+            next_status_ms = now + STATUS_MS;
+            refresh_status();
+        }
+    }
+    ESP_LOGI(TAG, "leaving charging mode: normal start");
+    display_set_brightness(0);   // dark until the boot screen is on the panel
+    lvgl_port_lock(0);
+    ui_charging_hide();
+    lvgl_port_unlock();
+}

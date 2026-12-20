@@ -45,6 +45,17 @@ void ui_set_brightness_fn(ui_brightness_fn_t fn)
     s_brightness = fn;
 }
 
+void ui_set_rotate_fn(ui_rotate_fn_t fn, lv_display_rotation_t current)
+{
+    s_rotate = fn;
+    s_rotation = current;
+}
+
+bool ui_is_started(void)
+{
+    return s_screen != NULL;
+}
+
 void ui_apply_brightness(int percent)
 {
     if (s_brightness) {

@@ -17,6 +17,8 @@ lv_display_rotation_t ui_rotation(void);
 void ui_rotate(lv_display_rotation_t rotation);
 // The board's layout for the current game (valid after ui_start).
 const slate_layout_t *ui_board_layout(void);
+// True between ui_start and ui_stop (the counter screen exists).
+bool ui_is_started(void);
 // Set the backlight through the hook (ui_set_brightness_fn); no-op without one.
 void ui_apply_brightness(int percent);
 
