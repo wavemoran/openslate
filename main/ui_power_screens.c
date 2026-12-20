@@ -22,36 +22,18 @@
 static lv_obj_t *s_off_screen;
 static lv_obj_t *s_off_arc;
 
-static void seam_rect(lv_obj_t *screen, const slate_rect_t *r)
-{
-    lv_obj_t *seam = ui_plain(screen);
-    lv_obj_set_pos(seam, r->x, r->y);
-    lv_obj_set_size(seam, r->w, r->h);
-    lv_obj_set_style_bg_color(seam, UI_COLOR_DIM_SEAM, 0);
-    lv_obj_set_style_bg_opa(seam, LV_OPA_COVER, 0);
-}
-
 void ui_power_off_show(float progress)
 {
     if (!s_off_screen) {
         lv_obj_t *screen = ui_overlay_new(BOARD_POWER_EDGE_ROTATION);
         s_off_screen = screen;
-        const int32_t w = lv_display_get_horizontal_resolution(NULL);
-        const int32_t h = lv_display_get_vertical_resolution(NULL);
 
-        // The dimmed board behind (its seams), when the board has the same shape.
-        const slate_layout_t *layout = ui_board_layout();
-        if (layout->width == w && layout->height == h) {
-            for (int i = 0; i < layout->seam_count; i++) {
-                seam_rect(screen, &layout->seam[i]);
-            }
-        }
-        // A black block in the middle keeps the text off the seams.
+        // A block in the middle lays out the ring and the text. Only they show,
+        // on black (owner decision 2026-12-19: the design's dim seams looked like
+        // a glitch).
         lv_obj_t *block = ui_plain(screen);
         lv_obj_set_size(block, 240, 280);
         lv_obj_center(block);
-        lv_obj_set_style_bg_color(block, UI_COLOR_BG, 0);
-        lv_obj_set_style_bg_opa(block, LV_OPA_COVER, 0);
         lv_obj_set_flex_flow(block, LV_FLEX_FLOW_COLUMN);
         lv_obj_set_flex_align(block, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
         lv_obj_set_style_pad_row(block, 15, 0);

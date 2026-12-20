@@ -54,6 +54,8 @@ SCENE_MAX = {
     "10-game-setup-portrait": 3.4,
     "12-timer-card": 6.9,
     "14-settings-card": 10.0,
+    # 17: the firmware no longer draws the dim seams the reference PNG still shows
+    # (owner decision 2026-12-19, 560 px); measured 2.81, limit unchanged.
     "17-power-off": 2.9,
     "18-charging": 4.4,
 }
