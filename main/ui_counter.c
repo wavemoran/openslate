@@ -147,7 +147,7 @@ static lv_obj_t *add_label(const seat_t *seat, const lv_font_t *font, lv_color_t
 
 static const lv_font_t *damage_font(const seat_t *seat)
 {
-    return seat->pl.damage_px >= 200 ? &slate_font_200 : seat->pl.damage_px >= 152 ? &slate_font_152 : &slate_font_88;
+    return seat->pl.damage_px >= 236 ? &slate_font_236 : seat->pl.damage_px >= 188 ? &slate_font_188 : &slate_font_88;
 }
 
 static int16_t area_height(const seat_t *seat)
@@ -180,24 +180,32 @@ static void place_hints(seat_t *seat)
     }
 }
 
-// The font of SLATE_NAME_SIZE_BIG, the size tried before 17 px: 22 px in 1P (SPEC section 4).
+// The fonts of SLATE_NAME_SIZE_BIG and _MID, tried before 17 px (SPEC section 4): 1P 28 then 22 px,
+// 2P 22 px, 3P and 4P none.
 static const lv_font_t *big_name_font(void)
 {
-    return &slate_font_22;
+    return s_layout->player_count == 1 ? &slate_font_28 : s_layout->player_count == 2 ? &slate_font_22 : NULL;
+}
+
+static const lv_font_t *mid_name_font(void)
+{
+    return s_layout->player_count == 1 ? &slate_font_22 : NULL;
 }
 
 static void place_name(seat_t *seat, uint8_t index)
 {
     char name[SLATE_DISPLAY_NAME_MAX];
     slate_player_display_name(counter_player(index), index, name, sizeof(name));
-    const lv_font_t *big = s_layout->player_count == 1 ? big_name_font() : NULL;
+    const lv_font_t *big = big_name_font();
+    const lv_font_t *mid = mid_name_font();
     const int32_t battery_w = s_layout->player_count == 1 ? ui_battery_width_1p(counter_settings()->battery_display) : 0;
     slate_name_fit_t fit;
     slate_layout_name_fit(s_layout, index, seat->icon_count, (int16_t)battery_w,
-                          (int16_t)(big ? ui_text_width(big, name) : 0), (int16_t)ui_text_width(&slate_font_17, name),
+                          (int16_t)(big ? ui_text_width(big, name) : 0), (int16_t)(mid ? ui_text_width(mid, name) : 0),
+                          (int16_t)ui_text_width(&slate_font_17, name),
                           (int16_t)ui_text_width(&slate_font_13, name), &fit);
     ui_name_text_t t;
-    ui_name_render(&t, name, "", (slate_name_size_t)fit.size, big, fit.avail_w, false);
+    ui_name_render(&t, name, "", (slate_name_size_t)fit.size, big, mid, fit.avail_w, false);
     lv_obj_set_style_text_font(seat->name, t.font, 0);
 
     const bool right = fit.align == SLATE_NAME_RIGHT;
@@ -225,7 +233,7 @@ static void place_icons(seat_t *seat, uint8_t index)
 {
     const slate_player_t *player = counter_player(index);
     const slate_placement_t *pl = &seat->pl;
-    const uint8_t size_index = pl->icon_w >= 22 ? ASPECT_SIZE_22x24
+    const uint8_t size_index = pl->icon_w >= 32 ? ASPECT_SIZE_32x36
                               : pl->icon_w >= 20 ? ASPECT_SIZE_20x22 : ASPECT_SIZE_16x18;
     for (uint8_t i = 0; i < seat->icon_count; i++) {
         lv_obj_t *img = lv_image_create(lv_obj_get_parent(seat->bg_obj));

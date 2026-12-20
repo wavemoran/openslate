@@ -32,11 +32,12 @@ int32_t ui_battery_width_1p(uint8_t mode)
 }
 
 void ui_name_render(ui_name_text_t *out, const char *name, const char *suffix, slate_name_size_t size,
-                    const lv_font_t *big, int32_t avail, bool keep_tail)
+                    const lv_font_t *big, const lv_font_t *mid, int32_t avail, bool keep_tail)
 {
     out->size = size;
-    out->font = size == SLATE_NAME_SIZE_BIG && big ? big : size == SLATE_NAME_SIZE_17 ? &slate_font_17
-                                                                                      : &slate_font_13;
+    out->font = size == SLATE_NAME_SIZE_BIG && big ? big
+              : size == SLATE_NAME_SIZE_MID && mid ? mid
+              : size == SLATE_NAME_SIZE_17 ? &slate_font_17 : &slate_font_13;
     if (size != SLATE_NAME_SIZE_13_CUT) {
         snprintf(out->text, sizeof(out->text), "%s%s", name, suffix);
         return;
@@ -61,7 +62,7 @@ void ui_name_fit(ui_name_text_t *out, const char *name, const char *suffix, int3
 {
     char whole[SLATE_NAME_MAX + UI_NAME_SUFFIX_MAX + 1];
     snprintf(whole, sizeof(whole), "%s%s", name, suffix);
-    const slate_name_size_t size = slate_name_size((int16_t)avail, 0, (int16_t)ui_text_width(&slate_font_17, whole),
+    const slate_name_size_t size = slate_name_size((int16_t)avail, 0, 0, (int16_t)ui_text_width(&slate_font_17, whole),
                                                    (int16_t)ui_text_width(&slate_font_13, whole));
-    ui_name_render(out, name, suffix, size, NULL, avail, keep_tail);
+    ui_name_render(out, name, suffix, size, NULL, NULL, avail, keep_tail);
 }

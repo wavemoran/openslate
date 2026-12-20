@@ -27,12 +27,12 @@ MINUS=0x2212   # U+2212 MINUS SIGN, used for the real minus in "−3"
 # a fallback font.
 TEXT="0x20-0x7E,0x2212,0xB7,0x2026,0xB1,0x2013"
 
-gen slate_font_200 200 "$DIGITS,0x2B,$MINUS"          # damage, 1P (digits + -)
-gen slate_font_152 152 "$DIGITS,0x2B,$MINUS"          # damage, 2P
+gen slate_font_236 236 "$DIGITS,0x2B,$MINUS"          # damage, 1P (digits + -)
+gen slate_font_188 188 "$DIGITS,0x2B,$MINUS"          # damage, 2P
 gen slate_font_88  88  "$DIGITS,0x2B,$MINUS"          # damage, small frames
 gen slate_font_64  64  "$DIGITS,0x3A,0x2B,$MINUS,0x25" # timer, charging: 41:08, +03:12, 62%
-gen slate_font_28  28  "$TEXT"                        # running change, hints, card headings
-gen slate_font_22  22  "$TEXT"                        # the 1P name
+gen slate_font_28  28  "$TEXT"                        # running change, hints, card headings, the 1P name
+gen slate_font_22  22  "$TEXT"                        # the 2P name, the second 1P name size
 gen slate_font_17  17  "$TEXT"                        # names, labels, buttons
 gen slate_font_13  13  "$TEXT"                        # secondary text
 echo "Generated fonts in $OUT/"

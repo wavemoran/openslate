@@ -123,8 +123,8 @@ int32_t ui_battery_width_1p(uint8_t mode);
 // The text and font for a size chosen by slate_layout_name_fit: the name plus
 // suffix, and for SLATE_NAME_SIZE_13_CUT the name cut with an ellipsis so that
 // it fits avail (keep_tail keeps the end of the name instead of the start).
-// `big` is the font of SLATE_NAME_SIZE_BIG (NULL when there is none).
+// `big` and `mid` are the fonts of SLATE_NAME_SIZE_BIG and _MID (NULL when there is none).
 void ui_name_render(ui_name_text_t *out, const char *name, const char *suffix, slate_name_size_t size,
-                    const lv_font_t *big, int32_t avail, bool keep_tail);
+                    const lv_font_t *big, const lv_font_t *mid, int32_t avail, bool keep_tail);
 // Choose the size for a room avail wide (no placement rules) and render.
 void ui_name_fit(ui_name_text_t *out, const char *name, const char *suffix, int32_t avail, bool keep_tail);

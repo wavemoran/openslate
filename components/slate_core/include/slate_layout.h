@@ -106,12 +106,12 @@ typedef struct {
     int16_t change_top;         // top of the running change (28 px text, centered)
     int16_t area_top;           // top of the damage and -/+ hints area; it runs to the frame bottom
     int16_t hint_inset;         // -/+ hints sit this far from the left and right edges
-    int16_t damage_px;          // damage font size: 88 small frames, 152 2P, 200 1P
+    int16_t damage_px;          // damage font size: 88 small frames, 188 2P, 236 1P
 } slate_placement_t;
 
 // Placement for a player with icon_count picked icons (0..3, larger values
 // are treated as 3). Small frames (3P, 4P: 239 x 159) use 16 x 18 icons, big
-// frames (2P: 320 x 239) 20 x 22, and the 1P frame (480 x 320) 22 x 24.
+// frames (2P: 320 x 239) 20 x 22, and the 1P frame (480 x 320) 32 x 36.
 // Rule 1: icons go top left unless their stack, seen on the screen, overlaps
 // the hub; then they mirror to the top right. Rule 2: if the hub overlaps the
 // name box, the name moves down below the hub, and the running change and
@@ -129,7 +129,8 @@ bool slate_layout_panel_placement(const slate_layout_t *layout, uint8_t player, 
 // 13 px cut with an ellipsis. The UI measures the text and hands the widths in;
 // this module decides the size and the place.
 typedef enum {
-    SLATE_NAME_SIZE_BIG = 0,   // 1P only: larger than 17 px
+    SLATE_NAME_SIZE_BIG = 0,   // 1P 28 px, 2P 22 px (the UI's largest, none elsewhere)
+    SLATE_NAME_SIZE_MID,       // 1P 22 px (none elsewhere)
     SLATE_NAME_SIZE_17,
     SLATE_NAME_SIZE_13,
     SLATE_NAME_SIZE_13_CUT,    // 13 px, cut with "..." (U+2026) to fit
@@ -138,6 +139,7 @@ typedef enum {
 #define SLATE_NAME_CLEAR_PX    8    // distance kept from icons, hub, battery and the panel edge
 #define SLATE_NAME_HIT_MIN     44   // the name's touch target is at least this tall and wide
 #define SLATE_NAME_HIT_PAD     8    // the target grows this far past the text on each side
+#define SLATE_NAME_BELOW_HUB_PX 8   // 2P: the name row starts this far below the hub's edge
 #define SLATE_BATTERY_RIGHT_1P 16   // the 1P battery's distance from the right edge
 
 typedef struct {
@@ -150,8 +152,8 @@ typedef struct {
 } slate_name_fit_t;
 
 // The size for a room `avail` wide, given the text's width in each size. w_big
-// is 0 where there is no larger size.
-slate_name_size_t slate_name_size(int16_t avail, int16_t w_big, int16_t w17, int16_t w13);
+// and w_mid are 0 where there is no such larger size.
+slate_name_size_t slate_name_size(int16_t avail, int16_t w_big, int16_t w_mid, int16_t w17, int16_t w13);
 
 // How many characters to keep when a name must be cut: the most whose width
 // (kept[i] = width of i kept characters, i = 0..n) plus the ellipsis fits in
@@ -161,13 +163,14 @@ uint8_t slate_name_keep(const int16_t *kept, uint8_t n, int16_t ellipsis_w, int1
 // Place a player's name. 1P, 3P, 4P: centered, in the widest room symmetric
 // around the frame's center that keeps SLATE_NAME_CLEAR_PX from the icons, the
 // hub, the panel edge and (1P) the battery, `battery_w` wide (0 for none) at
-// the top right. 2P: right aligned beside the hub if the 17 px text fits there
-// with 8 px to spare; otherwise moved down to just below the hub's edge
-// (clear of the icons; the running change sits further down and the seam
-// battery above it), and only then the smaller sizes. Widths are the text's
-// at each size (w_big 0 for none). Returns false for a player not in the layout.
+// the top right. 2P: right aligned beside the hub if the largest size fits
+// there with 8 px to spare; otherwise moved down to below the hub's edge
+// (SLATE_NAME_BELOW_HUB_PX clear of it, clear of the icons; the running change
+// sits further down), and only then the smaller sizes. Widths are the text's
+// at each size (w_big and w_mid 0 for none). Returns false for a player not in
+// the layout.
 bool slate_layout_name_fit(const slate_layout_t *layout, uint8_t player, uint8_t icon_count, int16_t battery_w,
-                           int16_t w_big, int16_t w17, int16_t w13, slate_name_fit_t *fit);
+                           int16_t w_big, int16_t w_mid, int16_t w17, int16_t w13, slate_name_fit_t *fit);
 
 // Names off (owner decision 2026-12-19): a hold whose press point (the player's
 // frame) lies on the name's spot (the target slate_layout_name_hit gives) still

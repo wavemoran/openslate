@@ -379,10 +379,10 @@ static void test_big_frame_metrics_2p(void)
         TEST_ASSERT_EQUAL_UINT8(SLATE_NAME_RIGHT, pl.name_align);
         TEST_ASSERT_EQUAL_INT16(12, pl.name.y);
         TEST_ASSERT_EQUAL_INT16(320 - 12, pl.name.x + pl.name.w);
-        TEST_ASSERT_EQUAL_INT16(44, pl.change_top);
-        TEST_ASSERT_EQUAL_INT16(64, pl.area_top);
+        TEST_ASSERT_EQUAL_INT16(56, pl.change_top);
+        TEST_ASSERT_EQUAL_INT16(76, pl.area_top);
         TEST_ASSERT_EQUAL_INT16(16, pl.hint_inset);
-        TEST_ASSERT_EQUAL_INT16(152, pl.damage_px);
+        TEST_ASSERT_EQUAL_INT16(188, pl.damage_px);
     }
 }
 
@@ -391,16 +391,16 @@ static void test_one_player_metrics(void)
     slate_placement_t pl = place(1, 0, 2);
     TEST_ASSERT_EQUAL_INT16(480, pl.frame_w);
     TEST_ASSERT_EQUAL_INT16(320, pl.frame_h);
-    TEST_ASSERT_EQUAL_INT16(22, pl.icon_w);
-    TEST_ASSERT_EQUAL_INT16(24, pl.icon_h);
+    TEST_ASSERT_EQUAL_INT16(32, pl.icon_w);
+    TEST_ASSERT_EQUAL_INT16(36, pl.icon_h);
     TEST_ASSERT_EQUAL_INT16(4, pl.icon_gap);
-    expect_rect(&pl.icons, 16, 14, 22, 2 * 24 + 4);
+    expect_rect(&pl.icons, 16, 14, 32, 2 * 36 + 4);
     TEST_ASSERT_EQUAL_UINT8(SLATE_NAME_CENTER, pl.name_align);
     TEST_ASSERT_EQUAL_INT16(22, pl.name.y);
     TEST_ASSERT_EQUAL_INT16(62, pl.change_top);
     TEST_ASSERT_EQUAL_INT16(37, pl.area_top);
     TEST_ASSERT_EQUAL_INT16(22, pl.hint_inset);
-    TEST_ASSERT_EQUAL_INT16(200, pl.damage_px);
+    TEST_ASSERT_EQUAL_INT16(236, pl.damage_px);
 }
 
 static void test_no_icons_gives_an_empty_stack(void)
@@ -423,7 +423,7 @@ static void test_no_real_layout_moves_the_name(void)
             slate_placement_t pl = place(n, p, 3);
             const int top = (n == 1) ? 22 : (n == 2 ? 12 : 10);
             TEST_ASSERT_EQUAL_INT16(top, pl.name.y);
-            TEST_ASSERT_EQUAL_INT16(n == 1 ? 62 : (n == 2 ? 44 : 30), pl.change_top);
+            TEST_ASSERT_EQUAL_INT16(n == 1 ? 62 : (n == 2 ? 56 : 30), pl.change_top);
         }
     }
 }
@@ -474,21 +474,24 @@ static void test_placement_without_a_hub_and_for_missing_players(void)
 // ---- name fitting ----
 
 static slate_name_fit_t fit_of(uint8_t n, uint8_t player, uint8_t icons, int16_t battery_w, int16_t w_big,
-                               int16_t w17, int16_t w13)
+                               int16_t w_mid, int16_t w17, int16_t w13)
 {
     slate_name_fit_t f;
     compute(n);
-    TEST_ASSERT_TRUE(slate_layout_name_fit(&L, player, icons, battery_w, w_big, w17, w13, &f));
+    TEST_ASSERT_TRUE(slate_layout_name_fit(&L, player, icons, battery_w, w_big, w_mid, w17, w13, &f));
     return f;
 }
 
 static void test_name_size_goes_big_then_17_then_13_then_cut(void)
 {
-    TEST_ASSERT_EQUAL_INT(SLATE_NAME_SIZE_BIG, slate_name_size(100, 100, 90, 70));
-    TEST_ASSERT_EQUAL_INT(SLATE_NAME_SIZE_17, slate_name_size(99, 100, 90, 70));
-    TEST_ASSERT_EQUAL_INT(SLATE_NAME_SIZE_17, slate_name_size(100, 0, 100, 70));   // no big size
-    TEST_ASSERT_EQUAL_INT(SLATE_NAME_SIZE_13, slate_name_size(99, 0, 100, 99));
-    TEST_ASSERT_EQUAL_INT(SLATE_NAME_SIZE_13_CUT, slate_name_size(98, 0, 100, 99));
+    TEST_ASSERT_EQUAL_INT(SLATE_NAME_SIZE_BIG, slate_name_size(100, 100, 95, 90, 70));
+    TEST_ASSERT_EQUAL_INT(SLATE_NAME_SIZE_MID, slate_name_size(99, 100, 95, 90, 70));
+    TEST_ASSERT_EQUAL_INT(SLATE_NAME_SIZE_17, slate_name_size(94, 100, 95, 90, 70));
+    TEST_ASSERT_EQUAL_INT(SLATE_NAME_SIZE_17, slate_name_size(100, 0, 0, 100, 70));   // no larger sizes
+    TEST_ASSERT_EQUAL_INT(SLATE_NAME_SIZE_BIG, slate_name_size(100, 100, 0, 90, 70)); // 2P: no middle size
+    TEST_ASSERT_EQUAL_INT(SLATE_NAME_SIZE_17, slate_name_size(99, 100, 0, 90, 70));
+    TEST_ASSERT_EQUAL_INT(SLATE_NAME_SIZE_13, slate_name_size(99, 0, 0, 100, 99));
+    TEST_ASSERT_EQUAL_INT(SLATE_NAME_SIZE_13_CUT, slate_name_size(98, 0, 0, 100, 99));
 }
 
 static void test_name_keep_counts_characters_with_the_ellipsis(void)
@@ -505,7 +508,7 @@ static void test_name_room_4p_is_symmetric_and_clear_of_the_hub_and_icons(void)
 {
     for (uint8_t n = 3; n <= 4; n++) {
         for (uint8_t p = 0; p < n; p++) {
-            slate_name_fit_t f = fit_of(n, p, 3, 0, 0, 10, 10);
+            slate_name_fit_t f = fit_of(n, p, 3, 0, 0, 0, 10, 10);
             TEST_ASSERT_EQUAL_UINT8(SLATE_NAME_CENTER, f.align);
             TEST_ASSERT_FALSE(f.below_hub);
             TEST_ASSERT_EQUAL_INT16(10, f.box.y);
@@ -517,44 +520,46 @@ static void test_name_room_4p_is_symmetric_and_clear_of_the_hub_and_icons(void)
         }
     }
     // P1: the hub starts at x 198 in its frame (right limit 190), icons on the left end at 26 (34).
-    slate_name_fit_t f = fit_of(4, 0, 3, 0, 0, 10, 10);
+    slate_name_fit_t f = fit_of(4, 0, 3, 0, 0, 0, 10, 10);
     TEST_ASSERT_EQUAL_INT16(142, f.box.w);
     // P2: the hub ends at x 41 in its frame (left limit 49), icons mirrored to the right.
-    f = fit_of(4, 1, 3, 0, 0, 10, 10);
+    f = fit_of(4, 1, 3, 0, 0, 0, 10, 10);
     TEST_ASSERT_EQUAL_INT16(140, f.box.w);
     TEST_ASSERT_EQUAL_INT16(49, f.box.x);
-    f = fit_of(4, 2, 3, 0, 0, 10, 10);    // far-left, turned: the same as P2
+    f = fit_of(4, 2, 3, 0, 0, 0, 10, 10);    // far-left, turned: the same as P2
     TEST_ASSERT_EQUAL_INT16(140, f.box.w);
 }
 
 static void test_name_sizes_in_4p_for_the_test_names(void)
 {
     // 140 px room: 17 px up to 140, then 13 px, then cut.
-    TEST_ASSERT_EQUAL_INT(SLATE_NAME_SIZE_17, fit_of(4, 1, 1, 0, 0, 140, 110).size);
-    TEST_ASSERT_EQUAL_INT(SLATE_NAME_SIZE_13, fit_of(4, 1, 1, 0, 0, 141, 140).size);
-    TEST_ASSERT_EQUAL_INT(SLATE_NAME_SIZE_13_CUT, fit_of(4, 1, 1, 0, 0, 250, 141).size);
+    TEST_ASSERT_EQUAL_INT(SLATE_NAME_SIZE_17, fit_of(4, 1, 1, 0, 0, 0, 140, 110).size);
+    TEST_ASSERT_EQUAL_INT(SLATE_NAME_SIZE_13, fit_of(4, 1, 1, 0, 0, 0, 141, 140).size);
+    TEST_ASSERT_EQUAL_INT(SLATE_NAME_SIZE_13_CUT, fit_of(4, 1, 1, 0, 0, 0, 250, 141).size);
 }
 
 static void test_name_room_without_icons_is_limited_by_the_hub_only(void)
 {
-    slate_name_fit_t f = fit_of(4, 0, 0, 0, 0, 10, 10);
+    slate_name_fit_t f = fit_of(4, 0, 0, 0, 0, 0, 10, 10);
     TEST_ASSERT_EQUAL_INT16(2 * (119 - 8) < 2 * (190 - 119) ? 2 * (119 - 8) : 2 * (190 - 119), f.box.w);
 }
 
 static void test_name_room_1p_keeps_clear_of_icons_and_the_battery(void)
 {
-    slate_name_fit_t f = fit_of(1, 0, 3, 0, 0, 10, 10);
+    slate_name_fit_t f = fit_of(1, 0, 3, 0, 0, 0, 10, 10);
     TEST_ASSERT_EQUAL_INT16(240, f.box.x + f.box.w / 2);
     TEST_ASSERT_EQUAL_INT16(22, f.box.y);
-    TEST_ASSERT_EQUAL_INT16(2 * (240 - (16 + 22 + 8)), f.box.w);     // the icons end at 38
-    f = fit_of(1, 0, 0, 0, 0, 10, 10);                               // no icons: the panel edge
+    TEST_ASSERT_EQUAL_INT16(2 * (240 - (16 + 32 + 8)), f.box.w);     // the icons end at 48
+    f = fit_of(1, 0, 0, 0, 0, 0, 10, 10);                               // no icons: the panel edge
     TEST_ASSERT_EQUAL_INT16(2 * (240 - 8), f.box.w);
-    f = fit_of(1, 0, 3, 60, 0, 10, 10);                              // a 60 px battery: ends at 464 - 60 - 8
+    f = fit_of(1, 0, 3, 60, 0, 0, 10, 10);                              // a 60 px battery: ends at 464 - 60 - 8
     TEST_ASSERT_EQUAL_INT16(2 * (396 - 240), f.box.w);
     TEST_ASSERT_EQUAL_INT16(396 - 240, f.box.x + f.box.w - 240);
-    f = fit_of(1, 0, 0, 59, 220, 200, 100);                          // a larger size first
+    f = fit_of(1, 0, 0, 59, 220, 0, 200, 100);                          // a larger size first
     TEST_ASSERT_EQUAL_INT(SLATE_NAME_SIZE_BIG, f.size);
-    f = fit_of(1, 0, 0, 59, 400, 200, 100);
+    f = fit_of(1, 0, 0, 59, 400, 300, 200, 100);                     // the room is 314: the middle size
+    TEST_ASSERT_EQUAL_INT(SLATE_NAME_SIZE_MID, f.size);
+    f = fit_of(1, 0, 0, 59, 400, 315, 200, 100);
     TEST_ASSERT_EQUAL_INT(SLATE_NAME_SIZE_17, f.size);
 }
 
@@ -562,33 +567,47 @@ static void test_name_2p_beside_the_hub_with_8px_to_spare(void)
 {
     for (uint8_t p = 0; p < 2; p++) {
         // The hub ends at x 202 in both frames; the name ends at 308.
-        slate_name_fit_t f = fit_of(2, p, 3, 0, 0, 98, 60);
+        slate_name_fit_t f = fit_of(2, p, 3, 0, 0, 0, 98, 60);
         TEST_ASSERT_EQUAL_UINT8(SLATE_NAME_RIGHT, f.align);
         TEST_ASSERT_FALSE(f.below_hub);
         TEST_ASSERT_EQUAL_INT16(12, f.box.y);
         TEST_ASSERT_EQUAL_INT16(210, f.box.x);
         TEST_ASSERT_EQUAL_INT16(98, f.box.w);
         TEST_ASSERT_EQUAL_INT(SLATE_NAME_SIZE_17, f.size);
-        f = fit_of(2, p, 3, 0, 0, 99, 60);
+        f = fit_of(2, p, 3, 0, 0, 0, 99, 60);
         TEST_ASSERT_TRUE(f.below_hub);
     }
 }
 
 static void test_name_2p_below_the_hub_edge_then_13_then_cut(void)
 {
-    // Hub bottom in the frame: 218 + 44 - 241 = 21, so the row starts at 22 (the change starts at 44).
-    slate_name_fit_t f = fit_of(2, 0, 3, 0, 0, 268, 200);
+    // Hub bottom in the frame: 218 + 44 - 241 = 21, so the row starts 8 px lower (the change starts at 56).
+    slate_name_fit_t f = fit_of(2, 0, 3, 0, 0, 0, 268, 200);
     TEST_ASSERT_TRUE(f.below_hub);
-    TEST_ASSERT_EQUAL_INT16(22, f.box.y);
-    TEST_ASSERT_TRUE(f.box.y + f.box.h <= 44);
+    TEST_ASSERT_EQUAL_INT16(29, f.box.y);
+    TEST_ASSERT_TRUE(f.box.y + f.box.h <= 56);
     TEST_ASSERT_EQUAL_INT16(40, f.box.x);           // clear of the icons (end at 32) by 8
     TEST_ASSERT_EQUAL_INT16(268, f.box.w);
     TEST_ASSERT_EQUAL_INT(SLATE_NAME_SIZE_17, f.size);
-    TEST_ASSERT_EQUAL_INT(SLATE_NAME_SIZE_13, fit_of(2, 0, 3, 0, 0, 269, 268).size);
-    TEST_ASSERT_EQUAL_INT(SLATE_NAME_SIZE_13_CUT, fit_of(2, 1, 3, 0, 0, 400, 269).size);
-    f = fit_of(2, 1, 0, 0, 0, 400, 100);             // no icons: the edge clearance only
+    TEST_ASSERT_EQUAL_INT(SLATE_NAME_SIZE_13, fit_of(2, 0, 3, 0, 0, 0, 269, 268).size);
+    TEST_ASSERT_EQUAL_INT(SLATE_NAME_SIZE_13_CUT, fit_of(2, 1, 3, 0, 0, 0, 400, 269).size);
+    f = fit_of(2, 1, 0, 0, 0, 0, 400, 100);             // no icons: the edge clearance only
     TEST_ASSERT_EQUAL_INT16(8, f.box.x);
     TEST_ASSERT_EQUAL_INT16(300, f.box.w);
+}
+
+static void test_name_2p_prefers_below_the_hub_over_a_smaller_size_beside_it(void)
+{
+    // The 22 px size (w_big) beside the hub needs 98 px; with 99 the row moves down instead of shrinking.
+    slate_name_fit_t f = fit_of(2, 0, 3, 0, 98, 0, 80, 60);
+    TEST_ASSERT_FALSE(f.below_hub);
+    TEST_ASSERT_EQUAL_INT(SLATE_NAME_SIZE_BIG, f.size);
+    f = fit_of(2, 0, 3, 0, 99, 0, 80, 60);
+    TEST_ASSERT_TRUE(f.below_hub);
+    TEST_ASSERT_EQUAL_INT(SLATE_NAME_SIZE_BIG, f.size);
+    f = fit_of(2, 1, 3, 0, 269, 0, 200, 60);            // only too wide for the room below: 17 px there
+    TEST_ASSERT_TRUE(f.below_hub);
+    TEST_ASSERT_EQUAL_INT(SLATE_NAME_SIZE_17, f.size);
 }
 
 static void test_name_2p_without_a_hub_stays_at_the_top(void)
@@ -596,7 +615,7 @@ static void test_name_2p_without_a_hub_stays_at_the_top(void)
     compute(2);
     L.hub_valid = false;
     slate_name_fit_t f;
-    TEST_ASSERT_TRUE(slate_layout_name_fit(&L, 0, 3, 0, 0, 260, 10, &f));
+    TEST_ASSERT_TRUE(slate_layout_name_fit(&L, 0, 3, 0, 0, 0, 260, 10, &f));
     TEST_ASSERT_FALSE(f.below_hub);
     TEST_ASSERT_EQUAL_INT16(12, f.box.y);
     TEST_ASSERT_EQUAL_INT(SLATE_NAME_SIZE_17, f.size);
@@ -606,12 +625,12 @@ static void test_name_fit_rejects_missing_players(void)
 {
     compute(3);
     slate_name_fit_t f;
-    TEST_ASSERT_FALSE(slate_layout_name_fit(&L, 3, 1, 0, 0, 10, 10, &f));
+    TEST_ASSERT_FALSE(slate_layout_name_fit(&L, 3, 1, 0, 0, 0, 10, 10, &f));
 }
 
 static void test_name_hit_follows_the_text_and_is_44_tall(void)
 {
-    slate_name_fit_t f = fit_of(4, 1, 1, 0, 0, 10, 10);
+    slate_name_fit_t f = fit_of(4, 1, 1, 0, 0, 0, 10, 10);
     slate_rect_t h = slate_layout_name_hit(&f, 100);
     TEST_ASSERT_EQUAL_INT16(116, h.w);
     TEST_ASSERT_EQUAL_INT16(119 - 58, h.x);
@@ -619,14 +638,14 @@ static void test_name_hit_follows_the_text_and_is_44_tall(void)
     TEST_ASSERT_EQUAL_INT16(0, h.y);                  // 10 + 11 - 22 is above the frame
     h = slate_layout_name_hit(&f, 10);                // short names still get 44 px
     TEST_ASSERT_EQUAL_INT16(44, h.w);
-    f = fit_of(2, 0, 3, 0, 0, 90, 10);                // right aligned: ends 8 px past the text
+    f = fit_of(2, 0, 3, 0, 0, 0, 90, 10);                // right aligned: ends 8 px past the text
     h = slate_layout_name_hit(&f, 90);
     TEST_ASSERT_EQUAL_INT16(308 + 8, h.x + h.w);
     TEST_ASSERT_EQUAL_INT16(106, h.w);
     TEST_ASSERT_EQUAL_INT16(1, h.y);
-    f = fit_of(2, 0, 3, 0, 0, 200, 10);               // below the hub
+    f = fit_of(2, 0, 3, 0, 0, 0, 200, 10);               // below the hub
     h = slate_layout_name_hit(&f, 200);
-    TEST_ASSERT_EQUAL_INT16(11, h.y);
+    TEST_ASSERT_EQUAL_INT16(18, h.y);
 }
 
 static void test_a_hold_on_the_name_spot_opens_the_card_only_with_names_off(void)
@@ -688,6 +707,7 @@ int main(void)
     RUN_TEST(test_name_room_1p_keeps_clear_of_icons_and_the_battery);
     RUN_TEST(test_name_2p_beside_the_hub_with_8px_to_spare);
     RUN_TEST(test_name_2p_below_the_hub_edge_then_13_then_cut);
+    RUN_TEST(test_name_2p_prefers_below_the_hub_over_a_smaller_size_beside_it);
     RUN_TEST(test_name_2p_without_a_hub_stays_at_the_top);
     RUN_TEST(test_name_fit_rejects_missing_players);
     RUN_TEST(test_name_hit_follows_the_text_and_is_44_tall);

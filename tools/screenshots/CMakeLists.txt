@@ -57,8 +57,8 @@ add_executable(screenshots
     ${ROOT}/main/ui_card_color.c
     ${ROOT}/main/ui_power_screens.c
     ${ROOT}/main/images/aspect_icons.c
-    ${ROOT}/main/fonts/slate_font_200.c
-    ${ROOT}/main/fonts/slate_font_152.c
+    ${ROOT}/main/fonts/slate_font_236.c
+    ${ROOT}/main/fonts/slate_font_188.c
     ${ROOT}/main/fonts/slate_font_88.c
     ${ROOT}/main/fonts/slate_font_64.c
     ${ROOT}/main/fonts/slate_font_28.c

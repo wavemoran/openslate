@@ -1830,6 +1830,8 @@ static bool scene_timer_quick_portrait(void)
 
 // A board with default colors and a visible running change: damage `from`, then
 // `taps` taps on `x`, `y` (the plus half adds, the minus half takes away).
+static uint8_t s_numbers_icons = 3;   // how many of the three icons numbers_board gives each player
+
 static void numbers_board(uint8_t players, uint8_t from_damage, int32_t x, int32_t y, int taps_count, const char *name)
 {
     game_begin(players);
@@ -1837,7 +1839,8 @@ static void numbers_board(uint8_t players, uint8_t from_damage, int32_t x, int32
     edit_begin(&edit, players);
     for (uint8_t i = 0; i < players; i++) {
         set_color(&edit, i, SLATE_PRESET_DEFAULT);
-        set_icons(&edit, i, SLATE_ICON_VILLAINY, SLATE_ICON_COMMAND, SLATE_ICON_AGGRESSION);
+        set_icons(&edit, i, SLATE_ICON_VILLAINY, s_numbers_icons >= 2 ? SLATE_ICON_COMMAND : SLATE_ICON_NONE,
+                  s_numbers_icons >= 3 ? SLATE_ICON_AGGRESSION : SLATE_ICON_NONE);
         if (name) {
             set_name(&edit, i, name);
         }
@@ -1893,6 +1896,43 @@ static bool scene_numbers_2p_20_minus(void)
     numbers_board(2, 23, 60, 380, 3, "Dedra");
     check(counter_game()->damage[0] == 20, "20");
     return render_save("numbers-2p-20-minus") && !s_failed;
+}
+
+// Step 1 of round two: one and two icons, the longest running change (+20), 99 and a long name.
+static bool scene_numbers_1p_icons1(void)
+{
+    s_numbers_icons = 1;
+    numbers_board(1, 79, 360, 150, 20, "Rey");
+    s_numbers_icons = 3;
+    check(counter_game()->damage[0] == 99, "99");
+    return render_save("numbers-1p-icons1") && !s_failed;
+}
+
+static bool scene_numbers_1p_icons2_long_name(void)
+{
+    s_numbers_icons = 2;
+    numbers_board(1, 79, 360, 150, 20, DSI);
+    s_numbers_icons = 3;
+    check(counter_game()->damage[0] == 99, "99");
+    return render_save("numbers-1p-icons2-long-name") && !s_failed;
+}
+
+// 2P: a 22 px name that moved below the hub, 3 icons, 99 and +20.
+static bool scene_numbers_2p_below_hub_22(void)
+{
+    numbers_board(2, 79, 260, 380, 20, GAT);
+    check(counter_game()->damage[0] == 99, "99");
+    return render_save("numbers-2p-below-hub-22") && !s_failed;
+}
+
+// 2P: one icon, a short name beside the hub at 22 px.
+static bool scene_numbers_2p_icons1(void)
+{
+    s_numbers_icons = 1;
+    numbers_board(2, 79, 260, 380, 20, "Rey");
+    s_numbers_icons = 3;
+    check(counter_game()->damage[0] == 99, "99");
+    return render_save("numbers-2p-icons1") && !s_failed;
 }
 
 // Far seat (turned), with a long name that moved below the hub.
@@ -2125,6 +2165,10 @@ static const scene_t SCENES[] = {
     { "numbers-2p-99", scene_numbers_2p_99 },
     { "numbers-2p-20-minus", scene_numbers_2p_20_minus },
     { "numbers-2p-far-88-long-name", scene_numbers_2p_far_88_long_name },
+    { "numbers-1p-icons1", scene_numbers_1p_icons1 },
+    { "numbers-1p-icons2-long-name", scene_numbers_1p_icons2_long_name },
+    { "numbers-2p-below-hub-22", scene_numbers_2p_below_hub_22 },
+    { "numbers-2p-icons1", scene_numbers_2p_icons1 },
     { "timer-quick", scene_timer_quick },
     { "timer-quick-portrait", scene_timer_quick_portrait },
     { "hub-battery", scene_hub_battery },

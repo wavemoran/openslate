@@ -168,13 +168,13 @@ bool slate_layout_panel_placement(const slate_layout_t *layout, uint8_t player, 
     m.frame_h = p->h;
     int16_t icon_top, icon_margin, name_top, name_right_margin = 12;
     if (solo) {
-        m.icon_w = 22; m.icon_h = 24; m.icon_gap = 4;
+        m.icon_w = 32; m.icon_h = 36; m.icon_gap = 4;
         icon_top = 14; icon_margin = 16; name_top = 22;
-        m.change_top = 62; m.area_top = 37; m.hint_inset = 22; m.damage_px = 200;
+        m.change_top = 62; m.area_top = 37; m.hint_inset = 22; m.damage_px = 236;
     } else if (big) {
         m.icon_w = 20; m.icon_h = 22; m.icon_gap = 3;
         icon_top = 12; icon_margin = 12; name_top = 12;
-        m.change_top = 44; m.area_top = 64; m.hint_inset = 16; m.damage_px = 152;
+        m.change_top = 56; m.area_top = 76; m.hint_inset = 16; m.damage_px = 188;
     } else {
         m.icon_w = 16; m.icon_h = 18; m.icon_gap = 3;
         icon_top = 10; icon_margin = 10; name_top = 10;
@@ -218,10 +218,13 @@ bool slate_layout_panel_placement(const slate_layout_t *layout, uint8_t player, 
 
 // ---- Name fitting ----
 
-slate_name_size_t slate_name_size(int16_t avail, int16_t w_big, int16_t w17, int16_t w13)
+slate_name_size_t slate_name_size(int16_t avail, int16_t w_big, int16_t w_mid, int16_t w17, int16_t w13)
 {
     if (w_big > 0 && w_big <= avail) {
         return SLATE_NAME_SIZE_BIG;
+    }
+    if (w_mid > 0 && w_mid <= avail) {
+        return SLATE_NAME_SIZE_MID;
     }
     if (w17 <= avail) {
         return SLATE_NAME_SIZE_17;
@@ -256,7 +259,7 @@ static void limit_room(const slate_rect_t *o, int16_t row_y, int16_t mid, int16_
 }
 
 bool slate_layout_name_fit(const slate_layout_t *layout, uint8_t player, uint8_t icon_count, int16_t battery_w,
-                           int16_t w_big, int16_t w17, int16_t w13, slate_name_fit_t *fit)
+                           int16_t w_big, int16_t w_mid, int16_t w17, int16_t w13, slate_name_fit_t *fit)
 {
     slate_placement_t pl;
     if (!slate_layout_panel_placement(layout, player, icon_count, &pl)) {
@@ -277,9 +280,10 @@ bool slate_layout_name_fit(const slate_layout_t *layout, uint8_t player, uint8_t
         mid = right;
         limit_room(&pl.icons, y, mid, &left, &right);
         limit_room(&hub, y, mid, &left, &right);
-        if (w17 > right - left && hub.w > 0 && y < hub.y + hub.h && hub.y < y + SLATE_NAME_BOX_H) {
-            // Beside the hub 17 px does not fit: just below the hub's edge.
-            y = (int16_t)(hub.y + hub.h + 1);
+        const int16_t first = w_big > 0 ? w_big : w17;   // the largest size is kept over shrinking
+        if (first > right - left && hub.w > 0 && y < hub.y + hub.h && hub.y < y + SLATE_NAME_BOX_H) {
+            // Beside the hub the largest size does not fit: below the hub's edge.
+            y = (int16_t)(hub.y + hub.h + SLATE_NAME_BELOW_HUB_PX);
             f.below_hub = true;
             left = SLATE_NAME_CLEAR_PX;
             limit_room(&pl.icons, y, mid, &left, &right);
@@ -299,7 +303,7 @@ bool slate_layout_name_fit(const slate_layout_t *layout, uint8_t player, uint8_t
         f.box = (slate_rect_t){ (int16_t)(mid - half), y, (int16_t)(2 * half), SLATE_NAME_BOX_H };
     }
     f.avail_w = f.box.w;
-    f.size = (uint8_t)slate_name_size(f.avail_w, w_big, w17, w13);
+    f.size = (uint8_t)slate_name_size(f.avail_w, w_big, w_mid, w17, w13);
     *fit = f;
     return true;
 }
