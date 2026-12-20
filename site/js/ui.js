@@ -124,7 +124,7 @@ export function createView({ bridge, onRetry }) {
     lastTenth = -1;
     render(updated ? "Updating OpenSlate" : "Installing OpenSlate", [
       el("p", { class: "alert" }, "Don't unplug the board."),
-      para("This takes about a minute. The board's screen may be dark or frozen meanwhile."),
+      para("This usually takes less than a minute. The board's screen may be dark or frozen meanwhile."),
       el("div", { class: "progress" }, track, el("p", { class: "progress-row" }, label, pct)),
     ], "writing");
   }

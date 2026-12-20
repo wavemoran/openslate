@@ -45,7 +45,8 @@ readable it stops instead of guessing.
 | Browser | Tested on a board |
 | --- | --- |
 | Chrome, Edge (macOS, Windows, Linux) | Not yet |
-| Firefox (macOS, Windows, Linux) | Not yet |
+| Firefox on macOS | Update: yes (Firefox 162, 2026-12-19, about 8 s, saves kept). First install: not yet |
+| Firefox on Windows and Linux | Not yet |
 
 ## Try it on your computer
 
