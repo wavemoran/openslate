@@ -1519,6 +1519,160 @@ static bool scene_persist_corrupt(void)
     return render_save("persist-corrupt") && !s_failed;
 }
 
+// ---- Long names (owner decision 2026-12-19, step 1) ----
+
+#define WWW "WWWWWWWWWWWWWWWW"
+#define MMM "MMMMMMMMMMMMMMMM"
+#define III "iiiiiiiiiiiiiiii"
+#define GAT "Grand Admiral Th"
+#define DSI "Darth Sidious"
+
+// A game of `players` whose seats carry the given names and three icons each.
+static void long_names_game(uint8_t players, const char *a, const char *b, const char *c, const char *d)
+{
+    game_begin(players);
+    edit_t edit;
+    edit_begin(&edit, players);
+    const char *const names[4] = { a, b, c, d };
+    for (uint8_t i = 0; i < players; i++) {
+        set_name(&edit, i, names[i]);
+        set_icons(&edit, i, SLATE_ICON_VILLAINY, SLATE_ICON_COMMAND, SLATE_ICON_AGGRESSION);
+    }
+    edit_commit(&edit);
+    for (uint8_t i = 0; i < players; i++) {
+        counter_adjust(i, (int16_t)(7 + 3 * i), render_now());
+    }
+    timer_running_at_41_08();
+    ui_up();
+    jump_to_41_08();
+}
+
+static bool scene_names_1p_w(void)
+{
+    long_names_game(1, WWW, "", "", "");
+    return render_save("names-1p-w") && !s_failed;
+}
+
+static bool scene_names_1p_gat(void)
+{
+    long_names_game(1, GAT, "", "", "");
+    return render_save("names-1p-gat") && !s_failed;
+}
+
+static bool scene_names_2p_wm(void)
+{
+    long_names_game(2, MMM, WWW, "", "");
+    return render_save("names-2p-wm") && !s_failed;
+}
+
+static bool scene_names_2p_ds(void)
+{
+    long_names_game(2, GAT, DSI, "", "");
+    return render_save("names-2p-ds") && !s_failed;
+}
+
+static bool scene_names_2p_i(void)
+{
+    long_names_game(2, III, "Rey", "", "");
+    return render_save("names-2p-i") && !s_failed;
+}
+
+static bool scene_names_4p_a(void)
+{
+    long_names_game(4, WWW, MMM, GAT, DSI);
+    return render_save("names-4p-a") && !s_failed;
+}
+
+static bool scene_names_4p_b(void)
+{
+    long_names_game(4, III, GAT, WWW, MMM);
+    return render_save("names-4p-b") && !s_failed;
+}
+
+static bool scene_names_3p(void)
+{
+    long_names_game(3, WWW, DSI, GAT, "");
+    return render_save("names-3p") && !s_failed;
+}
+
+// The name hint hangs below a long name's row, and the name's touch target follows the text.
+static bool scene_names_hint(void)
+{
+    long_names_game(4, WWW, MMM, GAT, DSI);
+    touch_tap(120, 138, 100);   // Grand Admiral Th, the far-left seat (turned)
+    return render_save("names-hint") && !s_failed;
+}
+
+static bool scene_names_history(void)
+{
+    long_names_game(4, WWW, MMM, GAT, DSI);
+    for (uint8_t i = 0; i < 4; i++) {
+        counter_adjust(i, 2, render_now() + 20000u * (i + 1u));
+    }
+    card_at(UI_CARD_HISTORY, SEAT_NEAR_4P);
+    return render_save("names-history") && !s_failed;
+}
+
+static bool scene_names_history_portrait(void)
+{
+    long_names_game(2, WWW, GAT, "", "");
+    for (uint8_t i = 0; i < 2; i++) {
+        counter_adjust(i, 2, render_now() + 20000u * (i + 1u));
+    }
+    card_at(UI_CARD_HISTORY, SEAT_NEAR_2P);
+    return render_save("names-history-portrait") && !s_failed;
+}
+
+static bool scene_names_player_card(void)
+{
+    long_names_game(4, WWW, MMM, GAT, DSI);
+    card_at(UI_CARD_PLAYERS, SEAT_P2);
+    return render_save("names-player-card") && !s_failed;
+}
+
+static bool scene_names_player_portrait(void)
+{
+    long_names_game(2, WWW, MMM, "", "");
+    card_at(UI_CARD_PLAYERS, SEAT_NEAR_2P);
+    return render_save("names-player-portrait") && !s_failed;
+}
+
+static bool scene_names_keyboard(void)
+{
+    long_names_game(4, WWW, MMM, GAT, DSI);
+    card_at(UI_CARD_PLAYERS, SEAT_P2);
+    touch_tap(418, 92, 150);   // Edit name
+    check(ui_card_top() && strcmp(ui_card_top()->def->name, "keyboard") == 0, "keyboard open");
+    return render_save("names-keyboard") && !s_failed;
+}
+
+static bool scene_names_keyboard_portrait(void)
+{
+    long_names_game(2, WWW, MMM, "", "");
+    card_at(UI_CARD_PLAYERS, SEAT_NEAR_2P);
+    touch_tap(250, 92, 150);   // Edit name
+    check(ui_card_top() && strcmp(ui_card_top()->def->name, "keyboard") == 0, "keyboard open");
+    return render_save("names-keyboard-portrait") && !s_failed;
+}
+
+static bool scene_names_color(void)
+{
+    long_names_game(4, WWW, MMM, GAT, DSI);
+    card_at(UI_CARD_PLAYERS, SEAT_P2);
+    touch_tap(436, 236, 150);   // +
+    check(ui_card_top() && strcmp(ui_card_top()->def->name, "custom color") == 0, "custom color open");
+    return render_save("names-color") && !s_failed;
+}
+
+static bool scene_names_color_portrait(void)
+{
+    long_names_game(2, WWW, MMM, "", "");
+    card_at(UI_CARD_PLAYERS, SEAT_NEAR_2P);
+    touch_tap(284, 370, 150);   // +
+    check(ui_card_top() && strcmp(ui_card_top()->def->name, "custom color") == 0, "custom color open");
+    return render_save("names-color-portrait") && !s_failed;
+}
+
 static const scene_t SCENES[] = {
     { "persist-settings", scene_persist_settings },
     { "persist-player", scene_persist_player },
@@ -1581,6 +1735,23 @@ static const scene_t SCENES[] = {
     { "multitouch-counting", scene_multitouch_counting },
     { "multitouch-ring", scene_multitouch_ring },
     { "multitouch-objects", scene_multitouch_objects },
+    { "names-1p-w", scene_names_1p_w },
+    { "names-1p-gat", scene_names_1p_gat },
+    { "names-2p-wm", scene_names_2p_wm },
+    { "names-2p-ds", scene_names_2p_ds },
+    { "names-2p-i", scene_names_2p_i },
+    { "names-4p-a", scene_names_4p_a },
+    { "names-4p-b", scene_names_4p_b },
+    { "names-3p", scene_names_3p },
+    { "names-hint", scene_names_hint },
+    { "names-history", scene_names_history },
+    { "names-history-portrait", scene_names_history_portrait },
+    { "names-player-card", scene_names_player_card },
+    { "names-player-portrait", scene_names_player_portrait },
+    { "names-keyboard", scene_names_keyboard },
+    { "names-keyboard-portrait", scene_names_keyboard_portrait },
+    { "names-color", scene_names_color },
+    { "names-color-portrait", scene_names_color_portrait },
 };
 
 #define SCENE_COUNT (sizeof(SCENES) / sizeof(SCENES[0]))

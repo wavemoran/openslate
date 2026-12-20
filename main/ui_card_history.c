@@ -19,6 +19,7 @@
 #define ROW_PITCH  41   // a 40 px row and its 1 px LINE border
 #define POOL_MAX   16   // enough for a portrait screen (420 px = 11 rows) and spares
 #define BAR_W      3    // the scroll track and thumb
+#define NAME_X     24   // the name starts right of the 16 px icon
 #define BAR_GAP    12   // the strip right of the rows that the bar sits in
 
 typedef struct {
@@ -84,7 +85,7 @@ static void row_create(row_t *row, bool portrait)
     row->icon = ui_aspect_icon(root, SLATE_ICON_NONE, ASPECT_SIZE_16x18);
     lv_obj_align(row->icon, LV_ALIGN_LEFT_MID, 0, 0);
     row->name = ui_label(root, "", &slate_font_17, UI_COLOR_BONE);
-    lv_obj_align(row->name, LV_ALIGN_LEFT_MID, 24, -1);
+    lv_obj_align(row->name, LV_ALIGN_LEFT_MID, NAME_X, -1);
     row->delta = ui_label(root, "", &slate_font_17, UI_COLOR_BONE);
     lv_obj_align(row->delta, LV_ALIGN_LEFT_MID, s.x_delta, -1);
 
@@ -115,8 +116,13 @@ static void row_show(row_t *row, int32_t index)
     char text[SLATE_DISPLAY_NAME_MAX + 8];
     const slate_player_t *player = counter_player(entry->player);
     ui_aspect_icon_set(row->icon, player->icons[0], ASPECT_SIZE_16x18);
-    slate_player_display_name(player, entry->player, text, sizeof(text));
-    lv_label_set_text(row->name, text);
+    char name[SLATE_DISPLAY_NAME_MAX];
+    slate_player_display_name(player, entry->player, name, sizeof(name));
+    // The name stops 8 px short of the change column: 17 px, 13 px, then cut.
+    ui_name_text_t fitted;
+    ui_name_fit(&fitted, name, "", s.x_delta - NAME_X - SLATE_NAME_CLEAR_PX, false);
+    lv_obj_set_style_text_font(row->name, fitted.font, 0);
+    lv_label_set_text(row->name, fitted.text);
     if (entry->delta < 0) {
         snprintf(text, sizeof(text), UI_MINUS "%d", -entry->delta);
     } else {

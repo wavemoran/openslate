@@ -91,6 +91,8 @@ Placement rules (these came out of review, so follow them):
 3. **In 2P the names sit top right** (right 12), because the hub sits on the seam at the center of both frames' top edges.
 4. **2P battery** (when enabled) sits on the seam at the far right: right 6, vertically centered on the seam, BG behind it, 13 px MUTED "80%" plus a battery glyph.
 
+5. **Long names (owner decision 2026-12-19; up to 16 characters).** The name takes the largest size that fits, then the next: 17 px, then 13 px, then 13 px cut with "…". 1P, 3P and 4P (centered): the room is the widest span symmetric around the panel's center that stays 8 px from the icons, the hub, the panel edge and, in 1P, the battery. 2P (right aligned, ending at right 12): 17 px beside the hub if it fits with 8 px to spare (98 px); otherwise the name moves down to just below the hub's edge (frame y 22, clear of the icons; the running change starts at 44) at 17 px, and only then 13 px and "…". The name's touch target follows the text (8 px past it on each side, at least 44 wide) and is 44 px tall. The same fallbacks apply wherever a name is shown: History (the name stops 8 px short of the change column), the player card's name row, the keyboard field (a long name shows its end, with "…" at the start), and the custom color preview (the number after the name stays whole). The decisions are `slate_layout_name_fit` / `slate_name_size` / `slate_name_keep`; `main/ui_text.c` measures and cuts.
+
 Behavior:
 
 - **Damage** starts at 0, + adds and − takes away. It stays between 0 and 99, so it's never more than two digits.

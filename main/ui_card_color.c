@@ -86,13 +86,15 @@ static void make_chip(lv_obj_t *parent, int32_t w, int32_t h)
     lv_obj_set_flex_align(chip, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     s.chip = chip;
     s.chip_icon = ui_aspect_icon(chip, s.target->icons[0], ASPECT_SIZE_14x16);
-    char text[SLATE_DISPLAY_NAME_MAX + 8];
     char name[SLATE_DISPLAY_NAME_MAX];
+    char number[UI_NAME_SUFFIX_MAX];
     slate_player_display_name(s.target, s.seat, name, sizeof(name));
-    snprintf(text, sizeof(text), "%s %u", name, (unsigned)counter_game()->damage[s.seat]);
-    s.chip_label = ui_label(chip, text, &slate_font_17, UI_COLOR_BONE);
-    lv_label_set_long_mode(s.chip_label, LV_LABEL_LONG_DOT);
-    lv_obj_set_style_max_width(s.chip_label, w - 14 - 6 - 12, 0);
+    snprintf(number, sizeof(number), " %u", (unsigned)counter_game()->damage[s.seat]);
+    // The icon, the gaps and the chip's padding leave the rest: the name is cut
+    // (17 px, 13 px, then an ellipsis), the number stays whole.
+    ui_name_text_t fitted;
+    ui_name_fit(&fitted, name, number, w - 14 - 6 - 12, false);
+    s.chip_label = ui_label(chip, fitted.text, fitted.font, UI_COLOR_BONE);
 }
 
 static void make_toggle(lv_obj_t *row, int index, const char *text)

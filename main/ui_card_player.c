@@ -21,6 +21,7 @@ static struct {
     uint8_t seat;
     slate_player_t work;
     lv_obj_t *name_row, *name_group;
+    int32_t row_w;              // the name row's width
     lv_obj_t *icon[SLATE_ICON_PICKS];
     lv_obj_t *name;
     lv_obj_t *tile[SLATE_ICON_COUNT];
@@ -51,7 +52,14 @@ void ui_card_player_refresh(void)
     }
     char name[SLATE_DISPLAY_NAME_MAX];
     slate_player_display_name(p, s.seat, name, sizeof(name));
-    lv_label_set_text(s.name, name);
+    // The name gets what the row leaves after the icons, the chip padding, the
+    // gaps and "Edit name": 17 px, 13 px, then cut with an ellipsis.
+    const int32_t icons_w = slate_player_icon_count(p) * (20 + 6);
+    const int32_t avail = s.row_w - 28 - icons_w - 6 - (black_bg ? 0 : 16) - ui_text_width(&slate_font_13, "Edit name") - 12;
+    ui_name_text_t fitted;
+    ui_name_fit(&fitted, name, "", avail, false);
+    lv_obj_set_style_text_font(s.name, fitted.font, 0);
+    lv_label_set_text(s.name, fitted.text);
     lv_obj_set_style_text_color(s.name, lv_color_hex(p->text), 0);
 
     for (int i = 0; i < SLATE_ICON_COUNT; i++) {
@@ -205,6 +213,7 @@ static void build(ui_card_ctx_t *card)
     lv_obj_t *done = ui_button(header, "Done", &slate_font_17, UI_BTN_PRIMARY, done_cb, NULL);
     lv_obj_set_style_pad_hor(done, 22, 0);
 
+    s.row_w = card->w - (card->portrait ? 28 : 32);
     build_name_row(col);
 
     lv_obj_t *aspects = ui_flex(col, false, 6);

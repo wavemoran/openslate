@@ -7,6 +7,7 @@
 
 #include "lvgl.h"
 #include "slate_layout.h"
+#include "slate_settings.h"
 
 #define UI_MINUS         "\xE2\x88\x92"   // U+2212, the minus sign in the 28 px font
 #define UI_HOLD_MS       450              // how long a press must last to count as a hold
@@ -103,3 +104,27 @@ void ui_hub_destroy(void);
 void ui_hub_set_dim(bool dim);
 // Once a second: timer text, battery level.
 void ui_hub_tick(uint32_t now_ms);
+
+// ---- Text fitting (ui_text.c) ----
+
+#define UI_NAME_SUFFIX_MAX 8      // the longest text kept whole after a name (" 99")
+#define UI_BATTERY_GLYPH_W_1P 24  // the 1P battery: glyph width, gap to the percent
+#define UI_BATTERY_GAP_1P     5
+
+typedef struct {
+    const lv_font_t *font;
+    slate_name_size_t size;
+    char text[SLATE_NAME_MAX + UI_NAME_SUFFIX_MAX + 4];   // room for the 3-byte ellipsis
+} ui_name_text_t;
+
+int32_t ui_text_width(const lv_font_t *font, const char *text);
+// Width of the 1P battery for a display mode (the widest it gets, "100%"); 0 when off.
+int32_t ui_battery_width_1p(uint8_t mode);
+// The text and font for a size chosen by slate_layout_name_fit: the name plus
+// suffix, and for SLATE_NAME_SIZE_13_CUT the name cut with an ellipsis so that
+// it fits avail (keep_tail keeps the end of the name instead of the start).
+// `big` is the font of SLATE_NAME_SIZE_BIG (NULL when there is none).
+void ui_name_render(ui_name_text_t *out, const char *name, const char *suffix, slate_name_size_t size,
+                    const lv_font_t *big, int32_t avail, bool keep_tail);
+// Choose the size for a room avail wide (no placement rules) and render.
+void ui_name_fit(ui_name_text_t *out, const char *name, const char *suffix, int32_t avail, bool keep_tail);

@@ -121,6 +121,59 @@ typedef struct {
 bool slate_layout_panel_placement(const slate_layout_t *layout, uint8_t player, uint8_t icon_count,
                                   slate_placement_t *placement);
 
+
+// ---- Name fitting (owner decision 2026-12-19: names up to 16 characters) ----
+//
+// The name is shown in the largest size that fits the room it has: in 1P a
+// larger size first (when the UI has one), then 17 px, then 13 px, and last
+// 13 px cut with an ellipsis. The UI measures the text and hands the widths in;
+// this module decides the size and the place.
+typedef enum {
+    SLATE_NAME_SIZE_BIG = 0,   // 1P only: larger than 17 px
+    SLATE_NAME_SIZE_17,
+    SLATE_NAME_SIZE_13,
+    SLATE_NAME_SIZE_13_CUT,    // 13 px, cut with "..." (U+2026) to fit
+} slate_name_size_t;
+
+#define SLATE_NAME_CLEAR_PX    8    // distance kept from icons, hub, battery and the panel edge
+#define SLATE_NAME_HIT_MIN     44   // the name's touch target is at least this tall and wide
+#define SLATE_NAME_HIT_PAD     8    // the target grows this far past the text on each side
+#define SLATE_BATTERY_RIGHT_1P 16   // the 1P battery's distance from the right edge
+
+typedef struct {
+    uint8_t size;            // slate_name_size_t
+    bool below_hub;          // 2P: moved down under the hub's edge
+    int16_t avail_w;         // the width the text may use (box.w)
+    slate_rect_t box;        // that room in the player's frame; the text is centered in it
+                             // (SLATE_NAME_CENTER) or ends at its right edge (SLATE_NAME_RIGHT)
+    uint8_t align;           // slate_name_align_t
+} slate_name_fit_t;
+
+// The size for a room `avail` wide, given the text's width in each size. w_big
+// is 0 where there is no larger size.
+slate_name_size_t slate_name_size(int16_t avail, int16_t w_big, int16_t w17, int16_t w13);
+
+// How many characters to keep when a name must be cut: the most whose width
+// (kept[i] = width of i kept characters, i = 0..n) plus the ellipsis fits in
+// avail. 0 if even one does not fit.
+uint8_t slate_name_keep(const int16_t *kept, uint8_t n, int16_t ellipsis_w, int16_t avail);
+
+// Place a player's name. 1P, 3P, 4P: centered, in the widest room symmetric
+// around the frame's center that keeps SLATE_NAME_CLEAR_PX from the icons, the
+// hub, the panel edge and (1P) the battery, `battery_w` wide (0 for none) at
+// the top right. 2P: right aligned beside the hub if the 17 px text fits there
+// with 8 px to spare; otherwise moved down to just below the hub's edge
+// (clear of the icons; the running change sits further down and the seam
+// battery above it), and only then the smaller sizes. Widths are the text's
+// at each size (w_big 0 for none). Returns false for a player not in the layout.
+bool slate_layout_name_fit(const slate_layout_t *layout, uint8_t player, uint8_t icon_count, int16_t battery_w,
+                           int16_t w_big, int16_t w17, int16_t w13, slate_name_fit_t *fit);
+
+// The touch target of a name whose text is text_w wide and sits in `fit`: the
+// text plus SLATE_NAME_HIT_PAD each side (at least 44 wide) and 44 tall around
+// the name row, kept inside the frame's top. Same frame as the fit.
+slate_rect_t slate_layout_name_hit(const slate_name_fit_t *fit, int16_t text_w);
+
 #ifdef __cplusplus
 }
 #endif

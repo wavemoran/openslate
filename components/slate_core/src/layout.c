@@ -215,3 +215,104 @@ bool slate_layout_panel_placement(const slate_layout_t *layout, uint8_t player, 
     *placement = m;
     return true;
 }
+
+// ---- Name fitting ----
+
+slate_name_size_t slate_name_size(int16_t avail, int16_t w_big, int16_t w17, int16_t w13)
+{
+    if (w_big > 0 && w_big <= avail) {
+        return SLATE_NAME_SIZE_BIG;
+    }
+    if (w17 <= avail) {
+        return SLATE_NAME_SIZE_17;
+    }
+    return w13 <= avail ? SLATE_NAME_SIZE_13 : SLATE_NAME_SIZE_13_CUT;
+}
+
+uint8_t slate_name_keep(const int16_t *kept, uint8_t n, int16_t ellipsis_w, int16_t avail)
+{
+    for (uint8_t k = n; k > 0; k--) {
+        if (kept[k] + ellipsis_w <= avail) {
+            return k;
+        }
+    }
+    return 0;
+}
+
+// Narrow the room [*left, *right] (frame x) around an obstacle that shares the
+// name's row: one whose center is left of `mid` limits the left side.
+static void limit_room(const slate_rect_t *o, int16_t row_y, int16_t mid, int16_t *left, int16_t *right)
+{
+    if (o->w <= 0 || o->h <= 0 || o->y >= row_y + SLATE_NAME_BOX_H || row_y >= o->y + o->h) {
+        return;
+    }
+    if (o->x + o->w / 2 < mid) {
+        const int16_t edge = (int16_t)(o->x + o->w + SLATE_NAME_CLEAR_PX);
+        *left = edge > *left ? edge : *left;
+    } else {
+        const int16_t edge = (int16_t)(o->x - SLATE_NAME_CLEAR_PX);
+        *right = edge < *right ? edge : *right;
+    }
+}
+
+bool slate_layout_name_fit(const slate_layout_t *layout, uint8_t player, uint8_t icon_count, int16_t battery_w,
+                           int16_t w_big, int16_t w17, int16_t w13, slate_name_fit_t *fit)
+{
+    slate_placement_t pl;
+    if (!slate_layout_panel_placement(layout, player, icon_count, &pl)) {
+        return false;
+    }
+    slate_rect_t hub = { 0, 0, 0, 0 };
+    if (layout->hub_valid) {
+        hub = hub_local(layout, &layout->panel[player]);
+    }
+    slate_name_fit_t f;
+    memset(&f, 0, sizeof(f));
+    f.align = pl.name_align;
+    int16_t y = pl.name.y;
+    int16_t left = SLATE_NAME_CLEAR_PX, right, mid;
+
+    if (pl.name_align == SLATE_NAME_RIGHT) {
+        right = (int16_t)(pl.name.x + pl.name.w);   // the name ends at the right margin
+        mid = right;
+        limit_room(&pl.icons, y, mid, &left, &right);
+        limit_room(&hub, y, mid, &left, &right);
+        if (w17 > right - left && hub.w > 0 && y < hub.y + hub.h && hub.y < y + SLATE_NAME_BOX_H) {
+            // Beside the hub 17 px does not fit: just below the hub's edge.
+            y = (int16_t)(hub.y + hub.h + 1);
+            f.below_hub = true;
+            left = SLATE_NAME_CLEAR_PX;
+            limit_room(&pl.icons, y, mid, &left, &right);
+        }
+        f.box = (slate_rect_t){ left, y, (int16_t)(right - left), SLATE_NAME_BOX_H };
+    } else {
+        right = (int16_t)(pl.frame_w - SLATE_NAME_CLEAR_PX);
+        mid = (int16_t)(pl.frame_w / 2);
+        limit_room(&pl.icons, y, mid, &left, &right);
+        limit_room(&hub, y, mid, &left, &right);
+        if (battery_w > 0) {
+            const int16_t edge = (int16_t)(pl.frame_w - SLATE_BATTERY_RIGHT_1P - battery_w - SLATE_NAME_CLEAR_PX);
+            right = edge < right ? edge : right;
+        }
+        int16_t half = (int16_t)(mid - left < right - mid ? mid - left : right - mid);
+        half = half < 0 ? 0 : half;
+        f.box = (slate_rect_t){ (int16_t)(mid - half), y, (int16_t)(2 * half), SLATE_NAME_BOX_H };
+    }
+    f.avail_w = f.box.w;
+    f.size = (uint8_t)slate_name_size(f.avail_w, w_big, w17, w13);
+    *fit = f;
+    return true;
+}
+
+slate_rect_t slate_layout_name_hit(const slate_name_fit_t *fit, int16_t text_w)
+{
+    int16_t w = (int16_t)(text_w + 2 * SLATE_NAME_HIT_PAD);
+    w = w < SLATE_NAME_HIT_MIN ? SLATE_NAME_HIT_MIN : w;
+    const int16_t right_edge = (int16_t)(fit->box.x + fit->box.w);
+    const int16_t x = fit->align == SLATE_NAME_RIGHT
+        ? (int16_t)(right_edge + SLATE_NAME_HIT_PAD - w)
+        : (int16_t)(fit->box.x + fit->box.w / 2 - w / 2);
+    int16_t y = (int16_t)(fit->box.y + fit->box.h / 2 - SLATE_NAME_HIT_MIN / 2);
+    y = y < 0 ? 0 : y;
+    return (slate_rect_t){ x, y, w, SLATE_NAME_HIT_MIN };
+}

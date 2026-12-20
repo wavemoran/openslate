@@ -22,7 +22,6 @@
 #define FLASH_MS         120
 #define FLASH_PEAK       64     // out of 255: how far the half is tinted toward the text color
 #define POLL_MS          20     // gesture poll: the long press
-#define NAME_HIT_EXT     11     // the name's touch target grows to 44 px tall
 #define HINT_NAME_TEXT   "Hold to edit"
 
 typedef enum { H_LEFT, H_CENTER, H_RIGHT } halign_t;
@@ -179,23 +178,38 @@ static void place_hints(seat_t *seat)
     }
 }
 
+// The font of SLATE_NAME_SIZE_BIG, the size tried before 17 px (1P only); NULL for none.
+static const lv_font_t *big_name_font(void)
+{
+    return NULL;
+}
+
 static void place_name(seat_t *seat, uint8_t index)
 {
-    char text[SLATE_DISPLAY_NAME_MAX];
-    slate_player_display_name(counter_player(index), index, text, sizeof(text));
-    const slate_placement_t *pl = &seat->pl;
-    const bool right = pl->name_align == SLATE_NAME_RIGHT;
-    const int16_t ax = right ? (int16_t)(pl->name.x + pl->name.w)
-                             : (int16_t)(pl->name.x + pl->name.w / 2);
-    put_text(seat, seat->name, text, ax, (int16_t)(pl->name.y + nudge(seat, 0, 2)), right ? H_RIGHT : H_CENTER, V_TOP);
+    char name[SLATE_DISPLAY_NAME_MAX];
+    slate_player_display_name(counter_player(index), index, name, sizeof(name));
+    const lv_font_t *big = s_layout->player_count == 1 ? big_name_font() : NULL;
+    const int32_t battery_w = s_layout->player_count == 1 ? ui_battery_width_1p(counter_settings()->battery_display) : 0;
+    slate_name_fit_t fit;
+    slate_layout_name_fit(s_layout, index, seat->icon_count, (int16_t)battery_w,
+                          (int16_t)(big ? ui_text_width(big, name) : 0), (int16_t)ui_text_width(&slate_font_17, name),
+                          (int16_t)ui_text_width(&slate_font_13, name), &fit);
+    ui_name_text_t t;
+    ui_name_render(&t, name, "", (slate_name_size_t)fit.size, big, fit.avail_w, false);
+    lv_obj_set_style_text_font(seat->name, t.font, 0);
 
-    // The touch target: the nominal name box, widened if the text is wider.
-    lv_point_t size;
-    lv_text_get_size(&size, text, &slate_font_17, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-    const int16_t w = (int16_t)LV_MAX(pl->name.w, size.x);
-    slate_rect_t hit = { (int16_t)(right ? ax - w : ax - w / 2), pl->name.y, w, pl->name.h };
-    hit = to_screen(seat, hit);
-    seat->name_hit_rect = hit;
+    const bool right = fit.align == SLATE_NAME_RIGHT;
+    const int16_t ax = right ? (int16_t)(fit.box.x + fit.box.w) : (int16_t)(fit.box.x + fit.box.w / 2);
+    // A smaller font sits in the middle of the 17 px line.
+    const int16_t drop = (int16_t)((slate_font_17.line_height - t.font->line_height) / 2);
+    const int16_t ay = (int16_t)(fit.box.y + (t.font == &slate_font_17 ? 0 : drop));
+    put_text(seat, seat->name, t.text, ax, (int16_t)(ay + nudge(seat, 0, 2)), right ? H_RIGHT : H_CENTER, V_TOP);
+
+    // The name row on the screen (the hint hangs below it), and the touch target around the text.
+    const int16_t text_w = (int16_t)ui_text_width(t.font, t.text);
+    const slate_rect_t row = { (int16_t)(right ? ax - text_w : ax - text_w / 2), fit.box.y, text_w, fit.box.h };
+    seat->name_hit_rect = to_screen(seat, row);
+    const slate_rect_t hit = to_screen(seat, slate_layout_name_hit(&fit, text_w));
     lv_obj_set_pos(seat->name_hit, hit.x, hit.y);
     lv_obj_set_size(seat->name_hit, hit.w, hit.h);
 }
@@ -490,7 +504,6 @@ static void build_seat(lv_obj_t *screen, uint8_t index)
 
     seat->name_hit = ui_plain(screen);
     lv_obj_set_clickable(seat->name_hit, true);
-    lv_obj_set_ext_click_area(seat->name_hit, NAME_HIT_EXT);
     lv_obj_add_event_cb(seat->name_hit, name_event, LV_EVENT_ALL, seat);
 
     place_name(seat, index);

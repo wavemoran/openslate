@@ -45,7 +45,7 @@ static struct {
     bool shift;                 // the next letter is a capital
     key_t key[KEY_COUNT];
     key_def_t def[KEY_COUNT];
-    lv_obj_t *name, *caret, *hint, *count;
+    lv_obj_t *field, *name, *caret, *hint, *count;
     lv_obj_t *shift_key;
 } s;
 
@@ -141,7 +141,15 @@ static void show_keys(void)
 static void show_name(void)
 {
     const bool empty = s.edit.name[0] == 0;
-    lv_label_set_text(s.name, s.edit.name);
+    // The field's room: its width less the padding, the caret and the count at
+    // the right. A name that does not fit shows its end (where the caret is):
+    // 17 px, 13 px, then cut at the start with an ellipsis.
+    lv_obj_update_layout(s.field);
+    const int32_t avail = lv_obj_get_width(s.field) - 24 - 2 - 2 - ui_text_width(&slate_font_13, "16/16") - 8;
+    ui_name_text_t fitted;
+    ui_name_fit(&fitted, s.edit.name, "", avail, true);
+    lv_obj_set_style_text_font(s.name, fitted.font, 0);
+    lv_label_set_text(s.name, fitted.text);
     // Empty: the seat's default name shows in MUTED after the caret.
     char dflt[SLATE_DISPLAY_NAME_MAX];
     slate_player_display_name(&s.edit, s.seat, dflt, sizeof(dflt));
@@ -279,6 +287,7 @@ static void build(ui_card_ctx_t *card)
     lv_obj_center(chevron);
 
     lv_obj_t *field = ui_plain(header);
+    s.field = field;
     lv_obj_set_size(field, 0, 44);
     lv_obj_set_flex_grow(field, 1);
     lv_obj_set_style_radius(field, 3, 0);

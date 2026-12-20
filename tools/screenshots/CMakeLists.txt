@@ -45,6 +45,7 @@ add_executable(screenshots
     ${ROOT}/main/ui_counter.c
     ${ROOT}/main/ui_hub.c
     ${ROOT}/main/ui_ring.c
+    ${ROOT}/main/ui_text.c
     ${ROOT}/main/ui_card.c
     ${ROOT}/main/ui_card_reset.c
     ${ROOT}/main/ui_card_setup.c
