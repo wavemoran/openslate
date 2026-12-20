@@ -147,7 +147,7 @@ static lv_obj_t *add_label(const seat_t *seat, const lv_font_t *font, lv_color_t
 
 static const lv_font_t *damage_font(const seat_t *seat)
 {
-    return seat->pl.damage_px >= 236 ? &slate_font_236 : seat->pl.damage_px >= 188 ? &slate_font_188 : &slate_font_88;
+    return seat->pl.damage_px >= 236 ? &slate_font_236 : seat->pl.damage_px >= 200 ? &slate_font_200 : &slate_font_88;
 }
 
 static int16_t area_height(const seat_t *seat)
@@ -234,7 +234,7 @@ static void place_icons(seat_t *seat, uint8_t index)
     const slate_player_t *player = counter_player(index);
     const slate_placement_t *pl = &seat->pl;
     const uint8_t size_index = pl->icon_w >= 40 ? ASPECT_SIZE_40x45
-                              : pl->icon_w >= 20 ? ASPECT_SIZE_20x22 : ASPECT_SIZE_16x18;
+                              : pl->icon_w >= 28 ? ASPECT_SIZE_28x32 : ASPECT_SIZE_16x18;
     for (uint8_t i = 0; i < seat->icon_count; i++) {
         lv_obj_t *img = lv_image_create(lv_obj_get_parent(seat->bg_obj));
         lv_obj_remove_style_all(img);

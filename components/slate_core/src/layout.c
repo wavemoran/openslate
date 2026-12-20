@@ -182,9 +182,9 @@ bool slate_layout_panel_placement(const slate_layout_t *layout, uint8_t player, 
         icon_top = 14; icon_margin = 16; name_top = 22;
         m.change_top = 62; m.area_top = 37; m.hint_inset = 22; m.damage_px = 236;
     } else if (big) {
-        m.icon_w = 20; m.icon_h = 22; m.icon_gap = 3;
-        icon_top = 12; icon_margin = 12; name_top = 12;
-        m.change_top = 56; m.area_top = 76; m.hint_inset = 16; m.damage_px = 188;
+        m.icon_w = 28; m.icon_h = 32; m.icon_gap = 3;
+        icon_top = 12; icon_margin = 6; name_top = 12;
+        m.change_top = 52; m.area_top = 65; m.hint_inset = 16; m.damage_px = 200;
     } else {
         m.icon_w = 16; m.icon_h = 18; m.icon_gap = 3;
         icon_top = 10; icon_margin = 10; name_top = 10;

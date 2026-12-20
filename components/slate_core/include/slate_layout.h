@@ -112,12 +112,12 @@ typedef struct {
     int16_t area_top;           // top of the damage and -/+ hints area
     int16_t area_bottom;        // its bottom: the frame bottom, or the hub's top for P2 upright in 2P
     int16_t hint_inset;         // -/+ hints sit this far from the left and right edges
-    int16_t damage_px;          // damage font size: 88 small frames, 188 2P, 236 1P
+    int16_t damage_px;          // damage font size: 88 small frames, 200 2P, 236 1P
 } slate_placement_t;
 
 // Placement for a player with icon_count picked icons (0..3, larger values
 // are treated as 3). Small frames (3P, 4P: 239 x 159) use 16 x 18 icons, big
-// frames (2P: 320 x 239) 20 x 22, and the 1P frame (480 x 320) 40 x 45.
+// frames (2P: 320 x 239) 28 x 32, and the 1P frame (480 x 320) 40 x 45.
 // Rule 1: icons go top left unless their stack, seen on the screen, overlaps
 // the hub; then they mirror to the top right. Rule 2: if the hub overlaps the
 // name box, the name moves down below the hub, and the running change and

@@ -29,7 +29,7 @@
 // 200, 152 and 88: digits, + and U+2212. 64: digits, : + U+2212 %. The rest:
 // printable ASCII plus U+2212, U+00B7 and U+2026 (no arrow glyph in the font).
 LV_FONT_DECLARE(slate_font_236);   // damage, 1P
-LV_FONT_DECLARE(slate_font_188);   // damage, 2P
+LV_FONT_DECLARE(slate_font_200);   // damage, 2P
 LV_FONT_DECLARE(slate_font_88);    // damage, small frames
 LV_FONT_DECLARE(slate_font_64);    // big card numbers (timer, charge)
 LV_FONT_DECLARE(slate_font_28);    // running change, -/+ hints, card headings, the 1P name
