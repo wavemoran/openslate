@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.2.0](https://github.com/wavemoran/openslate/compare/v0.1.0...v0.2.0) (2026-12-20)
+
+
+### Features
+
+* **site:** show a 3D render on the home page ([#15](https://github.com/wavemoran/openslate/issues/15)) ([289f45d](https://github.com/wavemoran/openslate/commit/289f45da35a7c963ace3b3034caecda1530a889f))
+* **ui:** underline 6 and 9 so they can't be mixed up ([#14](https://github.com/wavemoran/openslate/issues/14)) ([bfa508b](https://github.com/wavemoran/openslate/commit/bfa508b444de210f377b609b1625dfab805fed84))
+
+
+### Documentation
+
+* point to the first release and browser installer ([#12](https://github.com/wavemoran/openslate/issues/12)) ([fd331cd](https://github.com/wavemoran/openslate/commit/fd331cd555007e5c57894aa1647a2a6edb34820e))
+
 ## 0.1.0 (2026-12-20)
 
 
